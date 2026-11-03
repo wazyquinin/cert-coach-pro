@@ -1942,7 +1942,7 @@ $('#overview').addEventListener('click', (e) => {
 });
 
 async function resetHistory() {
-  if (!confirm('Reset all progress?\n\nThis deletes every saved session result and the question log, and clears your curriculum progress (lessons read, quiz and scenario-lab scores, rule-drill cards). Your readiness, level, weak areas, time stats and repeat-avoidance all start over. Your exam date and settings are kept. This cannot be undone.')) return false;
+  if (!confirm('Reset all progress?\n\nThis deletes every saved session result and the question log, and clears your curriculum progress (lessons read, quiz and scenario-lab scores, rule-drill cards, lesson notes). Your readiness, level, weak areas, time stats and repeat-avoidance all start over. Your exam date and settings are kept. This cannot be undone.')) return false;
   await Promise.all([ipc.clearHistory(), ipc.clearQuestions(), ipc.clearUsage()]);
   qCache = [];
   training = { level: 1 };

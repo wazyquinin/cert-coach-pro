@@ -47,8 +47,8 @@ function setRead(id, on) {
   setStore(readKey(), [...s]);
 }
 const quizScores = () => getStore('quizScores', {});
-// Called by Reset history (app.js): clears curriculum progress but keeps settings (exam date, code language).
-const LEARN_PROGRESS_KEYS = ['lessonsRead', 'lessonStep', 'quizScores', 'labScores', 'drillBoxes', 'handsOn', 'lessonFlags', 'lastLesson'];
+// Called by Reset history (app.js): clears curriculum progress and lesson notes but keeps settings (exam date, code language).
+const LEARN_PROGRESS_KEYS = ['lessonsRead', 'lessonStep', 'quizScores', 'labScores', 'drillBoxes', 'handsOn', 'lessonFlags', 'lastLesson', 'lessonNotes'];
 function resetLearnProgress() {
   if (!architect()) {
     try {

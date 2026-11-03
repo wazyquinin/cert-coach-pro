@@ -310,6 +310,10 @@ function buildSpecs(count, focusValue, levelValue) {
     levelValue === 'balanced' ? BALANCED_MIX : levelValue === 'adaptive' ? LEVEL_MIX[training.level] : { [levelValue]: 1 };
   const diffs = shuffle(Object.entries(apportion(count, mix)).flatMap(([d, k]) => Array(k).fill(d)));
   const letters = answerSequence(count * 2);
+  // Which option is the longest, balanced across A–D independently of the key, so length carries no signal.
+  const longest = answerSequence(count);
+  // The guide (v1.0) also has multiple-response items; it gives no share, so about one in six is Select TWO.
+  const twos = new Set(shuffle([...Array(count).keys()]).slice(0, Math.round(count / 6)));
   // Least-used scenario whose primary domains include the task's domain, so all six stay even.
   const scenarioUsed = {};
   for (const it of bank.items) scenarioUsed[it.scenario] = (scenarioUsed[it.scenario] || 0) + 1;
@@ -323,11 +327,15 @@ function buildSpecs(count, focusValue, levelValue) {
 
   return diffs.map((difficulty, i) => {
     const task = taskFor(i);
-    // The official guide: every item has one correct response and three distractors.
-    const format = 'single';
+    const format = twos.has(i) ? 'select_two' : 'single';
     // About one in five Exam-level items is a short knowledge question, like the guide's samples 4 and 10.
-    const style = difficulty === 'Exam-level' && Math.random() < 0.2 ? 'knowledge' : 'scenario';
+    const style = format === 'single' && difficulty === 'Exam-level' && Math.random() < 0.2 ? 'knowledge' : 'scenario';
     const ans = [letters[li++]];
+    if (format === 'select_two') {
+      const j = letters.findIndex((l, k) => k >= li && l !== ans[0]); // second key: next different letter
+      ans.push(...letters.splice(j, 1));
+      ans.sort();
+    }
     const avoid = bank.items
       .filter((it) => (task ? it.task_statement === task : it.scenario === scenario))
       .slice(-15)
@@ -340,6 +348,7 @@ function buildSpecs(count, focusValue, levelValue) {
       format,
       style,
       letters: ans,
+      longest: longest[i],
       avoid,
       seed: crypto.getRandomValues(new Uint32Array(1))[0],
     };
@@ -431,11 +440,13 @@ function bankQuestionMarkdown(item, num, total) {
 const diffClass = (d) => `diff-${String(d).toLowerCase().replace(/[^a-z]/g, '')}`;
 
 // The question header: number, difficulty and format chips, then scenario · domain · task.
-function questionHead(item, label) {
+// Unanswered cards show only the scenario, like the real exam: the task statement gives the answer away.
+function questionHead(item, label, showTask = true) {
   const d = item.task_statement[0];
+  const task = showTask ? `<span>D${d} ${esc(DOMAIN_FULL[d])}</span><span>${esc(item.task_statement)} ${esc(TASK_NAMES[item.task_statement] || '')}</span>` : '';
   return `<div class="q-top"><span class="q-num">${label}</span>
       <span class="chip ${diffClass(item.difficulty)}">${esc(item.difficulty)}</span>${item.format === 'select_two' ? '<span class="chip two">Select TWO</span>' : ''}</div>
-    <div class="q-meta"><span>${esc(item.scenario || 'General')}</span><span>D${d} ${esc(DOMAIN_FULL[d])}</span><span>${esc(item.task_statement)} ${esc(TASK_NAMES[item.task_statement] || '')}</span></div>
+    <div class="q-meta"><span>${esc(item.scenario || 'General')}</span>${task}</div>
     <div class="q-stem">${inline(item.question)}</div>`;
 }
 
@@ -460,7 +471,7 @@ function renderQuestionCard(item, num, total, onAnswer) {
   const two = item.format === 'select_two';
   const el = document.createElement('div');
   el.className = 'qcard';
-  el.innerHTML = `${questionHead(item, `Question ${num} of ${total}`)}${optionsHTML(item)}
+  el.innerHTML = `${questionHead(item, `Question ${num} of ${total}`, false)}${optionsHTML(item)}
     <div class="q-actions">
       <span class="muted tiny">${two ? 'Choose two options, then Submit' : 'Click an option'} · keys <kbd>A</kbd>–<kbd>D</kbd>${two ? ' · <kbd>Enter</kbd> submits' : ''} · <kbd>S</kbd> skips</span>
       <span class="row"><button type="button" class="ghost small-btn" data-act="skip">Skip</button>${two ? '<button type="button" class="primary" data-act="submit" disabled>Submit</button>' : ''}</span>

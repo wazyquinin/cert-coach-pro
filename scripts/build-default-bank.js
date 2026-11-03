@@ -20,8 +20,8 @@ const GUIDE = 'CCA-F Exam Guide v0.1 (Feb 10 2025)';
 const LETTERS = ['A', 'B', 'C', 'D'];
 const valid = (q) =>
   q && q.id && /^[1-5]\.[0-9]$/.test(q.task_statement) && ['Exam-level', 'Expert', 'Diabolical'].includes(q.difficulty) &&
-  q.format === 'single' && String(q.question || '').trim() && LETTERS.every((l) => String((q.options || {})[l] || '').trim()) &&
-  Array.isArray(q.correct) && q.correct.length === 1 && String(q.why || '').trim() && !hardIssues(q).length;
+  ['single', 'select_two'].includes(q.format) && String(q.question || '').trim() && LETTERS.every((l) => String((q.options || {})[l] || '').trim()) &&
+  Array.isArray(q.correct) && String(q.why || '').trim() && !hardIssues(q).length; // hardIssues checks the key count
 
 const existing = fs.existsSync(target) ? read(target) : [];
 const incoming = read(source);

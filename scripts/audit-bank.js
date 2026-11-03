@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { styleIssues, SOFT_ISSUES } = require('../src/bank-style');
+const { styleIssues, keyLongestShare, SOFT_ISSUES } = require('../src/bank-style');
 
 const args = process.argv.slice(2);
 const outAt = args.indexOf('--out');
@@ -34,13 +34,16 @@ console.log('Difficulty:', count('difficulty'));
 console.log('Scenario:  ', count('scenario'));
 console.log('\nStyle issues (a question can have several):');
 const LABELS = {
-  'multi-answer': 'not exactly one correct answer (guide: 1 of 4)',
+  'key-count': 'key count does not match the format (1, or 2 for Select TWO)',
+  'count-not-stated': 'Select TWO stem does not say how many to pick',
   'no-question': 'stem does not end with a question',
   'not-second-person': 'stem not written to "you" / "your"',
   'company-name': 'stem opens with an invented company name',
   'key-longest': 'key clearly the longest option',
 };
 for (const [k, label] of Object.entries(LABELS)) console.log(`  ${k.padEnd(18)} ${label.padEnd(48)} ${byIssue[k] || 0}`);
+const share = keyLongestShare(items);
+if (share !== null) console.log(`\nKey is the longest option in ${Math.round(100 * share)}% of single-answer items (chance: 25%; far from it is a length tell)`);
 console.log(`\n${clean.length} pass, ${items.length - clean.length} flagged`);
 
 if (out) {

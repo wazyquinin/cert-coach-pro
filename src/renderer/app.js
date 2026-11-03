@@ -580,7 +580,7 @@ function sessionPlan(mode, past) {
     );
   }
   lines.push(
-    `- Variety seed ${seed}: invent fresh company names, numbers, failure symptoms and situations for every question. Do not fall back on your most typical example for a task statement, and vary which concept pair is in tension.`
+    `- Variety seed ${seed}: invent fresh numbers, failure symptoms and situations for every question (no company or product names). Do not fall back on your most typical example for a task statement, and vary which concept pair is in tension.`
   );
   return lines.join('\n');
 }
@@ -997,7 +997,9 @@ function addVerdict(rec) {
   const key = rec.correct.map((l) => `<span class="key">${esc(l)}</span>`).join(' ');
   const session = qCache.filter((q) => q.sessionId === chat.sessionId && (q.status === 'answered' || q.status === 'skipped'));
   const score = `Score ${session.filter((q) => q.isCorrect).length}/${session.length}`;
-  const meta = `<span class="muted">${score}${rec.seconds ? ` · ⏱ ${clock(rec.seconds)}` : ''}</span>`;
+  // The task statement is revealed only now: shown before the answer it would give the answer away.
+  const task = /^[1-5]\.\d$/.test(rec.task_statement) ? `Task ${esc(rec.task_statement)} ${esc(TASK_NAMES[rec.task_statement] || '')} · ` : '';
+  const meta = `<span class="muted">${task}${score}${rec.seconds ? ` · ⏱ ${clock(rec.seconds)}` : ''}</span>`;
   const head =
     rec.status === 'skipped'
       ? `<b>Skipped</b> · correct answer ${key}`

@@ -1,7 +1,8 @@
 // Real-exam style checks for bank questions, shared by generation (main.js) and scripts/audit-bank.js.
-// The official guide's sample items (CCA-F Exam Guide v0.1): one correct answer and three distractors,
-// a second-person stem ("Your agent…", "You want to…") with no invented company names, ending in a
-// question, and four options of similar length, the key not given away by being the longest.
+// The official guide (CCA-F Exam Guide v1.0): multiple-choice and multiple-response items, each stating how
+// many responses to select. Here that means one key and three distractors, or Select TWO with the stem
+// saying so. Stems are second person ("Your agent…", "You want to…") with no invented company names and
+// end in a question. Options are of similar length, the key not given away by being the longest.
 
 const LONGEST_KEY_RATIO = 1.15; // key may be at most 15% longer than the longest distractor
 
@@ -13,8 +14,11 @@ function styleIssues(q) {
   const issues = [];
   const stem = String(q.question || '').trim();
   const keys = q.correct || [];
-  if (q.format !== 'single' || keys.length !== 1) issues.push('multi-answer');
-  if (!/\?\s*$/.test(stem)) issues.push('no-question');
+  const two = q.format === 'select_two';
+  if (keys.length !== (two ? 2 : 1) || !['single', 'select_two'].includes(q.format)) issues.push('key-count');
+  // The guide: each item states how many responses to select.
+  if (two && !/\b(two|TWO)\b/.test(stem)) issues.push('count-not-stated');
+  if (!/\?\s*(\(Select TWO\.?\))?\s*$/i.test(stem)) issues.push('no-question');
   if (!/\b(you|your|you're|you've)\b/i.test(stem)) issues.push('not-second-person');
   if (COMPANY_OPENING.test(stem)) issues.push('company-name');
   const len = (l) => String((q.options || {})[l] || '').length;
@@ -25,8 +29,21 @@ function styleIssues(q) {
   return issues;
 }
 
+// Bank-level length tell: how often the (first) key is the strictly longest option. Chance is 25% for
+// single-answer items; far below that means "skip the longest option" works as a trick.
+function keyLongestShare(items) {
+  const single = items.filter((q) => q.format === 'single' && (q.correct || []).length === 1);
+  if (!single.length) return null;
+  const longest = single.filter((q) => {
+    const len = (l) => String((q.options || {})[l] || '').length;
+    const k = q.correct[0];
+    return ['A', 'B', 'C', 'D'].every((l) => l === k || len(l) < len(k));
+  }).length;
+  return longest / single.length;
+}
+
 // Cosmetic only: reported, but not a reason to reject or filter a question.
 const SOFT_ISSUES = new Set();
 const hardIssues = (q) => styleIssues(q).filter((i) => !SOFT_ISSUES.has(i));
 
-module.exports = { styleIssues, hardIssues, SOFT_ISSUES, LONGEST_KEY_RATIO };
+module.exports = { styleIssues, hardIssues, keyLongestShare, SOFT_ISSUES, LONGEST_KEY_RATIO };

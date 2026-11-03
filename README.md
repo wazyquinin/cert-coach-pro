@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="src/assets/icon.svg" width="112" alt="Claude Cert Coach logo" />
+<img src="src/assets/icon.svg" width="112" alt="Claude Cert Coach Pro logo" />
 
-# Claude Cert Coach
+# Claude Cert Coach Pro
 
 **Study, practise and track your way to the Claude certification exams. Offline first, on desktop and Android.**
 
@@ -75,6 +75,8 @@ Add an API key for fresh questions, bank generation with the **Batch API** (50% 
 </tr>
 </table>
 
+> **Runs next to v1.** Pro has its own name, app ID and data folder, so it installs alongside the original *Claude Cert Coach* without touching its data.
+
 **Exams:** Architect – Foundations (`CCAR-F`, the full curriculum and question bank), plus Developer – Foundations (`CCDV-F`), Associate – Foundations (`CCAO-F`) and Architect – Professional (`CCAR-P`). Each exam keeps its own progress. Switch between them in **Settings → Exam**.
 
 <div align="center">
@@ -114,9 +116,9 @@ The installers are built with [electron-builder](https://www.electron.build/) an
 
 | Platform | Command | Output |
 |---|---|---|
-| ![Windows](https://img.shields.io/badge/-Windows-0078D4?style=flat-square&logo=windows&logoColor=white) | `npm run dist:win` | `dist/Claude Cert Coach Setup 2.0.0.exe` (NSIS installer) |
-| ![macOS](https://img.shields.io/badge/-macOS-000000?style=flat-square&logo=apple&logoColor=white) | `npm run dist:mac` | `dist/Claude Cert Coach-2.0.0.dmg` |
-| ![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black) | `npm run dist -- --linux AppImage` | `dist/Claude Cert Coach-2.0.0.AppImage` |
+| ![Windows](https://img.shields.io/badge/-Windows-0078D4?style=flat-square&logo=windows&logoColor=white) | `npm run dist:win` | `dist/Claude Cert Coach Pro Setup 2.0.0.exe` (NSIS installer) |
+| ![macOS](https://img.shields.io/badge/-macOS-000000?style=flat-square&logo=apple&logoColor=white) | `npm run dist:mac` | `dist/Claude Cert Coach Pro-2.0.0.dmg` |
+| ![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black) | `npm run dist -- --linux AppImage` | `dist/Claude Cert Coach Pro-2.0.0.AppImage` |
 | ![Android](https://img.shields.io/badge/-Android-3DDC84?style=flat-square&logo=android&logoColor=white) | see [Android app](#-android-app) | `mobile/android/app/build/outputs/apk/debug/app-debug.apk` |
 
 ```bash
@@ -125,7 +127,7 @@ npm run dist -- --linux AppImage   # or: npm run dist:win / npm run dist:mac
 ```
 
 - Every installer bundles `src/`, `prompts/` and `data/`, so it ships with the built-in question bank and lessons.
-- **Linux:** make the AppImage executable, then run it: `chmod +x "dist/Claude Cert Coach-2.0.0.AppImage"`.
+- **Linux:** make the AppImage executable, then run it: `chmod +x "dist/Claude Cert Coach Pro-2.0.0.AppImage"`.
 - **Windows and macOS** builds are not code-signed. Windows SmartScreen shows *More info → Run anyway*. On macOS, right-click the app → **Open** the first time.
 
 <details>
@@ -326,9 +328,9 @@ Keep user-facing text in `ask_user_input_v0.message`. On Claude Opus 5.5 and Son
 
 | | Location |
 |---|---|
-| Windows | `%APPDATA%\Claude Cert Coach` |
-| macOS | `~/Library/Application Support/Claude Cert Coach` |
-| Linux | `~/.config/Claude Cert Coach` |
+| Windows | `%APPDATA%\Claude Cert Coach Pro` |
+| macOS | `~/Library/Application Support/Claude Cert Coach Pro` |
+| Linux | `~/.config/Claude Cert Coach Pro` |
 | Android | App storage (removed when you uninstall) |
 
 - The API key is encrypted with the OS keychain when one is available.

@@ -331,7 +331,7 @@ function createWindow() {
     height: 860,
     minWidth: 760,
     minHeight: 560,
-    title: 'Claude Cert Coach',
+    title: 'Claude Cert Coach Pro',
     icon: path.join(__dirname, 'assets', 'icon.png'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#141413' : '#f0eee6',
     titleBarStyle: 'hidden',

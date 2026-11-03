@@ -304,7 +304,7 @@ function fillSettingsForm() {
   setMsg('');
   window.api.appInfo().then((i) => {
     const bank = i.bankVersion ? ` · Question bank v${i.bankVersion} (${i.builtInCount} built-in questions)` : '';
-    $('#versionInfo').textContent = `Claude Cert Coach v${i.appVersion}${bank}${i.guide ? ` · Follows ${i.guide}` : ''}`;
+    $('#versionInfo').textContent = `Claude Cert Coach Pro v${i.appVersion}${bank}${i.guide ? ` · Follows ${i.guide}` : ''}`;
   });
 }
 

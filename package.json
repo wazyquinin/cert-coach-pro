@@ -1,6 +1,6 @@
 {
   "name": "claude-cert-coach",
-  "productName": "Claude Cert Coach",
+  "productName": "Claude Cert Coach Pro",
   "version": "2.0.0",
   "description": "Desktop app for CCA-F practice questions and certification fit evaluation, powered by the Claude API.",
   "main": "src/main.js",
@@ -22,8 +22,8 @@
     "electron-builder": "^26.15.3"
   },
   "build": {
-    "appId": "io.github.wazyquinin.claudecertcoach",
-    "productName": "Claude Cert Coach",
+    "appId": "io.github.wazyquinin.claudecertcoachpro",
+    "productName": "Claude Cert Coach Pro",
     "files": [
       "src/**/*",
       "prompts/**/*",

@@ -105,15 +105,14 @@ A curriculum of **30 lessons**, one per CCA-F task statement, written for this a
 - **Practise this task statement** starts an offline session with every bank question for it (7 each) and marks the lesson read. After any bank session, the result card links each missed task statement back to its lesson (📖).
 - The sidebar shows read ticks and your recent accuracy per task statement. Read state is stored on this computer.
 - Content lives in `data/learn.json` (lessons, glossary) and `data/study/d1–d5.json` (study material and playgrounds, merged by lesson id) and ships with the installer. Run `node scripts/check-study.js` after editing study files.
-- **Community mock questions:** 360 extra offline questions from the MIT-licensed [claude-architect-exam-guide](https://github.com/utkarsh1agarwal/claude-architect-exam-guide) mock exams are part of the built-in bank (`data/community-bank.json`). They are used by practice sessions and mock exams like any other bank question. Exams 1–3 are tagged Exam-level, the hard-mode exams 4–6 Expert. The task statement is inferred from keywords, and options were reordered because the source key puts most answers on B. Each explanation credits its source. Rebuild with `node scripts/import-community-bank.js <cloned repo>`.
 
 ## Offline question bank
 
 Practise instantly with no API cost from a bank of pre-generated questions, and use the API only to grow the bank.
 
-- **Generate a collection** in the *Question bank* panel on the Train tab: choose how many (10–100), a focus (all domains by exam weight, one domain, your weak areas, or one scenario) and a difficulty mix. The app plans one slot per question (task statement, difficulty, correct letter, balanced across A–D, about one in six harder items as Select TWO) and sends them as a **Message Batches API** job: 50% cheaper, results usually within an hour (24 hours at most). Each result is a structured JSON question (stem, options A–D, answer key, a short *why*, an in-depth explanation and the concept tested), validated and saved to `question-bank.json`. The app checks running batches every minute while it's open and imports them automatically.
+- **Generate a collection** in the *Question bank* panel on the Train tab: choose how many (10–100), a focus (all domains by exam weight, one domain, your weak areas, or one scenario) and a difficulty mix. The app plans one slot per question (task statement, difficulty, correct letter, balanced across A–D, about one in six as Select TWO, plus which option is the longest, also balanced across A–D so length gives nothing away) and sends them as a **Message Batches API** job: 50% cheaper, results usually within an hour (24 hours at most). Each result is a structured JSON question (stem, options A–D, answer key, a short *why*, an in-depth explanation and the concept tested), validated and saved to `question-bank.json`. The app checks running batches every minute while it's open and imports them automatically.
 - **Practise offline:** set the session builder's source to **⚡ Question bank** (always the default without an API key). Questions appear instantly. The picker serves unseen questions first, then ones you missed, then ones you mastered, at your adaptive level's difficulty mix and the exam's domain weights. Scoring, the green/red reveal, explanations, readiness, levels, weak areas, timers and Progress all work as in live sessions.
-- **Question cards:** each question shows its scenario, domain, task statement and difficulty, with the four options as full-text buttons. Keyboard: <kbd>A</kbd>–<kbd>D</kbd> (or <kbd>1</kbd>–<kbd>4</kbd>) to answer, <kbd>S</kbd> to skip, <kbd>Enter</kbd> to submit a Select-TWO or go to the next question, <kbd>E</kbd> to open the in-depth explanation. A progress bar and running score sit under the session header.
+- **Question cards:** each question shows its scenario and difficulty (the domain and task statement appear after you answer, because they would give the answer away; the real exam shows only the scenario), with the four options as full-text buttons. Keyboard: <kbd>A</kbd>–<kbd>D</kbd> (or <kbd>1</kbd>–<kbd>4</kbd>) to answer, <kbd>S</kbd> to skip, <kbd>Enter</kbd> to submit a Select-TWO or go to the next question, <kbd>E</kbd> to open the in-depth explanation. A progress bar and running score sit under the session header.
 - **End of session:** a score card with per-domain results and missed task statements, then an expandable review of every question (your pick, the key, the explanation). From there: **Keep going**, **Retry the ones I missed**, a new session, or back to Train.
 - **Review mistakes:** a focus in the session builder that serves every bank question you last answered wrong.
 - **Mock exams** draw 20 questions (mostly Exam-level, as on the real exam), hold feedback until the end, and show a 40-minute time budget (2 minutes per question), like the real exam's pace.
@@ -169,21 +168,15 @@ build/                 App icon (SVG, PNG, ICO) for the installers
 src/assets/            Window and top-bar icon
 scripts/               Icon generator
 ```
-## Referance
-
-```
-https://github.com/utkarsh1agarwal/claude-architect-exam-guide
-
-```
 ## Versions and question style
 
 **Settings** shows the app version (`package.json`, now 1.1.0) and the built-in question bank version (`bankVersion` in `data/default-bank.json`, now 2.0.0). It also shows the exam guide the bank follows (CCA-F Exam Guide v0.1, Feb 10 2025).
 
 Bank questions follow the guide's sample items, and `src/bank-style.js` enforces this for generation, the build script and `node scripts/audit-bank.js <file>`. Each question has:
 
-- one correct answer out of four
+- one correct answer out of four, or (about one in six) Select TWO, with the stem saying so
 - a second-person stem ("your agent…") with no invented company names, ending in a question
-- options of similar length, where the key is not the longest
+- options of similar length, where length gives nothing away: the key is not clearly the longest, and across the bank it is the longest about one time in four
 - one deliberate exam trap, named in the explanation.
 
 Practice sessions ramp from easier to harder questions. Mock exams stay mixed, like the real exam.

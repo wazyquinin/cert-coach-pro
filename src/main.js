@@ -475,7 +475,7 @@ const BANK_SCHEMA = {
     scenario: { type: 'string' },
     task_statement: { type: 'string', description: 'e.g. "2.3"' },
     difficulty: { type: 'string', enum: ['Exam-level', 'Expert', 'Diabolical'] },
-    format: { type: 'string', enum: ['single'] },
+    format: { type: 'string', enum: ['single', 'select_two'] },
     question: { type: 'string', description: 'The stem only, as markdown. No header block, no options.' },
     options: {
       type: 'object',
@@ -496,17 +496,17 @@ const BANK_ADDENDUM = `
 You are filling an offline question bank, not running an interactive session. Ignore the session protocol, buttons, scoring, tools and summaries. Write exactly ONE question that follows every question-writing rule above (difficulty definitions, distractor rules, answer-key rules, scenario pairing), and return it as JSON matching the response schema:
 - \`question\`: the stem only, in markdown. No header block, no "Question N", no options.
 - \`options\`: the full text of A–D, without the letter prefix.
-- \`correct\`: the one correct letter, exactly as the request specifies. Every item is single-answer, as on the real exam.
+- \`format\` and \`correct\`: exactly as the request specifies: \`single\` with one letter, or \`select_two\` with the two letters.
 - \`why\`: 1–2 short sentences shown right after the user answers: the principle behind the key and the flaw in the most tempting distractor.
 - \`explanation\`: the in-depth breakdown in markdown: "**Principle (X.Y):** …", then one bullet per option ("- **A (correct):** …", "- **B:** …") saying why it is right or fails, then a final line "**Trap:** <option letter> — <archetype>: why it tempts and which stem fact rules it out."
 - \`concept\`: one line naming the principle and the concepts in tension, without the answer letter.
 
 ### Real-exam item style (overrides the rules above where they differ)
-The bank must read like the sample questions in the official CCA-F Exam Guide (v0.1):
-- One correct answer and three distractors. Never write Select-TWO or "which two" items.
+The bank must read like the sample questions in the official CCA-F Exam Guide (v1.0):
+- Single answer: one correct answer and three distractors. Select TWO (when the request says so): two correct answers and two distractors, each key correct on its own (never two halves of one answer), and the stem ends with "(Select TWO.)" after its question.
 - Write to the reader in the second person ("Your agent…", "You want to…", "Your team…"). No invented company or product names.
 - 1–3 sentences of situation, then end the stem with one explicit question in the guide's phrasing, e.g. "What change would most effectively address this?", "What's the most effective first step?", "What is the most likely root cause?", "Which approach should you take?", "Where should you create this file?".
-- Option lengths: all four options within about 15% of each other. The correct option must NOT be the longest or the most qualified-sounding; give the distractors the same level of detail and caveats. Test-takers learn to pick the longest option, and this must not work.
+- Option lengths: all four options within about 15% of each other, with the same level of detail and caveats. Length must carry no signal in either direction: make the option the request's "Length" line names the longest, whether it is a key or a distractor. Test-takers learn both "pick the longest" and "never pick the longest", and neither may work.
 - The request's "Style" line decides the kind of question; follow it even where Section 2 says otherwise.`;
 
 const bankSystemPrompt = () => fs.readFileSync(path.join(PROMPTS_DIR, PROMPT_FILES.practice), 'utf8') + BANK_ADDENDUM;
@@ -522,7 +522,12 @@ function bankRequestText(spec) {
       ? '- Style: a short knowledge question (2 sentences at most), like the guide\'s sample on where a project slash command lives or which flag runs Claude Code non-interactively. Testing one configuration fact is fine here; use one plausible but non-existent flag or file as a distractor.'
       : '- Style: a scenario question with a concrete production observation (a percentage, a log finding, a symptom), like the guide\'s sample questions.'
   );
-  lines.push(`- Format: single answer. The correct answer is ${spec.letters[0]}.`);
+  lines.push(
+    spec.format === 'select_two'
+      ? `- Format: Select TWO. The correct answers are ${spec.letters[0]} and ${spec.letters[1]}.`
+      : `- Format: single answer. The correct answer is ${spec.letters[0]}.`
+  );
+  if (spec.longest) lines.push(`- Length: option ${spec.longest} is the longest, by a few words at most.`);
   if (spec.avoid && spec.avoid.length) {
     lines.push('- Already in the bank for this area. Use a different concept, angle and scenario details:', ...spec.avoid.map((c) => `  - ${c}`));
   }
@@ -531,7 +536,7 @@ function bankRequestText(spec) {
 }
 
 // Validates one structured-output result; returns a clean bank item, or null when it is invalid or
-// breaks the real-exam style (no closing question, or the key given away as the longest option).
+// breaks the real-exam style (wrong key count, no closing question, or the key clearly the longest option).
 function parseBankItem(msg) {
   if (msg.stop_reason !== 'end_turn') return null;
   const text = (msg.content.find((b) => b.type === 'text') || {}).text;
@@ -572,8 +577,6 @@ function normalizeBankQuestion(q) {
 
 // Built-in bank shipped with the app (data/default-bank.json): shared by everyone who installs it.
 const DEFAULT_BANK_FILE = path.join(__dirname, '..', 'data', 'default-bank.json');
-// 360 mock-exam questions from the MIT-licensed community guide (scripts/import-community-bank.js).
-const COMMUNITY_BANK_FILE = path.join(__dirname, '..', 'data', 'community-bank.json');
 const BANK_FORMAT = 'claude-cert-coach-bank';
 function readBankFile(file) {
   const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -588,13 +591,10 @@ function readBankFile(file) {
 let builtInCache = null;
 function builtInBank() {
   if (!builtInCache) {
-    builtInCache = [];
-    for (const file of [DEFAULT_BANK_FILE, COMMUNITY_BANK_FILE]) {
-      try {
-        // Community items are only partly revised: ship just the ones that match the guide's item style.
-        const list = readBankFile(file).filter((q) => file !== COMMUNITY_BANK_FILE || !hardIssues(q).length);
-        builtInCache.push(...list.map((q) => ({ ...q, builtIn: true })));
-      } catch {}
+    try {
+      builtInCache = readBankFile(DEFAULT_BANK_FILE).map((q) => ({ ...q, builtIn: true }));
+    } catch {
+      builtInCache = [];
     }
   }
   return builtInCache;
@@ -641,7 +641,7 @@ ipcMain.handle('bank:list', () => {
   // so revised built-in questions reach people who generated the originals.
   const builtIn = builtInBank();
   const ids = new Set(builtIn.map((q) => q.id));
-  // Older local questions that don't match the guide's item style (e.g. Select TWO, company-name stems)
+  // Older local questions that don't match the guide's item style (e.g. company-name stems, Select TWO without saying so)
   // stay in the file but are left out of practice.
   const mine = readJson('question-bank.json', []).filter((q) => !ids.has(q.id) && !hardIssues(q).length);
   return { bank: [...builtIn, ...mine], jobs: readJson('bank-jobs.json', []) };

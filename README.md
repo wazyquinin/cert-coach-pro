@@ -1,48 +1,135 @@
+<div align="center">
+
+<img src="src/assets/icon.svg" width="112" alt="Claude Cert Coach logo" />
+
 # Claude Cert Coach
 
-Desktop app (Electron) for two modes built from your prompts:
+**Study, practise and track your way to the Claude certification exams. Offline first, on desktop and Android.**
 
-- **CCA-F Training** (the **Train** tab): build a session in three steps: **type** (Quick drill 5 / Quiz 10 / Mock exam 20), **what to train** (all domains, one domain, one scenario, or your weak areas) and **difficulty** (Mixed, Exam-level, Expert, Diabolical). Then press **Start training**. The page also shows your headline stats and readiness per domain; clicking a domain preselects it. **More options** has the official-guide attachment, a printable static list and a free-text request.
-- **Certification Fit Evaluator**: attach two or more exam guides (PDF/MD/TXT) and get a digest, a diagnostic test and a recommendation.
+[![Version](https://img.shields.io/badge/version-2.0.0-C15F3C?style=for-the-badge)](package.json)
+[![Question bank](https://img.shields.io/badge/question_bank-210_questions-D97757?style=for-the-badge)](data/default-bank.json)
+[![License](https://img.shields.io/badge/license-MIT-5A5A52?style=for-the-badge)](LICENSE)
 
-Answers use clickable buttons (the prompts' `ask_user_input_v0` tool). Finished quizzes and evaluations are saved to **Progress** with per-domain scores.
+[![Electron](https://img.shields.io/badge/Electron-44-47848F?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org/)
+[![Capacitor](https://img.shields.io/badge/Capacitor-8-119EFF?style=flat-square&logo=capacitor&logoColor=white)](https://capacitorjs.com/)
+[![Claude API](https://img.shields.io/badge/Claude_API-optional-D97757?style=flat-square&logo=anthropic&logoColor=white)](https://docs.claude.com/)
+![Windows](https://img.shields.io/badge/Windows-0078D4?style=flat-square&logo=windows&logoColor=white)
+![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)
+![Android](https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white)
 
-## What's new in 2.0
+[Features](#-features) · [Quick start](#-quick-start) · [Installers](#-build-installers) · [Android](#-android-app) · [Sync](#-sync-between-devices) · [Docs](#-in-depth)
 
-- **Study path.** A *Start here / Next on your path* card on Train and Learn always shows the one next step, in the order the official guide recommends (Claude Code → Prompting → Tools & MCP → Agentic → Context).
-- **Mastery meter per lesson.** Basics → Exam-level → Expert → Diabolical. Get 75% of a level right to unlock the next one.
-- **Readiness gauge.** The exam-readiness bar is now a gauge with a tick at the 80% exam-ready zone.
-- **🛠️ Hands-on exercises.** The guide's 4 build exercises as tick-off checklists, linked to their lessons.
-- **Exam guide v1.0.** The built-in bank (210 questions, bank v2.1.0) follows the July 2026 guide, including Select TWO items, and a practice meter shows your progress through each difficulty during a session.
+<br />
 
-## Run it
+<img src="docs/screenshots/home.png" width="860" alt="Home: readiness gauge, study path and recent sessions" />
 
-Requires Node.js 18+.
+</div>
+
+---
+
+## ✨ Features
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🎯 Train
+Quick drills, quizzes and mock exams from a **210-question built-in bank**: no API key, no cost. An adaptive level (1–5), spaced repetition and a *recommended next session* aim every session at what is holding you back.
+
+</td>
+<td width="50%" valign="top">
+
+### 📖 Learn
+**30 guided lessons**, one per task statement. Each has five steps: Learn, Example (Python / C# / TypeScript), Playground, Revise and Quiz. It also includes a rule drill, hands-on exercises, a glossary and a printable cheat sheet.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### ⏱️ Exam simulation
+**60 questions in 120 minutes** from 4 random scenarios in the official domain split, with flags, a question map, review & submit, and an auto-submit at 0:00.
+
+</td>
+<td valign="top">
+
+### 📊 Progress
+An exam-readiness gauge, accuracy per domain, your weakest task statements, streaks, a daily chart and a task-statement heatmap.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🔄 Sync
+Keeps progress, answers, notes and generated content the same on your **computer and phone**, through a private gist on your own GitHub account.
+
+</td>
+<td valign="top">
+
+### ✨ Live with Claude *(optional)*
+Add an API key for fresh questions, bank generation with the **Batch API** (50% cheaper), *Ask Claude about this*, generated lessons and the certification fit evaluator.
+
+</td>
+</tr>
+</table>
+
+**Exams:** Architect – Foundations (`CCAR-F`, the full curriculum and question bank), plus Developer – Foundations (`CCDV-F`), Associate – Foundations (`CCAO-F`) and Architect – Professional (`CCAR-P`). Each exam keeps its own progress. Switch between them in **Settings → Exam**.
+
+<div align="center">
+<img src="docs/screenshots/learn.png" width="49%" alt="Learn: a guided lesson" />
+<img src="docs/screenshots/progress-dark.png" width="49%" alt="Progress in dark mode" />
+<img src="docs/screenshots/bank-dark.png" width="49%" alt="Bank browser in dark mode" />
+<img src="docs/screenshots/phone-home.png" width="24%" alt="Android: Home" />
+<img src="docs/screenshots/phone-learn.png" width="24%" alt="Android: Learn drawer" />
+</div>
+
+---
+
+## 🚀 Quick start
+
+> **Requires** [Node.js](https://nodejs.org/) 18 or newer.
 
 ```bash
+git clone https://github.com/wazyquinin/claudecodecertificate.git
+cd claudecodecertificate
 npm install
 npm start
 ```
 
-The app opens straight to the **Train** tab and works **fully offline, with no API key**: practise from the built-in question bank (quick drills, quizzes, mock exams, domain, scenario, weak-area and review-mistakes focus), with scoring, explanations, readiness and Progress.
+The app works **fully offline with no API key**. To use the live features, open **Settings → Claude connection**, paste your Anthropic API key, click **Load models**, pick a model and click **Save**.
 
-An API key is optional. Add one under **Settings** only for the live features: fresh questions from Claude, generating new bank questions with the Batch API, *Ask Claude about this*, and the certification fit evaluator.
-1. Paste your Anthropic API key.
-2. Click **Load models**.
-3. Pick a model and click **Save**. Opus is selected by default.
+| Model  | Use for |
+|--------|---------|
+| **Opus**   | Recommended. It follows the long exam rule set most reliably and writes the hardest fair distractors. |
+| **Sonnet** | Faster and cheaper. Good for daily drills. |
+| **Haiku**  | Not recommended for question generation. |
 
-Until then the top bar shows **Offline mode**, and the live features explain that they need a key.
+---
 
-**Appearance.** The app follows the Microsoft Teams (Fluent 2) look: a left app rail with icons, neutral grey chrome, Teams purple accents and white (light) or charcoal (dark) surfaces. Light is the default; switch to Dark or *Match Windows / macOS* under **Settings → Appearance**. The change applies immediately and needs no API key.
+## 📦 Build installers
 
-## Build an installer
+The installers are built with [electron-builder](https://www.electron.build/) and written to `dist/`. Build each one **on its own OS**.
+
+| Platform | Command | Output |
+|---|---|---|
+| ![Windows](https://img.shields.io/badge/-Windows-0078D4?style=flat-square&logo=windows&logoColor=white) | `npm run dist:win` | `dist/Claude Cert Coach Setup 2.0.0.exe` (NSIS installer) |
+| ![macOS](https://img.shields.io/badge/-macOS-000000?style=flat-square&logo=apple&logoColor=white) | `npm run dist:mac` | `dist/Claude Cert Coach-2.0.0.dmg` |
+| ![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black) | `npm run dist -- --linux AppImage` | `dist/Claude Cert Coach-2.0.0.AppImage` |
+| ![Android](https://img.shields.io/badge/-Android-3DDC84?style=flat-square&logo=android&logoColor=white) | see [Android app](#-android-app) | `mobile/android/app/build/outputs/apk/debug/app-debug.apk` |
 
 ```bash
-npm run dist:win    # Windows .exe installer -> dist/
-npm run dist:mac    # macOS .dmg (run on a Mac)
+npm install          # once
+npm run dist -- --linux AppImage   # or: npm run dist:win / npm run dist:mac
 ```
 
-## App icon
+- Every installer bundles `src/`, `prompts/` and `data/`, so it ships with the built-in question bank and lessons.
+- **Linux:** make the AppImage executable, then run it: `chmod +x "dist/Claude Cert Coach-2.0.0.AppImage"`.
+- **Windows and macOS** builds are not code-signed. Windows SmartScreen shows *More info → Run anyway*. On macOS, right-click the app → **Open** the first time.
+
+<details>
+<summary><b>App icon</b></summary>
 
 The icon source is `build/icon.svg`. To change it, edit `scripts/icon-svg.js` and regenerate:
 
@@ -51,143 +138,227 @@ node scripts/icon-svg.js build/icon.svg
 npx electron scripts/icon-render.js "$PWD/build/icon.svg" "$PWD/build"
 ```
 
-This writes `build/icon.png` (1024 px) and `build/icon.ico` (16–256 px), which electron-builder uses for the installers. Copy `build/icon.svg` to `src/assets/icon.svg` (top bar) and save a 256 px PNG as `src/assets/icon.png` (window icon). Run the command from a normal terminal: in VS Code's terminal, clear `ELECTRON_RUN_AS_NODE` first.
+This writes `build/icon.png` (1024 px) and `build/icon.ico` (16–256 px), which electron-builder uses for the installers. Next:
+- Copy `build/icon.svg` to `src/assets/icon.svg` (the top-bar icon).
+- Save a 256 px PNG as `src/assets/icon.png` (the window icon).
 
-## Model choice
+Run the commands from a normal terminal. In VS Code's terminal, clear `ELECTRON_RUN_AS_NODE` first.
 
-| Model  | Use for |
-|--------|---------|
-| Opus   | Recommended. It follows the long exam rule set most reliably and writes the hardest fair distractors. |
-| Sonnet | Faster and cheaper. Good for daily drills. |
-| Haiku  | Not recommended for question generation. |
+</details>
 
-You can change the model anytime in **Settings**. Under **Advanced**, Settings has a **Quality vs. cost** option (the API's effort setting): Medium is the default, High gives slightly better questions for more output tokens, Low is cheapest. Thinking itself always stays adaptive, because Opus 5.5 and Sonnet 5.5 don't allow it to be switched off.
+---
 
-## Cost and randomization
+## 📱 Android app
 
-- **Prompt caching.** The system prompt, attached guides and the conversation so far are cached. On each new call, earlier turns are billed at the cache-read rate (5% of the input price on Opus 5.5, 10% on most other models). The cache lasts 5 minutes between calls.
-- **Attachments cost the most.** A PDF guide is sent with every request, and each page counts as both text and an image. When you attach a file, the app shows its token count and cost. The CCA-F outline is already built into the prompt, so practice sessions rarely need the guide.
-- **One API call per question in live practice.** After you answer, the app shows right/wrong, the key and Claude's *why*, then its own *Next question / Explain in depth* buttons. Your answer and your choice go to Claude together in one request, instead of spending a separate request only to show those buttons.
-- **1-hour cache for the fixed prompt.** The system prompt (about 12K tokens with the tool definitions) and any attached guide are cached for 1 hour instead of 5 minutes, so pausing to read an explanation doesn't force the whole prompt to be re-written to cache. 1-hour cache writes cost 2x input (5-minute writes 1.25x); the cost estimate prices both correctly.
-- **Cost estimate.** The chat header shows the estimated $ for the current session, and each Progress entry shows what that session cost. Prices are set in Settings and prefilled per model (for example Opus 5.5: $4 / $20 per million tokens). Check your Anthropic Console for current rates.
-- **Randomized sessions.** Every session gets its own random plan:
-  - answer positions (balanced across A–D, never 3 in a row)
-  - scenario order (and the 4 mock-exam scenarios)
-  - the order task statements are picked within each domain
-  - a variety seed, so questions differ from session to session
+The Android app is the same app packaged with [Capacitor](https://capacitorjs.com/). It works **offline only**: the built-in bank, lessons, exam simulation, Progress and Sync all work, and live Claude features stay on the desktop.
 
-## Exam simulation
+**Requirements:**
+- JDK 21. Newer JDKs, such as 25, don't work with the Android Gradle plugin.
+- The Android SDK, with `ANDROID_HOME` set (usually `~/Android/Sdk`).
 
-**Train → Session type → Exam simulation** runs a full offline exam like the real one: **60 questions in 120 minutes** from **4 random scenarios**, in the official domain split (16 / 11 / 12 / 12 / 9). Questions show only their scenario, as on the exam (no difficulty or task labels).
-
-- Move freely between questions, change answers until you submit, and **flag** questions for review. A numbered question map shows answered, flagged and current questions. Keyboard: <kbd>A</kbd>–<kbd>D</kbd>, <kbd>F</kbd> flag, <kbd>←</kbd> <kbd>→</kbd> move.
-- **Review & submit** lists every question with your answer, highlights unanswered ones (they count as wrong) and jumps to the first flagged or unanswered question.
-- The clock keeps running if you leave or close the app; a banner on the Train tab resumes the exam, and it submits automatically at 0:00.
-- Results: percent per domain, time used, links to the lessons for every missed task statement, and a full expandable review. All 60 answers count towards readiness, levels, weak areas and spaced repetition. No scaled score is invented: the real exam reports 100–1,000 with a pass mark of 720.
-- If the 4 drawn scenarios can't fill a domain's share, questions are borrowed from other scenarios and the results say how many.
-
-## Spaced repetition
-
-Every bank question you miss comes back **1, 3 and 7 days later** until you answer it correctly at three reviews in a row. Answering it correctly before it is due doesn't count, so same-day retries can't skip the spacing. The Train tab shows **"N questions due for review today → Review now"** and how many more are scheduled. The schedule is derived from your question log, so *Reset history* resets it.
-
-## Insights and the bank browser
-
-- **Progress → Insights:** current and best practice streak, days practised and minutes in the last 2 weeks, a chart of questions and accuracy per day, practice minutes per day, and a **heatmap of the 30 task statements** (accuracy on your last 30 answers each). Click a cell to open its lesson.
-- **Bank (left rail):** search all bank questions (text, options, scenario, concept) and filter by domain, difficulty and your last result (unseen, missed, correct, due for review). Open a question to preview it with the answer hidden; **Reveal answer** shows the key, the why and the full explanation. Practise one question, or up to 20 from the current filter.
-
-## Learn tab
-
-A curriculum of **30 lessons**, one per CCA-F task statement, written for this app from the official exam outline (the same outline the prompts use), plus a **quick reference** (one decision rule per task statement) and a searchable **glossary** of 60 terms. It works offline.
-
-- **Pattern:** work through a lesson → practise its questions → review mistakes → mock exam. The overview shows a progress ring, a *Continue* button that returns you to the exact step you left, and colour-coded domain cards with lessons read and quiz average.
-- **Study path:** *Start here / Next on your path* (on the overview and on Train) picks your next step in the guide's recommended domain order (D3 → D4 → D2 → D1 → D5): read each lesson, pass its quiz (Basics) and its Exam-level questions, then Expert across all lessons, then Diabolical, then a mock exam.
-- **Mastery meter:** each lesson shows Basics → Exam-level → Expert → Diabolical. Basics is the lesson quiz; each other level starts a short bank session for that task statement at that difficulty, with *Back to lesson* at the end. Get 75% of a level right (your latest answer to each question counts) to unlock the next one. A lesson is *mastered* when all four levels are passed.
-- **🛠️ Hands-on exercises:** the official guide's 4 build exercises as checklists of 5 steps each, linked to the lessons they practise. Ticks are stored on this computer.
-- **Each lesson is 5 guided steps** (tabs with Back/Next; your step is remembered per lesson):
-  1. **📖 Learn:** *In plain words* with an everyday analogy, a **diagram** (flow, hub or comparison), a *Deep dive* where each section opens with a one-line takeaway, *Myth vs fact* cards, and an *In the real world* story from an exam scenario. Where current models or tools differ from the exam outline, an *In current models and tools* note says so.
-  2. **💻 Example:** annotated worked example; switch code between **Python, C# and TypeScript** (remembered).
-  3. **🧪 Playground: scenario lab.** 3 exam-style scenarios per lesson (90 in all), each set in one of the 6 official exam scenarios: context, an exam-style question and 4 options with one best answer. Lock in your answer, watch a mock run of what your choice does, see the best answer and why, read the exam takeaway, then run any other option to compare. First-try results show as ✓/✗ on each scenario tab. A white card in both themes; nothing is sent to the API.
-  4. **📝 Revise:** decision rule, key points, common traps, exam tip and *Quick recall* cards.
-  5. **🎯 Quiz:** 4 exam-style questions, one at a time, with instant feedback. 3/4 or better marks the lesson read; the score shows in the sidebar. Then practise the bank questions for that task statement.
-- Opening a lesson from a wrong answer jumps straight to **Revise** with the trap you picked highlighted.
-- **📅 Exam date and daily plan:** set your exam date on the curriculum overview to get a countdown and today's tasks: your 2 weakest or unstudied lessons, a scenario lab, a rule drill, and a full mock exam every 5 days (every other day in the final week). On exam day the plan is just the cheat sheet and a short warm-up.
-- **⚡ Rule drill:** 5-minute flashcard rounds built from all 120 lesson traps. Each card shows a tempting wrong answer; you recall the rule that beats it, flip (Space) and grade yourself (1 missed / 2 got it). Spaced repetition (Leitner boxes: 0, 1, 3, 7, 14 days) brings missed cards back sooner; new cards come from your weakest lessons first.
-- **🖨️ Cheat sheet:** *Print cheat sheet* on the Quick reference page prints one page with all 30 decision rules plus the top traps from your weakest lessons.
-- **Practise this task statement** starts an offline session with every bank question for it (7 each) and marks the lesson read. After any bank session, the result card links each missed task statement back to its lesson (📖).
-- The sidebar shows read ticks and your recent accuracy per task statement. Read state is stored on this computer.
-- Content lives in `data/learn.json` (lessons, glossary) and `data/study/d1–d5.json` (study material and playgrounds, merged by lesson id) and ships with the installer. Run `node scripts/check-study.js` after editing study files.
-
-## Offline question bank
-
-Practise instantly with no API cost from a bank of pre-generated questions, and use the API only to grow the bank.
-
-- **Generate a collection** in the *Question bank* panel on the Train tab: choose how many (10–100), a focus (all domains by exam weight, one domain, your weak areas, or one scenario) and a difficulty mix. The app plans one slot per question (task statement, difficulty, correct letter, balanced across A–D, about one in six as Select TWO, plus which option is the longest, also balanced across A–D so length gives nothing away) and sends them as a **Message Batches API** job: 50% cheaper, results usually within an hour (24 hours at most). Each result is a structured JSON question (stem, options A–D, answer key, a short *why*, an in-depth explanation and the concept tested), validated and saved to `question-bank.json`. The app checks running batches every minute while it's open and imports them automatically.
-- **Practise offline:** set the session builder's source to **⚡ Question bank** (always the default without an API key). Questions appear instantly. The picker serves unseen questions first, then ones you missed, then ones you mastered, at your adaptive level's difficulty mix and the exam's domain weights. Scoring, the green/red reveal, explanations, readiness, levels, weak areas, timers and Progress all work as in live sessions.
-- **Question cards:** each question shows its scenario and difficulty (the domain and task statement appear after you answer, because they would give the answer away; the real exam shows only the scenario), with the four options as full-text buttons. Keyboard: <kbd>A</kbd>–<kbd>D</kbd> (or <kbd>1</kbd>–<kbd>4</kbd>) to answer, <kbd>S</kbd> to skip, <kbd>Enter</kbd> to submit a Select-TWO or go to the next question, <kbd>E</kbd> to open the in-depth explanation. A progress bar and running score sit under the session header.
-- **End of session:** a score card with per-domain results and missed task statements, then an expandable review of every question (your pick, the key, the explanation). From there: **Keep going**, **Retry the ones I missed**, a new session, or back to Train.
-- **Review mistakes:** a focus in the session builder that serves every bank question you last answered wrong.
-- **Mock exams** draw 20 questions (mostly Exam-level, as on the real exam), hold feedback until the end, and show a 40-minute time budget (2 minutes per question), like the real exam's pace.
-- **💬 Ask Claude about this** hands any bank question, with your answer, to a live session for follow-up or to dispute the key (needs an API key).
-- **✨ Live with Claude** is still available for fresh questions generated on the spot.
-
-**Built-in bank (shared with your team).** `data/default-bank.json` ships inside the app with 210 questions (7 for each of the 30 task statements, answer letters balanced across A–D), so every install, including installers built with `npm run dist:win`, starts with those questions, read-only and marked *built-in*. To refresh it after generating more questions, run `node scripts/build-default-bank.js`. It merges this computer's generated questions into the file, drops duplicates and invalid entries, and prints the coverage. Then rebuild or share the repo. To share without rebuilding, use **Export** in the Question bank panel and have teammates **Import** the file.
-
-**Delete generated questions** removes only the questions generated or imported on this computer. Built-in questions, scores and history are kept, and *Reset history* keeps the bank.
-
-## Adaptive training and exam readiness
-
-- **Right or wrong, instantly.** After each practice answer, the app shows **✓ Correct** or **✗ Incorrect** with the correct letter and the time you took. It reads this straight from the answer key, then Claude writes the explanation. If Claude replies without an explanation, the app asks for it once. Mock exams and the fit diagnostic keep feedback until the end.
-- **Adaptive level (1–5).** You start at Level 1 (real exam difficulty). The app checks your last 8 answers: 6 or more correct moves you up a level, 3 or fewer moves you down. The levels are Foundation (Exam-level only), Developing (mostly Exam-level, some Expert), Proficient (the standard mix), Advanced (Expert and Diabolical) and Master (Diabolical only). **Adaptive** is the default difficulty in the session builder. If your level changes mid-session, the app tells you, and in adaptive sessions it tells Claude to adjust the remaining questions.
-- **Exam readiness gauge (0–100%).** For each domain it combines accuracy on your last 30 questions with coverage, meaning how many questions you have answered against a target of about 40 in exam proportions. Missing an Expert or Diabolical question still earns a little credit. Domains are weighted like the exam, and the gauge has a tick at 80% (the exam-ready zone). It is a practice estimate, not a predicted exam score.
-- **Recommended next session.** One click trains whatever is holding your readiness back: a domain with too few questions, your weak task statements, the lowest-scoring domain, or a mock exam once you are in the exam-ready zone.
-- **Time.** The chat header shows a session timer and a timer for the current question. Your average time per question and total time trained appear on Train and Progress.
-
-## Question log, progress and resume
-
-- **Question log.** Claude silently calls a `log_question` tool with each question. The entry holds the task statement, scenario, a one-line concept summary and the correct letter(s). The app pairs it with your answer, whether clicked or typed ("b", "A and C", "skip"), and scores you itself.
-- **No repeats across sessions.** Each new session tells Claude which concepts it already asked you (the last 80 for that mode) and to take a different angle.
-- **Weak areas.** The "Weak areas" focus (or **Train my weak areas**) targets your lowest-accuracy task statements: below 70%, up to 5 of them.
-- **CCA-F progress.** The Progress tab shows the total number of questions answered, accuracy per domain and your weakest task statements. Skips count as wrong.
-- **Resume.** The in-progress session is saved after every turn. If you close the app, a banner on the Train tab lets you resume or discard it. While a session is running, a **Current session** tab appears in the top bar so you can move between screens and come back.
-
-**Reset history** (on the Progress tab, and under Settings) deletes the session results and the question log. Readiness, level, weak areas, time stats and repeat-avoidance all start over.
-
-## Where data lives
-
-The API key, settings, history (`history.json`), question log (`questions.json`) and any unfinished session (`session.json`) are stored in the app's user-data folder on your computer:
-
-- Windows: `%APPDATA%\Claude Cert Coach`
-- macOS: `~/Library/Application Support/Claude Cert Coach`
-
-The key is encrypted with the OS keychain when one is available. The key is sent only to `api.anthropic.com`, and API calls are made from the main process, so the UI never sees the key.
-
-## Editing the prompts
-
-The system prompts are in `prompts/`. Edit them and restart the app. The app appends a short "App integration" section to each prompt (see `src/main.js`). That section tells the model to use the button tool and to call `save_session_result` at the end.
-
-**Keep user-facing text in `ask_user_input_v0.message`.** On Claude Opus 5.5 and Sonnet 5.5, text the model writes between tool calls comes back as hidden thinking blocks, not visible text. That is why questions and feedback used to go missing. The App integration section therefore tells the model to put every question, explanation and summary in the button tool's `message` field, which the app displays word for word (and streams live). If you edit the prompts, don't reintroduce "write the question as text before the tool call".
-
-## Structure
-
+```bash
+cd mobile
+npm install
+JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=$HOME/Android/Sdk npm run build
 ```
-src/main.js            Electron main: settings, key storage, model list, streaming API calls, history
-src/preload.js         Safe IPC bridge
-src/renderer/          UI: index.html, styles.css, app.js (core + live chat), bank.js (offline bank, spaced repetition),
-                       learn.js (Learn tab), exam.js (exam simulation), insights.js (Progress charts), browse.js (bank browser)
-prompts/               The two system prompts
-build/                 App icon (SVG, PNG, ICO) for the installers
-src/assets/            Window and top-bar icon
-scripts/               Icon generator
+
+`npm run build` does three things:
+1. `build-web.cjs` copies the desktop UI into `mobile/www`, bundles the exam data and lessons, and adds the phone layout (bottom tab bar and lesson drawer) and the offline `window.api`.
+2. `cap sync android` copies that into the Android project.
+3. `gradlew assembleDebug` builds `mobile/android/app/build/outputs/apk/debug/app-debug.apk`.
+
+**Install:** copy the APK to the phone (USB, a cloud drive, or `tailscale file cp`) and open it. Allow *Install unknown apps* for your file manager when Android asks. Installing a newer APK over the old one keeps your data.
+
+> The APK is debug-signed, which is fine for sideloading to yourself and your team. A Play Store release would need a release keystore.
+
+---
+
+## 🔄 Sync between devices
+
+Sync keeps the desktop app and the Android app in step through **one secret gist on your own GitHub account**.
+
+```mermaid
+flowchart LR
+    A["🖥️ Desktop app"] <-- "three-way merge" --> G[("🔒 Secret gist<br/>claude-cert-coach-sync.json")]
+    P["📱 Android app"] <-- "three-way merge" --> G
+    style G fill:#D97757,stroke:#B9532F,color:#fff
+    style A fill:#F0EEE6,stroke:#B9532F,color:#141413
+    style P fill:#F0EEE6,stroke:#B9532F,color:#141413
 ```
-## Versions and question style
 
-**Settings** shows the app version (`package.json`, now 2.0.0; the top bar shows it as v2.0) and the built-in question bank version (`bankVersion` in `data/default-bank.json`, now 2.1.0). It also shows the exam guide the bank follows (CCA-F Exam Guide v1.0, July 2026).
+**Connect:**
+1. Go to **Settings → Sync → Connect GitHub**.
+2. The app shows a code, copies it, and opens `github.com/login/device`.
+3. Paste the code and approve. Do the same on each device.
 
-Bank questions follow the guide's sample items, and `src/bank-style.js` enforces this for generation, the build script and `node scripts/audit-bank.js <file>`. Each question has:
+| Synced ✅ | Never synced ❌ |
+|---|---|
+| Session history and every answered question | Your Anthropic API key |
+| Questions and lessons generated with your key | Settings (model, theme, prices) |
+| Lessons read, flags, notes, quiz and lab scores | An unfinished exam or session |
+| Rule-drill cards, hands-on ticks, exam date, daily goal | Cost tracking |
 
-- one correct answer out of four, or (about one in six) Select TWO, with the stem saying so
-- a second-person stem ("your agent…") with no invented company names, ending in a question
-- options of similar length, where length gives nothing away: the key is not clearly the longest, and across the bank it is the longest about one time in four
-- one deliberate exam trap, named in the explanation.
+- **When:** on start, when you return to the app, when you leave it, every minute, and when you tap **Sync now**.
+- **How changes merge:** each device compares its data with the last synced copy, so deletions carry over too. For example, *Reset history* on one device clears it on the other. If the same item changed on both devices, the newer one wins.
+- **Applying changes:** when a sync brings in changes, the app reloads and stays on the screen you were on. It waits while you're in a session, an exam, a quiz or typing.
+- **Security:** the token has the `gist` scope only. On desktop it's stored encrypted with the OS keychain; on Android it stays in the app's own storage. It is never written to the gist.
+- **Teams:** each person signs in with their own GitHub account and gets their own private gist, so nobody sees anyone else's data. To share generated questions, use **Bank → Export** and **Import**.
 
-Practice sessions ramp from easier to harder questions. Mock exams stay mixed, like the real exam.
+---
+
+## 📚 In depth
+
+<details>
+<summary><b>🎯 Train: sessions, adaptive level and readiness</b></summary>
+
+<br />
+
+Build a session in three steps:
+1. **Type:** Quick drill 5, Quiz 10, Mock exam 20 or Exam simulation.
+2. **What to train:** all domains, one domain, one scenario, your weak areas or review mistakes.
+3. **Difficulty:** Adaptive, Mixed, Exam-level, Expert or Diabolical.
+
+**Right or wrong, instantly.** After each answer the app shows ✓ / ✗, the correct letter and the time you took, read straight from the answer key, then the explanation.
+
+**Adaptive level (1–5).** You start at Level 1 (real exam difficulty). The app checks your last 8 answers: 6 or more correct moves you up, 3 or fewer moves you down. The levels are Foundation, Developing, Proficient, Advanced and Master.
+
+**Exam readiness gauge (0–100%).** For each domain it combines:
+- your accuracy on the last 30 questions
+- coverage: about 40 answers, split in exam proportions.
+
+Domains are weighted like the exam, and the tick at 80% marks the exam-ready zone. It is a practice estimate, not a predicted exam score.
+
+**Recommended next session.** One click trains whatever is holding your readiness back: a domain with too few answers, your weak task statements, your lowest domain, or a mock exam once you're in the exam-ready zone.
+
+**Spaced repetition.** A missed bank question comes back **1, 3 and 7 days later** until you've answered it correctly at three reviews in a row.
+
+**Resume.** An unfinished session is saved after every turn. If you close the app, a banner offers to resume or discard it.
+
+</details>
+
+<details>
+<summary><b>⏱️ Exam simulation</b></summary>
+
+<br />
+
+**60 questions in 120 minutes** from **4 random scenarios** in the official domain split (16 / 11 / 12 / 12 / 9). Questions show only their scenario, as on the exam.
+
+- Move freely between questions, change answers and **flag** questions for review.
+- Keyboard: <kbd>A</kbd>–<kbd>D</kbd> to answer, <kbd>F</kbd> to flag, <kbd>←</kbd> <kbd>→</kbd> to move.
+- **Review & submit** highlights unanswered questions, which count as wrong.
+- The clock keeps running if you close the app, and the exam submits automatically at 0:00.
+- **Results:** percent per domain, time used, lesson links for every missed task statement, and a full review.
+- No scaled score is invented. The real exam reports 100–1,000 with a pass mark of 720.
+
+</details>
+
+<details>
+<summary><b>📖 Learn tab</b></summary>
+
+<br />
+
+**30 lessons**, one per CCA-F task statement, plus a quick reference (one decision rule per task statement) and a glossary of 60 terms.
+
+**Each lesson has five steps:**
+1. **📖 Learn:** plain words with an analogy, a diagram, a deep dive, *Myth vs fact* cards and a real-world story.
+2. **💻 Example:** an annotated example in Python, C# or TypeScript.
+3. **🧪 Playground:** 3 exam-style scenario labs per lesson, with mock runs of each option.
+4. **📝 Revise:** the decision rule, key points, common traps, an exam tip and quick-recall cards.
+5. **🎯 Quiz:** 4 questions. 3 of 4 right marks the lesson read.
+
+**More study tools:**
+- **Study path:** *Next on your path* follows the guide's recommended domain order.
+- **Mastery meter:** Basics → Exam-level → Expert → Diabolical. Get 75% right to unlock the next level.
+- **⚡ Rule drill:** spaced-repetition flashcards built from all 120 lesson traps.
+- **📅 Exam date and daily plan:** a countdown and today's tasks.
+- **🖨️ Cheat sheet:** one printable page with all 30 decision rules.
+- **🛠️ Hands-on exercises:** the guide's 4 build exercises as checklists.
+
+The lesson content lives in `data/learn.json` and `data/study/d1–d5.json`. After editing study files, run `node scripts/check-study.js`.
+
+</details>
+
+<details>
+<summary><b>🗃️ Offline question bank</b></summary>
+
+<br />
+
+- **Built-in bank:** `data/default-bank.json` holds 210 questions, 7 for each of the 30 task statements, with answer letters balanced across A–D. It ships with every install.
+- **Generate more with your key:** use the Batch API, which is 50% cheaper and usually returns within an hour. Choose 10–100 questions, a focus and a difficulty mix. The app checks running batches every minute and imports the results automatically.
+- **Browse:** the **Bank** tab searches every question and filters by domain, difficulty and your last result.
+- **Share:** **Export** writes a bank file and teammates **Import** it. To fold generated questions into the built-in bank, run `node scripts/build-default-bank.js`.
+- **Question style:** `src/bank-style.js` enforces the guide's item style:
+  - a second-person stem with no invented company names
+  - Select TWO stated in the stem when it applies
+  - options of similar length, so the key doesn't stand out.
+
+  To check a bank file, run `node scripts/audit-bank.js <file>`.
+
+</details>
+
+<details>
+<summary><b>💸 Cost and caching (live features)</b></summary>
+
+<br />
+
+- **Prompt caching:** the system prompt and any attached guides are cached for 1 hour, and the conversation so far is cached for 5 minutes. Earlier turns are billed at the cache-read rate.
+- **One API call per question:** your answer and your next choice go to Claude in a single request.
+- **Cost estimate:** the chat header shows the session's estimated cost, and each Progress entry shows what that session cost. Prices are prefilled per model; you can edit them in Settings.
+- **Quality vs. cost:** in **Settings → Advanced** you set the effort level. Medium is the default.
+- **Randomized sessions:** each session shuffles answer positions, the scenario order and the task-statement order, and uses a variety seed.
+
+</details>
+
+<details>
+<summary><b>🧩 Editing the prompts</b></summary>
+
+<br />
+
+The system prompts are in `prompts/`. Edit them, then restart the app. The app appends an *App integration* section to each prompt (see `src/main.js`).
+
+Keep user-facing text in `ask_user_input_v0.message`. On Claude Opus 5.5 and Sonnet 5.5, text written between tool calls comes back as thinking blocks, not visible text.
+
+</details>
+
+---
+
+## 🔐 Where data lives
+
+| | Location |
+|---|---|
+| Windows | `%APPDATA%\Claude Cert Coach` |
+| macOS | `~/Library/Application Support/Claude Cert Coach` |
+| Linux | `~/.config/Claude Cert Coach` |
+| Android | App storage (removed when you uninstall) |
+
+- The API key is encrypted with the OS keychain when one is available.
+- The key is sent only to `api.anthropic.com`, from the main process, so the UI never sees it.
+- The GitHub sync token is stored the same way.
+
+---
+
+## 🗂️ Project structure
+
+```text
+src/main.js              Electron main: settings, key storage, Claude API calls, bank batches, sync transport
+src/preload.js           Safe IPC bridge (window.api)
+src/renderer/            UI: app.js (core), bank.js (offline bank), learn.js (Learn), exam.js (exam simulation),
+                         insights.js (charts), browse.js (bank browser), sync.js (GitHub gist sync)
+src/bank-style.js        Question-style rules shared by generation, scripts and the Android app
+data/                    Exams, built-in bank, lessons and study material
+prompts/                 System prompts
+mobile/                  Android app: build-web.cjs, mobile-api.js (offline window.api), phone CSS and Capacitor project
+build/                   Installer icons (SVG, PNG, ICO)
+scripts/                 Icon generator, bank builder and audit, study checks
+docs/screenshots/        README images
+```
+
+---
+
+<div align="center">
+
+Made by **Wasim Latheef Ahamed** · [MIT License](LICENSE)
+
+<sub>Not affiliated with Anthropic. Practice questions are deliberately harder than the real exam.</sub>
+
+</div>

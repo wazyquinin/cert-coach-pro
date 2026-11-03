@@ -31,6 +31,12 @@ contextBridge.exposeInMainWorld('api', {
   loadSession: () => ipcRenderer.invoke('session:load'),
   saveSession: (state) => ipcRenderer.invoke('session:save', state),
   clearSession: () => ipcRenderer.invoke('session:clear'),
+  syncGet: () => ipcRenderer.invoke('sync:get'),
+  syncSet: (patch) => ipcRenderer.invoke('sync:set', patch),
+  syncDisconnect: () => ipcRenderer.invoke('sync:disconnect'),
+  syncFiles: () => ipcRenderer.invoke('sync:files'),
+  syncApply: (files) => ipcRenderer.invoke('sync:apply', files),
+  syncFetch: (req) => ipcRenderer.invoke('sync:fetch', req),
   send: (payload) => ipcRenderer.invoke('chat:send', payload),
   abort: (requestId) => ipcRenderer.invoke('chat:abort', requestId),
   onMessage: (cb) => {

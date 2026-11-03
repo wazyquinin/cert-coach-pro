@@ -1,0 +1,51 @@
+/* Android only (loaded after styles.css by build-web.cjs). Phone layout: bottom tab bar,
+   single-column cards, safe areas for the status and gesture bars. */
+html, body { height: 100%; }
+body { overscroll-behavior: none; }
+.topbar { height: auto; min-height: 48px; padding: env(safe-area-inset-top) 14px 0; }
+.shell { flex-direction: column; }
+main { border-radius: 0; }
+
+/* Bottom tab bar */
+.rail {
+  order: 2; width: 100%; flex-direction: row; justify-content: space-around; align-items: stretch; gap: 0;
+  padding: 2px 4px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border);
+}
+.rail-spacer { display: none; }
+.rail button { flex: 1; width: auto; min-width: 0; min-height: 52px; }
+.rail button.active::before { left: 25%; right: 25%; top: -3px; bottom: auto; width: auto; height: 3px; }
+.rail .live-dot { right: calc(50% - 18px); }
+
+.screen { padding: 14px 14px 20px; }
+
+/* Home */
+.hero { flex-direction: column; align-items: stretch; flex-wrap: wrap; gap: 12px; }
+.hero h1 { font-size: 22px; }
+.hero-stats { display: grid; grid-template-columns: 1fr 1fr; justify-content: stretch; }
+.hero-stats .stat { min-width: 0; }
+.rc-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.rc-main.rc-gauge { gap: 12px; }
+
+/* Learn: content scrolls on its own; the lesson list is a drawer (mobile-learn.js) */
+.learn-screen.active { display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.learn-screen .learn-main { flex: 1; min-height: 0; overflow: auto; }
+.m-learn-bar {
+  display: flex; align-items: center; gap: 10px; flex-shrink: 0; width: 100%; text-align: left;
+  padding: 10px 14px; border: 0; border-bottom: 1px solid var(--border); background: var(--surface); font-weight: 600;
+}
+.m-burger { font-size: 18px; line-height: 1; color: var(--accent); }
+.m-where { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-open { font-size: 12px; font-weight: 600; color: var(--accent); padding: 3px 10px; border: 1px solid var(--border-strong); border-radius: 999px; }
+.learn-screen .learn-nav {
+  position: absolute; top: 0; bottom: 0; left: 0; z-index: 30; width: min(86%, 340px);
+  border-right: 1px solid var(--border); box-shadow: var(--shadow); transform: translateX(-102%); transition: transform .2s ease;
+}
+.learn-screen.nav-open .learn-nav { transform: none; }
+.m-shade { position: absolute; inset: 0; z-index: 20; background: rgb(0 0 0 / .35); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.learn-screen.nav-open .m-shade { opacity: 1; pointer-events: auto; }
+.learn-screen [data-act="focus"] { display: none; }
+.learn-screen .ln-item { min-height: 42px; }
+
+/* Session header */
+.chat-head { padding: 8px 14px; flex-wrap: wrap; gap: 6px; }
+.learn-screen.focus .learn-nav { display: flex; }

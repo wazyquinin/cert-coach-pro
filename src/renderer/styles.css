@@ -1789,3 +1789,8 @@ details.set-adv summary { font-size: 13.5px; }
 .my-notes textarea { width: 100%; margin-top: 10px; resize: vertical; font: inherit; line-height: 1.5; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); box-sizing: border-box; }
 .prog-empty { text-align: center; padding: 32px 24px; }
 .prog-empty p { max-width: 520px; margin: 8px auto 18px; }
+
+/* Settings → Sync */
+.sync-code { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 12px; }
+.sync-code b { font: 600 26px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; color: var(--accent); user-select: all; }
+.sync-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

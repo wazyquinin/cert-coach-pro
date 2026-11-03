@@ -1005,3 +1005,72 @@ ipcMain.handle('chat:abort', (_e, requestId) => {
   if (st) st.abort();
   return true;
 });
+
+// ---------- Sync (GitHub gist) ----------
+// The renderer (sync.js) runs the merge; main only moves bytes and keeps the GitHub token.
+// The token is stored encrypted in sync.json and never handed to the page. The API key is never synced.
+const SYNC_HOSTS = new Set(['github.com', 'api.github.com', 'gist.githubusercontent.com']);
+const syncFiles = () => ['history.json', 'questions.json', 'question-bank.json', ...EXAMS.map(lessonsFile)];
+function syncToken() {
+  const s = readJson('sync.json', {});
+  if (s.tokenEnc && safeStorage.isEncryptionAvailable()) {
+    try {
+      return safeStorage.decryptString(Buffer.from(s.tokenEnc, 'base64'));
+    } catch {
+      return null;
+    }
+  }
+  return s.tokenPlain || null;
+}
+function syncState() {
+  const { tokenEnc, tokenPlain, ...rest } = readJson('sync.json', {});
+  return { ...rest, connected: !!(tokenEnc || tokenPlain) };
+}
+ipcMain.handle('sync:get', () => syncState());
+ipcMain.handle('sync:set', (_e, patch) => {
+  const s = readJson('sync.json', {});
+  for (const k of ['login', 'gistId', 'base', 'lastSync']) if (patch && patch[k] !== undefined) s[k] = patch[k];
+  writeJson('sync.json', s);
+  return syncState();
+});
+ipcMain.handle('sync:disconnect', () => {
+  try {
+    fs.unlinkSync(dataPath('sync.json'));
+  } catch {}
+  return syncState();
+});
+ipcMain.handle('sync:files', () => Object.fromEntries(syncFiles().map((f) => [f, readJson(f, null)]).filter(([, v]) => v != null)));
+ipcMain.handle('sync:apply', (_e, files) => {
+  for (const f of syncFiles()) if (files && files[f] !== undefined) writeJson(f, files[f]);
+  return true;
+});
+ipcMain.handle('sync:fetch', async (_e, { method = 'GET', url, body, auth }) => {
+  const u = new URL(url);
+  if (u.protocol !== 'https:' || !SYNC_HOSTS.has(u.hostname)) throw new Error('Blocked host.');
+  const headers = { Accept: 'application/json', 'User-Agent': 'claude-cert-coach' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (auth) {
+    const t = syncToken();
+    if (!t) throw new Error('Not connected to GitHub.');
+    headers.Authorization = `Bearer ${t}`;
+  }
+  const res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await res.text();
+  let data = text;
+  try {
+    data = JSON.parse(text);
+  } catch {}
+  // Device flow: keep the token here, give the page only "connected".
+  if (data && typeof data === 'object' && data.access_token) {
+    const s = readJson('sync.json', {});
+    if (safeStorage.isEncryptionAvailable()) {
+      s.tokenEnc = safeStorage.encryptString(data.access_token).toString('base64');
+      delete s.tokenPlain;
+    } else {
+      s.tokenPlain = data.access_token;
+    }
+    writeJson('sync.json', s);
+    data = { connected: true };
+  }
+  return { status: res.status, data };
+});

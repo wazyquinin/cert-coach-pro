@@ -860,7 +860,7 @@
                         "trace": [
                             {
                                 "who": "claude",
-                                "text": "Priya's session: stops after two identical failures, as intended."
+                                "text": "Emma's session: stops after two identical failures, as intended."
                             },
                             {
                                 "who": "claude",

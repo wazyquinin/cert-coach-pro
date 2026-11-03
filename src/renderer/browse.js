@@ -37,7 +37,7 @@ async function renderBrowse() {
     <h1>Browse the question bank</h1>
     <div class="browse-filters">
       <input id="bSearch" placeholder="Search questions, options, scenarios or concepts…" value="${esc(browse.q)}" autocomplete="off" />
-      ${sel('bDomain', [['', 'All domains'], ...[1, 2, 3, 4, 5].map((d) => [String(d), `D${d} ${DOMAIN_NAMES[d]}`])], browse.domain)}
+      ${sel('bDomain', [['', 'All domains'], ...DOMAINS.map((d) => [String(d), `D${d} ${DOMAIN_NAMES[d]}`])], browse.domain)}
       ${sel('bDiff', [['', 'Any difficulty'], ['Exam-level', 'Exam-level'], ['Expert', 'Expert'], ['Diabolical', 'Diabolical']], browse.diff)}
       ${sel('bStatus', [['', 'Any result'], ['unseen', 'Unseen'], ['missed', 'Missed last time'], ['correct', 'Correct last time'], ['due', 'Due for review']], browse.status)}
     </div>`;
@@ -62,13 +62,13 @@ function renderBrowseList() {
         ${
           open
             ? `<div class="b-body">
-            <div class="q-meta"><span>${esc(it.scenario)}</span><span>D${it.task_statement[0]} ${esc(DOMAIN_FULL[it.task_statement[0]])}</span><span>${esc(it.task_statement)} ${esc(TASK_NAMES[it.task_statement] || '')}</span>${it.format === 'select_two' ? '<span>Select TWO</span>' : ''}</div>
+            <div class="q-meta">${it.scenario ? `<span>${esc(it.scenario)}</span>` : ''}<span>D${it.task_statement[0]} ${esc(DOMAIN_FULL[it.task_statement[0]])}</span><span>${esc(it.task_statement)} ${esc(TASK_NAMES[it.task_statement] || '')}</span>${it.format === 'select_two' ? '<span>Select TWO</span>' : ''}</div>
             ${optionsHTML(it)}
             ${revealed ? `${it.why ? `<div class="v-why">${inline(it.why)}</div>` : ''}${it.explanation ? `<div class="q-explain md">${md(it.explanation)}</div>` : ''}` : ''}
             <div class="row wrap">
               <button class="secondary" data-reveal="${esc(it.id)}">${revealed ? 'Hide answer' : 'Reveal answer'}</button>
               <button class="ghost" data-practise-one="${esc(it.id)}">Practise this question</button>
-              <button class="ghost" data-study="${esc(it.task_statement)}">📖 Lesson ${esc(it.task_statement)}</button>
+              ${architect() ? `<button class="ghost" data-study="${esc(it.task_statement)}">📖 Lesson ${esc(it.task_statement)}</button>` : ''}
             </div>
           </div>`
             : ''

@@ -13,13 +13,15 @@
     <div class="brand">
       <img class="logo" src="../assets/icon.svg" alt="" width="22" height="22" />
       <span>Claude Cert Coach</span>
+      <span id="appVer" class="ver" title="App version"></span>
     </div>
     <span id="modelBadge" class="badge" title="Model in use"></span>
   </header>
 
   <div class="shell">
   <nav id="nav" class="rail" aria-label="App">
-    <button data-go="home" title="Train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg><span>Train</span></button>
+    <button data-go="home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+    <button data-go="train" title="Train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg><span>Train</span></button>
     <button data-go="learn" title="Learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11c.6 0 1 .4 1 1v15c0-.6-.4-1-1-1H5.5c-.8 0-1.5-.7-1.5-1.5v-12Z"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13c-.6 0-1 .4-1 1v15c0-.6.4-1 1-1h5.5c.8 0 1.5-.7 1.5-1.5v-12Z"/></svg><span>Learn</span></button>
     <button data-go="browse" title="Question bank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6"/><path d="M5 12v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/></svg><span>Bank</span></button>
     <button data-go="chat" id="navSession" title="Current session" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4h13c.8 0 1.5.7 1.5 1.5v9c0 .8-.7 1.5-1.5 1.5H10l-4.5 4v-4h0c-.8 0-1.5-.7-1.5-1.5v-9C4 4.7 4.7 4 5.5 4Z"/><path d="M8 9h8M8 12h5"/></svg><span>Session</span><i class="live-dot"></i></button>
@@ -32,83 +34,147 @@
   <main>
     <!-- SETUP / SETTINGS -->
     <section id="screen-settings" class="screen">
-      <div class="panel narrow">
-        <h1 id="settingsTitle">Settings</h1>
-        <p id="settingsIntro" class="muted"></p>
+      <div class="panel settings">
+        <header class="set-head">
+          <h1 id="settingsTitle">Settings</h1>
+          <p id="settingsIntro" class="muted"></p>
+        </header>
 
-        <label class="field">
-          <span>Anthropic API key</span>
-          <div class="row">
-            <input id="apiKey" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" />
-            <button id="loadModels" class="secondary">Load models</button>
+        <div class="set-layout">
+          <nav class="set-nav" aria-label="Settings sections">
+            <a href="#set-exam" data-set-nav="set-exam" class="on">Exam</a>
+            <a href="#set-fit" data-set-nav="set-fit">Which exam?</a>
+            <a href="#set-claude" data-set-nav="set-claude">Claude connection</a>
+            <a href="#set-look" data-set-nav="set-look">Appearance</a>
+            <a href="#set-data" data-set-nav="set-data">Your data</a>
+          </nav>
+
+          <div class="set-body">
+            <section class="set-card" id="set-exam">
+              <div class="set-card-h">
+                <span class="set-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M7 11.2V16c0 1.4 2.2 3 5 3s5-1.6 5-3v-4.8"/><path d="M21 9v5"/></svg></span>
+                <div><h2>Exam</h2><p class="muted small">Pick the certification you're studying for. Each exam keeps its own domains, questions and progress.</p></div>
+              </div>
+              <select id="examSelect" hidden></select>
+              <div id="guideList" class="exam-cards"></div>
+              <button class="link-btn fit-go" data-set-tab="set-fit">Not sure which one? Compare them and get a recommendation →</button>
+            </section>
+
+            <section class="set-card fit-wiz" id="set-fit" hidden>
+                <div class="set-card-h"><span class="set-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/></svg></span>
+                  <div><h2>Which exam?</h2><p class="muted small">Compare the four exams in plain words and get a recommendation.</p></div></div>
+                <div id="fitCompare"></div>
+                <div id="fitQs"></div>
+                <div id="fitResult" aria-live="polite"></div>
+                <div class="fit-live">
+                  <p class="muted small"><b>With an API key:</b> attach the official exam guides and Claude compares them, runs a short diagnostic test and recommends one.</p>
+                  <div class="attach">
+                    <button id="attachFit" class="ghost small-btn">+ Attach exam guides</button>
+                    <ul id="fitFiles" class="files"></ul>
+                  </div>
+                  <button id="startFit" class="secondary small-btn" disabled>Start live evaluation</button>
+                </div>
+              </section>
+
+            <section class="set-card" id="set-claude" hidden>
+              <div class="set-card-h">
+                <span class="set-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg></span>
+                <div><h2>Claude connection</h2><p class="muted small">Optional. The question bank and lessons work offline; a key adds live sessions, new questions and the evaluator.</p></div>
+                <span id="keyStatus" class="set-pill"></span>
+              </div>
+
+              <label class="field">
+                <span>Anthropic API key</span>
+                <div class="row">
+                  <input id="apiKey" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" />
+                  <button id="loadModels" class="secondary">Load models</button>
+                </div>
+                <small id="keyHint" class="muted"></small>
+              </label>
+
+              <label class="field">
+                <span>Model</span>
+                <select id="modelSelect" disabled>
+                  <option value="">Load models first</option>
+                </select>
+              </label>
+              <div class="model-tips">
+                <div><b>Opus</b><span class="tip-tag ok">Recommended</span><p>Best at the long exam rule set and tricky-but-fair distractors.</p></div>
+                <div><b>Sonnet</b><span class="tip-tag">Daily drills</span><p>Faster and cheaper; good for quick practice.</p></div>
+                <div><b>Haiku</b><span class="tip-tag bad">Not advised</span><p>Too light for question generation.</p></div>
+              </div>
+
+              <details class="more set-adv">
+                <summary>Advanced — quality, tokens and prices</summary>
+                <div class="grid2">
+                  <label class="field">
+                    <span>Quality vs. cost</span>
+                    <select id="thinkingSelect">
+                      <option value="default">Medium — recommended</option>
+                      <option value="on">High — best questions, costs most</option>
+                      <option value="off">Low — cheapest and fastest</option>
+                    </select>
+                    <small class="muted">How much Claude thinks before writing. <b>High</b> gives slightly trickier, more reliable questions but uses more output tokens.</small>
+                  </label>
+                  <label class="field">
+                    <span>Max output tokens per turn</span>
+                    <input id="maxTokens" type="number" min="2048" max="64000" step="1024" />
+                  </label>
+                </div>
+                <div class="grid2">
+                  <label class="field">
+                    <span>Input price ($ / million tokens)</span>
+                    <input id="priceIn" type="number" min="0" step="0.01" />
+                  </label>
+                  <label class="field">
+                    <span>Output price ($ / million tokens)</span>
+                    <input id="priceOut" type="number" min="0" step="0.01" />
+                  </label>
+                </div>
+                <small class="muted">Used only for the cost estimate. Prefilled by model family — check your Anthropic Console for current prices.</small>
+              </details>
+
+              <div class="set-foot">
+                <p class="muted small set-lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Stored only on this computer, encrypted with your OS keychain where available, and sent only to api.anthropic.com.</p>
+                <div class="row end">
+                  <button id="clearKey" class="ghost danger">Remove saved key</button>
+                  <button id="saveSettings" class="primary">Save</button>
+                </div>
+              </div>
+              <p id="settingsMsg" class="msg"></p>
+            </section>
+
+            <section class="set-card" id="set-look" hidden>
+              <div class="set-card-h">
+                <span class="set-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg></span>
+                <div><h2>Appearance</h2><p class="muted small">Applies immediately. No API key needed.</p></div>
+              </div>
+              <select id="themeSelect" hidden>
+                <option value="light">Light — default</option>
+                <option value="dark">Dark</option>
+                <option value="system">Match Windows / macOS</option>
+              </select>
+              <div class="theme-pick" role="radiogroup" aria-label="Theme">
+                <button type="button" role="radio" data-theme-pick="light"><span class="th-prev th-light"><i></i><i></i></span><span>Light</span></button>
+                <button type="button" role="radio" data-theme-pick="dark"><span class="th-prev th-dark"><i></i><i></i></span><span>Dark</span></button>
+                <button type="button" role="radio" data-theme-pick="system"><span class="th-prev th-system"><i></i><i></i></span><span>Match system</span></button>
+              </div>
+            </section>
+
+            <section class="set-card danger-card" id="set-data" hidden>
+              <div class="set-card-h">
+                <span class="set-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5"/></svg></span>
+                <div><h2>Your data</h2><p class="muted small">Progress is stored on this computer only.</p></div>
+              </div>
+              <div class="danger-zone">
+                <div><b>Reset progress</b><div class="muted small">Deletes all session results and the question log, and clears curriculum progress (lessons read, quiz and lab scores, drill cards): readiness, level, weak areas and time stats start over. Your exam date and settings are kept.</div></div>
+                <button id="resetProgress" class="ghost danger">Reset history</button>
+              </div>
+            </section>
+
+            <p id="versionInfo" class="muted small set-ver"></p>
           </div>
-          <small id="keyHint" class="muted"></small>
-        </label>
-
-        <label class="field">
-          <span>Model</span>
-          <select id="modelSelect" disabled>
-            <option value="">Load models first</option>
-          </select>
-          <small class="muted">
-            <b>Opus</b> — recommended. Best at following the long exam rule set and writing tricky-but-fair distractors.
-            <b>Sonnet</b> — faster and cheaper; good for daily drills.
-            <b>Haiku</b> — not recommended for question generation.
-          </small>
-        </label>
-
-        <label class="field">
-          <span>Appearance</span>
-          <select id="themeSelect">
-            <option value="light">Light — default</option>
-            <option value="dark">Dark</option>
-            <option value="system">Match Windows / macOS</option>
-          </select>
-          <small class="muted">Applies immediately. No API key needed.</small>
-        </label>
-
-        <details class="more">
-        <summary>Advanced</summary>
-        <div class="grid2">
-          <label class="field">
-            <span>Quality vs. cost</span>
-            <select id="thinkingSelect">
-              <option value="default">Medium — recommended</option>
-              <option value="on">High — best questions, costs most</option>
-              <option value="off">Low — cheapest and fastest</option>
-            </select>
-            <small class="muted">Sets how much Claude thinks before writing. <b>Medium</b> is the model's default and a good balance. <b>High</b> gives slightly trickier, more reliable questions but uses more output tokens. <b>Low</b> is cheapest, fine for quick drills.</small>
-          </label>
-          <label class="field">
-            <span>Max output tokens per turn</span>
-            <input id="maxTokens" type="number" min="2048" max="64000" step="1024" />
-          </label>
         </div>
-
-        <div class="grid2">
-          <label class="field">
-            <span>Input price ($ / million tokens)</span>
-            <input id="priceIn" type="number" min="0" step="0.01" />
-          </label>
-          <label class="field">
-            <span>Output price ($ / million tokens)</span>
-            <input id="priceOut" type="number" min="0" step="0.01" />
-          </label>
-        </div>
-        <small class="muted">Used only for the cost estimate. Prefilled by model family — check your Anthropic Console for current prices.</small>
-        </details>
-
-        <div class="row end">
-          <button id="clearKey" class="ghost danger">Remove saved key</button>
-          <button id="saveSettings" class="primary">Save</button>
-        </div>
-        <p id="settingsMsg" class="msg"></p>
-        <div class="danger-zone">
-          <div><b>Reset progress</b><div class="muted small">Deletes all session results and the question log, and clears curriculum progress (lessons read, quiz and lab scores, drill cards): readiness, level, weak areas and time stats start over. Your exam date and settings are kept.</div></div>
-          <button id="resetProgress" class="ghost danger">Reset history</button>
-        </div>
-        <p class="muted small">Your key is stored only on this computer, encrypted with your OS keychain where available, and is sent only to api.anthropic.com.</p>
-        <p id="versionInfo" class="muted small"></p>
       </div>
     </section>
 
@@ -137,9 +203,9 @@
 
         <div class="hero">
           <div>
-            <div class="eyebrow">Claude Certified Architect – Foundations</div>
-            <h1>Exam training</h1>
-            <p class="muted">Scenario questions harder than the real exam. Every answer is scored and your weak areas are tracked.</p>
+            <div class="eyebrow" id="homeExam">Claude Certified Architect – Foundations</div>
+            <h1 id="homeHello">Welcome back</h1>
+            <p class="muted" id="homeSub"></p>
           </div>
           <div class="hero-stats">
             <div class="stat"><span class="stat-ico t-purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span><div class="stat-txt"><b id="statAnswered">0</b><span class="muted small">questions answered</span></div></div>
@@ -150,7 +216,38 @@
           </div>
         </div>
 
+        <div id="pathCard" class="card path-card" hidden></div>
         <div id="readyCard" class="card ready-card"></div>
+
+        <div class="home-dash">
+          <article class="card" id="domCard">
+            <h2 class="card-h"><span class="h-ico t-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6" rx="1"/><rect x="10.5" y="6" width="3" height="11" rx="1"/><rect x="15.5" y="9" width="3" height="8" rx="1"/></svg></span>Readiness by domain</h2>
+            <p class="muted small">Click a domain to train it.</p>
+            <div id="readiness" class="readiness"></div>
+            <button id="startWeak" class="secondary" disabled>Train my weak areas</button>
+          </article>
+
+          <article class="card" id="recentCard">
+            <h2 class="card-h"><span class="h-ico t-teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>Recent sessions</h2>
+            <div id="recentList" class="recent-list"></div>
+            <button class="ghost" data-go-to="history">See all progress →</button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRAIN: build a session -->
+    <section id="screen-train" class="screen">
+      <div class="home">
+        <div class="hero">
+          <div>
+            <div class="eyebrow" id="heroExam">Claude Certified Architect – Foundations</div>
+            <h1>Exam training</h1>
+            <p class="muted" id="heroSub">Scenario questions harder than the real exam. Every answer is scored and your weak areas are tracked.</p>
+          </div>
+          <div id="todayBox" class="today-box"></div>
+        </div>
+        <div id="quickStarts" class="quick-starts" aria-label="Quick start"></div>
 
         <div class="home-grid">
           <article class="card train">
@@ -218,7 +315,7 @@
               <summary>More options</summary>
               <div class="attach">
                 <span class="small"><b>Official exam guide</b> <span class="muted">(usually not needed: the full exam outline is already built in. A PDF adds tokens to every request.)</span></span>
-                <button id="attachPractice" class="ghost">+ Attach CCA-F guide (PDF / MD / TXT)</button>
+                <button id="attachPractice" class="ghost">+ Attach exam guide (PDF / MD / TXT)</button>
                 <ul id="practiceFiles" class="files"></ul>
               </div>
               <label class="check"><input type="checkbox" id="staticList" /> Show all questions as a printable list (no buttons, answer key at the end)</label>
@@ -269,23 +366,6 @@
                 <button id="bankDelete" class="ghost danger small-btn" hidden>Delete generated questions</button>
               </div>
             </article>
-
-            <article class="card">
-              <h2 class="card-h"><span class="h-ico t-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6" rx="1"/><rect x="10.5" y="6" width="3" height="11" rx="1"/><rect x="15.5" y="9" width="3" height="8" rx="1"/></svg></span>Readiness by domain</h2>
-              <p class="muted small">Click a domain to train it.</p>
-              <div id="readiness" class="readiness"></div>
-              <button id="startWeak" class="secondary" disabled>Train my weak areas</button>
-            </article>
-
-            <article class="card">
-              <h2 class="card-h"><span class="h-ico t-gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M17 4v16"/><path d="M4 8h6M14 16h6"/><path d="m4 8 3-3 3 3M14 16l3 3 3-3"/></svg></span>Which certification first?</h2>
-              <p class="muted small">Attach two or more official exam guides. You get a side-by-side comparison, a short diagnostic test and a recommendation.</p>
-              <div class="attach">
-                <button id="attachFit" class="ghost">+ Attach exam guides</button>
-                <ul id="fitFiles" class="files"></ul>
-              </div>
-              <button id="startFit" class="secondary" disabled>Start evaluation</button>
-            </article>
           </aside>
         </div>
       </div>
@@ -326,6 +406,7 @@
         </div>
       </div>
       <div id="sessionBar" class="session-bar" hidden><i></i></div>
+      <div id="sessionMeter" class="session-meter" hidden></div>
       <div id="log" class="log"></div>
       <form id="composer" class="composer">
         <input id="input" placeholder="Click an answer above, or type a letter or a question" autocomplete="off" />
@@ -336,15 +417,21 @@
     <!-- HISTORY -->
     <section id="screen-history" class="screen">
       <div class="panel">
-        <div class="row between">
-          <h1>Progress</h1>
+        <div class="prog-head">
+          <div>
+            <div class="eyebrow" id="progExam">Claude Certified Architect – Foundations</div>
+            <h1>Progress</h1>
+            <p class="muted">How your practice is going: readiness, weak spots and every finished session.</p>
+          </div>
           <button id="clearHistory" class="ghost danger">Reset history</button>
         </div>
         <div id="overview"></div>
         <div id="insights"></div>
         <div id="usageBox"></div>
-        <h2 class="section">Sessions</h2>
-        <div id="historyList"></div>
+        <div class="overview prog-sess">
+          <h2 class="card-h"><span class="h-ico t-berry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>Sessions <span class="muted small" id="sessCount"></span></h2>
+          <div id="historyList"></div>
+        </div>
       </div>
     </section>
   </main>
@@ -356,6 +443,7 @@
   <script src="app.js"></script>
   <script src="bank.js"></script>
   <script src="learn.js"></script>
+  <script src="lessons.js"></script>
   <script src="guide.js"></script>
   <script src="exam.js"></script>
   <script src="insights.js"></script>

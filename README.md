@@ -7,6 +7,14 @@ Desktop app (Electron) for two modes built from your prompts:
 
 Answers use clickable buttons (the prompts' `ask_user_input_v0` tool). Finished quizzes and evaluations are saved to **Progress** with per-domain scores.
 
+## What's new in 2.0
+
+- **Study path.** A *Start here / Next on your path* card on Train and Learn always shows the one next step, in the order the official guide recommends (Claude Code → Prompting → Tools & MCP → Agentic → Context).
+- **Mastery meter per lesson.** Basics → Exam-level → Expert → Diabolical. Get 75% of a level right to unlock the next one.
+- **Readiness gauge.** The exam-readiness bar is now a gauge with a tick at the 80% exam-ready zone.
+- **🛠️ Hands-on exercises.** The guide's 4 build exercises as tick-off checklists, linked to their lessons.
+- **Exam guide v1.0.** The built-in bank (210 questions, bank v2.1.0) follows the July 2026 guide, including Select TWO items, and a practice meter shows your progress through each difficulty during a session.
+
 ## Run it
 
 Requires Node.js 18+.
@@ -92,6 +100,9 @@ Every bank question you miss comes back **1, 3 and 7 days later** until you answ
 A curriculum of **30 lessons**, one per CCA-F task statement, written for this app from the official exam outline (the same outline the prompts use), plus a **quick reference** (one decision rule per task statement) and a searchable **glossary** of 60 terms. It works offline.
 
 - **Pattern:** work through a lesson → practise its questions → review mistakes → mock exam. The overview shows a progress ring, a *Continue* button that returns you to the exact step you left, and colour-coded domain cards with lessons read and quiz average.
+- **Study path:** *Start here / Next on your path* (on the overview and on Train) picks your next step in the guide's recommended domain order (D3 → D4 → D2 → D1 → D5): read each lesson, pass its quiz (Basics) and its Exam-level questions, then Expert across all lessons, then Diabolical, then a mock exam.
+- **Mastery meter:** each lesson shows Basics → Exam-level → Expert → Diabolical. Basics is the lesson quiz; each other level starts a short bank session for that task statement at that difficulty, with *Back to lesson* at the end. Get 75% of a level right (your latest answer to each question counts) to unlock the next one. A lesson is *mastered* when all four levels are passed.
+- **🛠️ Hands-on exercises:** the official guide's 4 build exercises as checklists of 5 steps each, linked to the lessons they practise. Ticks are stored on this computer.
 - **Each lesson is 5 guided steps** (tabs with Back/Next; your step is remembered per lesson):
   1. **📖 Learn:** *In plain words* with an everyday analogy, a **diagram** (flow, hub or comparison), a *Deep dive* where each section opens with a one-line takeaway, *Myth vs fact* cards, and an *In the real world* story from an exam scenario. Where current models or tools differ from the exam outline, an *In current models and tools* note says so.
   2. **💻 Example:** annotated worked example; switch code between **Python, C# and TypeScript** (remembered).
@@ -127,7 +138,7 @@ Practise instantly with no API cost from a bank of pre-generated questions, and 
 
 - **Right or wrong, instantly.** After each practice answer, the app shows **✓ Correct** or **✗ Incorrect** with the correct letter and the time you took. It reads this straight from the answer key, then Claude writes the explanation. If Claude replies without an explanation, the app asks for it once. Mock exams and the fit diagnostic keep feedback until the end.
 - **Adaptive level (1–5).** You start at Level 1 (real exam difficulty). The app checks your last 8 answers: 6 or more correct moves you up a level, 3 or fewer moves you down. The levels are Foundation (Exam-level only), Developing (mostly Exam-level, some Expert), Proficient (the standard mix), Advanced (Expert and Diabolical) and Master (Diabolical only). **Adaptive** is the default difficulty in the session builder. If your level changes mid-session, the app tells you, and in adaptive sessions it tells Claude to adjust the remaining questions.
-- **Exam readiness bar (0–100%).** For each domain it combines accuracy on your last 30 questions with coverage, meaning how many questions you have answered against a target of about 40 in exam proportions. Missing an Expert or Diabolical question still earns a little credit. Domains are weighted like the exam, and the bar is marked at 80% (the exam-ready zone). It is a practice estimate, not a predicted exam score.
+- **Exam readiness gauge (0–100%).** For each domain it combines accuracy on your last 30 questions with coverage, meaning how many questions you have answered against a target of about 40 in exam proportions. Missing an Expert or Diabolical question still earns a little credit. Domains are weighted like the exam, and the gauge has a tick at 80% (the exam-ready zone). It is a practice estimate, not a predicted exam score.
 - **Recommended next session.** One click trains whatever is holding your readiness back: a domain with too few questions, your weak task statements, the lowest-scoring domain, or a mock exam once you are in the exam-ready zone.
 - **Time.** The chat header shows a session timer and a timer for the current question. Your average time per question and total time trained appear on Train and Progress.
 
@@ -170,7 +181,7 @@ scripts/               Icon generator
 ```
 ## Versions and question style
 
-**Settings** shows the app version (`package.json`, now 1.1.0) and the built-in question bank version (`bankVersion` in `data/default-bank.json`, now 2.0.0). It also shows the exam guide the bank follows (CCA-F Exam Guide v0.1, Feb 10 2025).
+**Settings** shows the app version (`package.json`, now 2.0.0; the top bar shows it as v2.0) and the built-in question bank version (`bankVersion` in `data/default-bank.json`, now 2.1.0). It also shows the exam guide the bank follows (CCA-F Exam Guide v1.0, July 2026).
 
 Bank questions follow the guide's sample items, and `src/bank-style.js` enforces this for generation, the build script and `node scripts/audit-bank.js <file>`. Each question has:
 

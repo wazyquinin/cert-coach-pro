@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   platform: process.platform,
   appInfo: () => ipcRenderer.invoke('app:info'),
+  listExams: () => ipcRenderer.invoke('exams:list'),
+  openGuide: (id) => ipcRenderer.invoke('guide:open', id),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
   clearKey: () => ipcRenderer.invoke('settings:clearKey'),
@@ -17,6 +19,8 @@ contextBridge.exposeInMainWorld('api', {
   addHistory: (entry) => ipcRenderer.invoke('history:add', entry),
   listBank: () => ipcRenderer.invoke('bank:list'),
   getLearn: () => ipcRenderer.invoke('learn:get'),
+  listLessons: () => ipcRenderer.invoke('lessons:list'),
+  generateLesson: (id) => ipcRenderer.invoke('lessons:generate', id),
   generateBank: (payload) => ipcRenderer.invoke('bank:generate', payload),
   pollBank: () => ipcRenderer.invoke('bank:poll'),
   cancelBank: (id) => ipcRenderer.invoke('bank:cancel', id),

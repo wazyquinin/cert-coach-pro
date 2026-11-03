@@ -63,7 +63,7 @@ function studyGuideHTML(task, item, rec) {
 }
 
 function addStudyGuide(rec) {
-  if (!rec || rec.isCorrect || !rec.task_statement || !learn.lessons.length) return;
+  if (!rec || rec.isCorrect || !isTask(rec.task_statement) || (architect() && !learn.lessons.length)) return; // other exams: the task page has the official outline
   const el = document.createElement('div');
   el.innerHTML = studyGuideHTML(rec.task_statement, itemFor(rec), rec);
   $('#log').appendChild(el.firstElementChild);
@@ -125,6 +125,3 @@ document.addEventListener('click', (e) => {
   if (b.dataset.guide === 'practise') return practiseTask(b.dataset.task);
   if (b.dataset.guide === 'back') return show('chat');
 });
-
-// Lessons are needed for rules and traps as soon as the first answer comes in.
-loadLearn();

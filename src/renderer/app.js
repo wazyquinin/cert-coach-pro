@@ -26,6 +26,200 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 let settings = null;
 let models = [];
 
+// ---------- Exam (Settings → Exam) ----------
+// The domain and task tables start as Architect – Foundations; applyCert() refills them in place.
+// Lessons, the built-in bank and the exam simulation exist for Architect – Foundations only.
+let CERTS = [];
+let CERT = null;
+const DOMAINS = [1, 2, 3, 4, 5];
+const architect = () => !CERT || CERT.id === 'CCAR-F';
+const isTask = (t) => typeof t === 'string' && Object.hasOwn(TASK_NAMES, t);
+
+function applyCert(c) {
+  CERT = c;
+  for (const o of [DOMAIN_NAMES, DOMAIN_FULL, DOMAIN_WEIGHT, DOMAIN_TARGET, TASKS, TASK_NAMES, SCENARIO_DOMAINS]) {
+    for (const k of Object.keys(o)) delete o[k];
+  }
+  DOMAINS.length = 0;
+  SCENARIOS.length = 0;
+  c.domains.forEach((d, i) => {
+    const n = i + 1;
+    DOMAINS.push(n);
+    DOMAIN_NAMES[n] = d.short;
+    DOMAIN_FULL[n] = d.name;
+    DOMAIN_WEIGHT[n] = d.weight;
+    DOMAIN_TARGET[n] = Math.max(2, Math.round(0.4 * d.weight)); // ≈ 40 recent questions in exam proportions
+    TASKS[n] = d.tasks.length;
+    d.tasks.forEach((t, j) => (TASK_NAMES[`${n}.${j + 1}`] = t.name));
+  });
+  for (const s of c.scenarios || []) {
+    SCENARIOS.push(s.name);
+    SCENARIO_DOMAINS[s.name] = s.domains;
+  }
+  $('#heroExam').textContent = `Claude Certified ${c.name}`;
+  $('#homeExam').textContent = `Claude Certified ${c.name}`;
+  $('#progExam').textContent = `Claude Certified ${c.name}`;
+  if (!SCENARIOS.length) $('#heroSub').textContent = 'Questions harder than the real exam. Every answer is scored and your weak areas are tracked.';
+  $('#domainSel').innerHTML = DOMAINS.map((d) => `<option value="${d}">Domain ${d} — ${esc(DOMAIN_FULL[d])} (${DOMAIN_WEIGHT[d]}%)</option>`).join('');
+  $('#scenarioSel').innerHTML = SCENARIOS.map((s) => `<option>${esc(s)}</option>`).join('');
+  $('[data-group="focus"] [data-value="scenario"]').hidden = !SCENARIOS.length;
+  fillGenFocus();
+}
+
+function renderGuides() {
+  $('#examSelect').innerHTML = CERTS.map((e) => `<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.id)})${e.id === 'CCAR-F' ? ' — default' : ''}</option>`).join('');
+  $('#examSelect').value = CERT.id;
+  // What the app ships for each exam (kept in step with the Learn tab).
+  const has = { 'CCAR-F': ['Lessons', 'Question bank', 'Exam simulation'], 'CCDV-F': ['Lessons'] };
+  $('#guideList').innerHTML = CERTS.map((e) => {
+    const on = e.id === CERT.id;
+    const tags = (has[e.id] || ['Official outline', 'Lessons on request']).map((t) => `<span class="ex-tag">${t}</span>`).join('');
+    return `<div class="exam-card${on ? ' on' : ''}" data-exam="${esc(e.id)}" role="radio" aria-checked="${on}" tabindex="0">
+      <span class="ex-radio" aria-hidden="true"></span>
+      <div class="ex-main">
+        <div class="ex-name"><b>${esc(e.name)}</b><span class="ex-id">${esc(e.id)}</span>${on ? '<span class="ex-cur">Current</span>' : ''}</div>
+        <div class="small muted">${e.items} questions · ${e.minutes} min · $${e.fee}</div>
+        <div class="ex-tags">${tags}</div>
+      </div>
+      <button class="ghost ex-pdf" data-pdf="${esc(e.id)}" title="Opens the official PDF in your browser">Exam guide ↗</button>
+    </div>`;
+  }).join('');
+  renderFit();
+}
+
+// ---------- "Which one first?" (offline): built-in comparison + a short self-check ----------
+// Each answer adds points to the exams it fits. Only exams in data/exams.json are shown.
+const FIT_QS = [
+  ['Do you write code in your job?', [
+    ['Yes, every day', { 'CCDV-F': 2, 'CCAR-F': 1, 'CCAR-P': 1 }],
+    ['Now and then', { 'CCAR-F': 1, 'CCAO-F': 1 }],
+    ['No', { 'CCAO-F': 3 }],
+  ]],
+  ['What do you mostly do with Claude?', [
+    ['Chat and Projects for my own work', { 'CCAO-F': 3 }],
+    ['Build apps on the API', { 'CCDV-F': 3 }],
+    ['Design agents, tools and MCP setups', { 'CCAR-F': 3 }],
+    ['Lead AI delivery for a team or client', { 'CCAR-P': 3 }],
+  ]],
+  ['How long have you used Claude seriously?', [
+    ['Under 6 months', { 'CCAO-F': 1, 'CCAR-F': 1 }],
+    ['6 months or more', { 'CCDV-F': 1, 'CCAR-F': 1 }],
+    ['Over a year, in production', { 'CCAR-P': 2, 'CCAR-F': 1 }],
+  ]],
+  ['Do you use Claude Code?', [
+    ['Daily', { 'CCAR-F': 2, 'CCDV-F': 1 }],
+    ['Sometimes', { 'CCAR-F': 1, 'CCDV-F': 1 }],
+    ['Never', { 'CCAO-F': 1 }],
+  ]],
+  ['Which best describes your role?', [
+    ['Junior to mid engineer', { 'CCDV-F': 2 }],
+    ['Senior engineer or architect', { 'CCAR-F': 2, 'CCAR-P': 1 }],
+    ['Tech lead who works with stakeholders', { 'CCAR-P': 2, 'CCAR-F': 1 }],
+    ['Non-technical role', { 'CCAO-F': 3 }],
+  ]],
+  ['Who decides cost, safety and governance in your work?', [
+    ['I do, for the team or company', { 'CCAR-P': 2 }],
+    ['I pick models and watch cost', { 'CCDV-F': 2 }],
+    ['I follow the rules others set', { 'CCAO-F': 1, 'CCAR-F': 1 }],
+  ]],
+];
+const fitAns = [];
+
+// Plain-language facts, taken from each exam's official guide (audience + recommended experience).
+const FIT_INFO = {
+  'CCAO-F': { level: 'Foundations', pick: 'You use Claude in your own work and don\'t write code.', code: 'Not needed', exp: 'Regular use of Claude at work', test: 'Good prompts, checking Claude\'s answers, choosing the right Claude product, safe and responsible use' },
+  'CCDV-F': { level: 'Foundations', pick: 'You\'re a software engineer building apps with Claude.', code: 'Yes: Python or TypeScript, REST APIs', exp: '1–5 years coding, 6+ months with Claude', test: 'Wiring the API into apps, picking models and controlling cost, prompts, tools and MCP' },
+  'CCAR-F': { level: 'Foundations', pick: 'You design how Claude fits into systems: agents, tools, Claude Code.', code: 'Yes: you build with the API, Agent SDK and MCP', exp: '6+ months building with Claude', test: 'Agent design, tools and MCP, Claude Code setup, reliable output, managing context' },
+  'CCAR-P': { level: 'Professional', pick: 'You\'re a senior engineer or architect who delivers AI systems end to end.', code: 'Yes: solid software engineering', exp: '3+ years in systems architecture, 6+ months with Claude in production', test: 'Solution design, integration, evaluation, governance and safety, working with stakeholders' },
+};
+const fitBest = () => {
+  if (fitAns.filter((a) => a != null).length < FIT_QS.length) return null;
+  const score = Object.fromEntries(CERTS.map((e) => [e.id, 0]));
+  fitAns.forEach((a, i) => { for (const [id, p] of Object.entries(FIT_QS[i][1][a][1])) if (id in score) score[id] += p; });
+  return CERTS.map((e) => ({ e, s: score[e.id] })).sort((x, y) => y.s - x.s);
+};
+
+function renderFit() {
+  const ranked = fitBest();
+  const best = ranked && ranked[0].e.id;
+  const cards = CERTS.map((e) => {
+    const f = FIT_INFO[e.id] || { level: '', pick: e.audience || '', code: '–', exp: '–', test: '' };
+    const tag = e.id === best ? '<span class="fit-tag best">Best fit for you</span>' : e.id === CERT.id ? '<span class="fit-tag">Your pick</span>' : '';
+    return `<div class="fit-col${e.id === best ? ' best' : ''}">
+      <div class="fit-col-h"><span class="fit-lvl ${f.level === 'Professional' ? 'pro' : ''}">${esc(f.level)}</span>${tag}</div>
+      <b class="fit-name">${esc(e.name)}</b>
+      <p class="fit-pick">${esc(f.pick)}</p>
+      <dl class="fit-facts"><dt>Coding</dt><dd>${esc(f.code)}</dd><dt>Experience</dt><dd>${esc(f.exp)}</dd><dt>Tested on</dt><dd>${esc(f.test)}</dd></dl>
+      <span class="fit-meta">${e.items} questions · ${e.minutes / 60} hours · $${e.fee}</span>
+    </div>`;
+  }).join('');
+  $('#fitCompare').innerHTML = `<div class="fit-intro">
+      <p><b>Two levels.</b> <b>Foundations</b> has three exams, one for each kind of work. <b>Professional</b> is the advanced one. The Professional guide lists no required exam, so you don't have to take a Foundations one first.</p>
+      <p class="muted">Read the <b>Pick this if</b> line on each card. If more than one fits, answer the questions below.</p>
+    </div>
+    <div class="fit-cols">${cards}</div>`;
+  const n = fitAns.filter((a) => a != null).length;
+  $('#fitQs').innerHTML = `<div class="fit-qs-h"><b>Still not sure? Answer ${FIT_QS.length} quick questions</b><span class="muted small">${n}/${FIT_QS.length}</span></div>` +
+    FIT_QS.map(([q, opts], i) => `<div class="fit-q"><span class="small"><b>${i + 1}.</b> ${esc(q)}</span>
+      <div class="fit-opts">${opts.map(([label], j) => `<button class="fit-opt${fitAns[i] === j ? ' on' : ''}" data-q="${i}" data-a="${j}">${esc(label)}</button>`).join('')}</div></div>`).join('');
+  renderFitResult();
+}
+
+function renderFitResult() {
+  const box = $('#fitResult');
+  const ranked = fitBest();
+  if (!ranked) { box.innerHTML = ''; return; }
+  const best = ranked[0];
+  const max = best.s || 1;
+  const bars = ranked.map(({ e, s }) => `<div class="fit-bar"><span class="small">${esc(e.name)}</span><div class="bar"><i style="width:${Math.round((100 * s) / max)}%"></i></div></div>`).join('');
+  const cur = best.e.id === CERT.id;
+  box.innerHTML = `<div class="fit-res">
+      <div><span class="tiny muted">Start with</span><h3>${esc(best.e.name)} <span class="ex-id">${esc(best.e.id)}</span></h3>
+      <p class="small">${esc((FIT_INFO[best.e.id] || {}).pick || best.e.audience || '')}</p>
+      ${cur ? '<p class="small muted">That\'s the exam you\'ve already picked.</p>' : `<button class="small-btn" data-fit-pick="${esc(best.e.id)}">Switch to ${esc(best.e.name)}</button>`}</div>
+      <div class="fit-bars">${bars}</div>
+    </div>
+    <p class="tiny muted">A rough guide based on each exam's official audience. Read the guide before you book.</p>`;
+}
+
+$('#set-fit').addEventListener('click', (e) => {
+  const o = e.target.closest('.fit-opt');
+  if (o) {
+    fitAns[o.dataset.q] = Number(o.dataset.a);
+    return renderFit();
+  }
+  const p = e.target.closest('[data-fit-pick]');
+  if (p) pickExam($(`#guideList .exam-card[data-exam="${p.dataset.fitPick}"]`));
+});
+
+// Exam cards drive the hidden select, so the switch logic stays in one place.
+function pickExam(card) {
+  if (!card || card.classList.contains('on')) return;
+  if (examActive()) return toast('Submit or finish the exam simulation before switching exams.');
+  $('#examSelect').value = card.dataset.exam;
+  $('#examSelect').dispatchEvent(new Event('change'));
+}
+$('#guideList').addEventListener('click', (e) => { if (!e.target.closest('[data-pdf]')) pickExam(e.target.closest('.exam-card')); });
+$('#guideList').addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('exam-card')) { e.preventDefault(); pickExam(e.target); }
+});
+
+$('#examSelect').addEventListener('change', async (e) => {
+  if (examActive()) {
+    e.target.value = CERT.id;
+    return setMsg('Submit or finish the exam simulation before switching exams.', 'err');
+  }
+  if (chat.running) await ipc.abort(chat.requestId);
+  settings = await ipc.saveSettings({ exam: e.target.value });
+  location.reload();
+});
+
+// data-guide belongs to the study guide (guide.js), so the PDF buttons use data-pdf.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pdf]');
+  if (b) ipc.openGuide(b.dataset.pdf).catch((err) => toast(cleanErr(err)));
+});
+
 // ---------- Navigation ----------
 // Leaving the chat screen only hides it; a running request keeps streaming into the hidden log.
 function show(screen) {
@@ -47,16 +241,21 @@ function show(screen) {
   $('#navSession').hidden = !chat.mode;
   $$('#nav button').forEach((b) => b.classList.toggle('active', b.dataset.go === screen));
   if (screen === 'history') renderHistory();
-  if (screen === 'learn') renderLearn();
+  if (screen === 'learn') architect() ? renderLearn() : renderLearnOther();
   if (screen === 'exam') renderExam();
   if (screen === 'browse') renderBrowse();
   if (screen === 'settings') fillSettingsForm();
+  if (screen === 'home' || screen === 'train') refreshHome();
   if (screen === 'home') {
-    refreshHome();
     refreshResumeBanner();
     refreshExamBanner();
   }
 }
+// Plain links between screens, e.g. Home → Progress.
+document.addEventListener('click', (e) => {
+  const to = e.target.closest('[data-go-to]')?.dataset.goTo;
+  if (to) show(to);
+});
 
 $('#nav').addEventListener('click', (e) => {
   const go = e.target.closest('button')?.dataset.go;
@@ -86,13 +285,17 @@ function fillSettingsForm() {
   const first = !settings.hasKey;
   $('#settingsTitle').textContent = 'Settings';
   $('#settingsIntro').textContent = first
-    ? 'An API key is optional. The question bank works fully offline. Add a key only for live sessions with Claude, generating new questions and the certification evaluator.'
+    ? 'Everything works offline. Add an API key only if you want live sessions with Claude.'
     : '';
+  $('#keyStatus').textContent = settings.hasKey ? `Key saved · ${settings.keyHint}` : 'Offline · no key';
+  $('#keyStatus').className = `set-pill ${settings.hasKey ? 'ok' : ''}`;
   $('#apiKey').value = '';
   $('#apiKey').placeholder = settings.hasKey ? `Saved (${settings.keyHint}) — paste a new key to replace` : 'sk-ant-…';
   $('#keyHint').textContent = '';
   $('#thinkingSelect').value = settings.thinking;
   $('#themeSelect').value = settings.theme || 'light';
+  syncThemePick();
+  renderGuides();
   $('#maxTokens').value = settings.maxTokens;
   $('#priceIn').value = settings.priceIn;
   $('#priceOut').value = settings.priceOut;
@@ -145,7 +348,27 @@ function fillDefaultPrices(model) {
 $('#modelSelect').addEventListener('change', (e) => fillDefaultPrices(e.target.value));
 // Appearance saves on its own, so offline users without a key can change it too.
 $('#themeSelect').addEventListener('change', async (e) => {
+  syncThemePick();
   settings = await ipc.saveSettings({ theme: e.target.value });
+});
+function syncThemePick() {
+  $$('[data-theme-pick]').forEach((b) => b.setAttribute('aria-checked', b.dataset.themePick === $('#themeSelect').value));
+}
+$$('[data-theme-pick]').forEach((b) => b.addEventListener('click', () => {
+  $('#themeSelect').value = b.dataset.themePick;
+  $('#themeSelect').dispatchEvent(new Event('change'));
+}));
+// Settings nav works as tabs: one section at a time.
+function showSetTab(id) {
+  $$('#screen-settings .set-card').forEach((c) => { c.hidden = c.id !== id; });
+  $$('[data-set-nav]').forEach((a) => a.classList.toggle('on', a.dataset.setNav === id));
+  $('#screen-settings').scrollTop = 0;
+}
+$('#screen-settings').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-set-nav], [data-set-tab]');
+  if (!t) return;
+  e.preventDefault();
+  showSetTab(t.dataset.setNav || t.dataset.setTab);
 });
 
 // API returns newest first → first Opus is the newest Opus.
@@ -250,15 +473,15 @@ const LEVEL_DOWN = 3; // 3/8 or fewer → easier
 const READY_TARGET = 80;
 // Missing a hard practice question is weaker evidence of missing a real exam question.
 const WRONG_CREDIT = { 'Exam-level': 0, Expert: 0.2, Diabolical: 0.35 };
-const DOMAIN_TARGET = { 1: 11, 2: 7, 3: 8, 4: 8, 5: 6 }; // ≈ 40 recent questions in exam proportions
+const DOMAIN_TARGET = { 1: 11, 2: 7, 3: 8, 4: 8, 5: 6 }; // refilled by applyCert()
 const MAX_Q_SECONDS = 600; // longer gaps are idle time, not thinking time
 
 let qCache = []; // question log, kept in sync locally so level changes are seen instantly
 let training = { level: 1 };
 
-// Answered or skipped CCA-F questions with a valid task statement like "1.4", oldest first.
+// Answered or skipped questions with a valid task statement like "1.4", oldest first.
 const doneQs = (qs) =>
-  qs.filter((q) => q.mode === 'practice' && (q.status === 'answered' || q.status === 'skipped') && /^[1-5]\.\d$/.test(q.task_statement));
+  qs.filter((q) => q.mode === 'practice' && (q.status === 'answered' || q.status === 'skipped') && isTask(q.task_statement));
 
 // Replays the answer history: a sliding window of 8; a level change starts a fresh window.
 function trainingLevel(done) {
@@ -284,7 +507,7 @@ function trainingLevel(done) {
 function readiness(done) {
   const per = {};
   let total = 0;
-  for (const d of [1, 2, 3, 4, 5]) {
+  for (const d of DOMAINS) {
     const qs = done.filter((q) => q.task_statement[0] === String(d)).slice(-30);
     const credit = qs.reduce((a, q) => a + (q.isCorrect ? 1 : q.status === 'skipped' ? 0 : WRONG_CREDIT[q.difficulty] || 0), 0);
     const score = qs.length ? credit / qs.length : 0;
@@ -293,7 +516,7 @@ function readiness(done) {
     total += (DOMAIN_WEIGHT[d] / 100) * per[d].value;
   }
   // The domain costing the most readiness points.
-  const gap = [1, 2, 3, 4, 5].sort((a, b) => DOMAIN_WEIGHT[b] * (1 - per[b].value) - DOMAIN_WEIGHT[a] * (1 - per[a].value))[0];
+  const gap = [...DOMAINS].sort((a, b) => DOMAIN_WEIGHT[b] * (1 - per[b].value) - DOMAIN_WEIGHT[a] * (1 - per[a].value))[0];
   return { pct: Math.round(100 * total), per, gap };
 }
 
@@ -322,6 +545,19 @@ function recommend(st, rd) {
   return { length: '10', focus: 'domain', domain: g, why: `Domain ${g} is holding your readiness back (score ${Math.round(100 * gp.score)}%).` };
 }
 
+// Semicircle gauge with a tick at the target.
+function gaugeHtml(pct, mark) {
+  const len = Math.PI * 52;
+  const v = Math.max(0, Math.min(100, pct)) / 100;
+  const a = Math.PI * (1 - mark / 100);
+  const x = (r) => (64 + Math.cos(a) * r).toFixed(1);
+  const y = (r) => (64 - Math.sin(a) * r).toFixed(1);
+  const arc = 'M 12 64 A 52 52 0 0 1 116 64';
+  return `<div class="gauge${pct >= mark ? ' done' : ''}" role="img" aria-label="${pct}%, target ${mark}%">
+    <svg viewBox="0 0 128 72" aria-hidden="true"><path d="${arc}" class="g-track"/>${v ? `<path d="${arc}" class="g-fill" stroke-dasharray="${(len * v).toFixed(1)} ${len.toFixed(1)}"/>` : ''}<line x1="${x(42)}" y1="${y(42)}" x2="${x(62)}" y2="${y(62)}" class="g-mark"/></svg>
+    <div class="g-val">${pct}%</div></div>`;
+}
+
 // Shared readiness block for Home and Progress.
 function readinessHTML(rd, lv, ts) {
   const L = LEVELS[lv.level];
@@ -334,7 +570,9 @@ function readinessHTML(rd, lv, ts) {
   const levelHint =
     lv.level === 5 && lv.window.length < LEVEL_WINDOW
       ? 'Top level. Keep your accuracy up.'
-      : left > 0
+      : !lv.window.length
+        ? `Answer ${LEVEL_WINDOW} questions for your first level check (${LEVEL_UP}/${LEVEL_WINDOW} needed to level up).`
+        : left > 0
         ? `${correct}/${lv.window.length} correct so far. ${left} more answer${left > 1 ? 's' : ''} before the next level check (${LEVEL_UP}/${LEVEL_WINDOW} needed to level up).`
         : `${correct}/${LEVEL_WINDOW} in your last ${LEVEL_WINDOW}. ${LEVEL_UP} needed to level up.`;
   const g = rd.per[rd.gap];
@@ -346,13 +584,14 @@ function readinessHTML(rd, lv, ts) {
         : `Biggest gain: raise Domain ${rd.gap} (${esc(DOMAIN_NAMES[rd.gap])}), now scoring ${Math.round(100 * g.score)}%.`;
   const note = 'A practice estimate from accuracy, difficulty and coverage per domain, weighted like the exam. Not a predicted exam score.';
   return `<div class="rc-grid">
-    <div class="rc-main">
-      <div class="rc-top">
-        <div><div class="eyebrow" title="${note}">Exam readiness <span class="info">ⓘ</span></div><span class="ready-pct">${rd.pct}%</span> <span class="ready-stage">${stageOf(rd.pct)}</span></div>
+    <div class="rc-main rc-gauge">
+      ${gaugeHtml(rd.pct, READY_TARGET)}
+      <div class="rc-gauge-text">
+        <div class="eyebrow" title="${note}">Exam readiness <span class="info">ⓘ</span></div>
+        <span class="ready-stage">${stageOf(rd.pct)}</span>
+        <span class="muted small">Exam-ready zone starts at ${READY_TARGET}% (the tick)</span>
         <div class="level-chip" title="${esc(L.desc)}">Level ${lv.level} · ${L.name}</div>
       </div>
-      <div class="ready-bar" role="progressbar" aria-valuenow="${rd.pct}" aria-valuemin="0" aria-valuemax="100"><i class="${rd.pct >= READY_TARGET ? 'done' : ''}" style="width:${rd.pct}%"></i><span class="target" style="left:${READY_TARGET}%" title="Exam-ready zone"></span></div>
-      <div class="ready-scale"><span>Getting started</span><span>Building</span><span>Almost ready</span><span>Exam ready</span></div>
     </div>
     <div class="rc-side small">
       <p>${hint}</p>
@@ -393,16 +632,17 @@ function renderPlan() {
   $('#mockNote').textContent =
     plan.length === 'exam'
       ? 'Like the real exam: 60 questions in 120 minutes from 4 random scenarios, in the official domain split. Move freely between questions, change answers, flag questions for review, and submit when ready. The clock keeps running if you leave.'
-      : 'A mock exam copies the real exam: 4 random scenarios, the official domain split, Exam-level and Expert questions only, and no feedback until the end.';
+      : `A mock exam copies the real exam: ${SCENARIOS.length ? '4 random scenarios, ' : ''}the official domain split, Exam-level and Expert questions only, and no feedback until the end.`;
   $('#domainSel').hidden = mock || plan.focus !== 'domain';
   $('#scenarioSel').hidden = mock || plan.focus !== 'scenario';
   const fromBank = plan.source === 'bank';
   // "Practice all" only makes sense for the bank; live sessions fall back to a quick drill.
   $('#lenAll').hidden = !fromBank;
   $('#focusMissed').hidden = !fromBank;
-  $('#lenExam').hidden = !fromBank;
+  $('#lenExam').hidden = !fromBank || !architect();
   if (!fromBank && plan.length === 'all') return pick('length', '5');
-  if (!fromBank && plan.length === 'exam') return pick('length', 'mock');
+  if ((!fromBank || !architect()) && plan.length === 'exam') return pick('length', 'mock');
+  if (!SCENARIOS.length && plan.focus === 'scenario') return pick('focus', 'all');
   if (!fromBank && plan.focus === 'missed') return pick('focus', 'all');
   $('#planSummary').textContent = (fromBank ? 'From your question bank · ' : 'Live with Claude · ') + planText().summary + (fromBank ? bankAvailability() : '');
   $('#startTraining').textContent = fromBank ? 'Start instantly →' : 'Start training →';
@@ -434,7 +674,7 @@ function planText() {
       title.push(s);
       summary.push(s);
     } else if (p.focus === 'weak' && weakTasks.length) {
-      parts.push(`Target my weak task statements: ${weakTasks.join(', ')}. Spread the questions across them, each from a fresh angle, using a different scenario where the pairing rules allow.`);
+      parts.push(`Target my weak task statements: ${weakTasks.join(', ')}. Spread the questions across them, each from a fresh angle${SCENARIOS.length ? ', using a different scenario where the pairing rules allow' : ''}.`);
       title.push('Weak areas');
       summary.push(`weak areas (${weakTasks.join(', ')})`);
     } else if (p.focus === 'missed') {
@@ -491,6 +731,7 @@ $('#readiness').addEventListener('click', (e) => {
   if (plan.length === 'mock') pick('length', '5');
   $('#domainSel').value = row.dataset.domain;
   pick('focus', 'domain');
+  show('train');
   $('.train').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
@@ -506,7 +747,7 @@ function startPractice(request, title, adaptive = false) {
   const content = attached.practice.map((f) => f.block);
   if (content.length) request = `The official exam guide is attached.\n\n${request}`;
   content.push({ type: 'text', text: request });
-  startChat('practice', `CCA-F Practice · ${title}`, content, request, adaptive);
+  startChat('practice', `${CERT.id} Practice · ${title}`, content, request, adaptive);
 }
 
 $('#startFit').addEventListener('click', () => {
@@ -566,10 +807,10 @@ function sessionPlan(mode, past) {
     const tasks = Object.entries(TASKS)
       .map(([d, n]) => `D${d}: ${shuffle(Array.from({ length: n }, (_, i) => `${d}.${i + 1}`)).join(', ')}`)
       .join(' | ');
-    lines.push(
-      `- Scenario rotation order: ${scen.join(' → ')}. Follow it (pairing rules still win). For a mock exam, use the first four as the randomly drawn scenarios.`,
-      `- Task-statement order: when choosing a task statement within a domain, take the next unused one in this order: ${tasks}.`
-    );
+    if (scen.length) {
+      lines.push(`- Scenario rotation order: ${scen.join(' → ')}. Follow it (pairing rules still win). For a mock exam, use the first four as the randomly drawn scenarios.`);
+    }
+    lines.push(`- Task-statement order: when choosing a task statement within a domain, take the next unused one in this order: ${tasks}.`);
   }
   // Concepts already asked in earlier sessions of this mode (most recent 80).
   const prior = (past || []).filter((q) => q.mode === mode && q.concept).slice(-80);
@@ -998,7 +1239,7 @@ function addVerdict(rec) {
   const session = qCache.filter((q) => q.sessionId === chat.sessionId && (q.status === 'answered' || q.status === 'skipped'));
   const score = `Score ${session.filter((q) => q.isCorrect).length}/${session.length}`;
   // The task statement is revealed only now: shown before the answer it would give the answer away.
-  const task = /^[1-5]\.\d$/.test(rec.task_statement) ? `Task ${esc(rec.task_statement)} ${esc(TASK_NAMES[rec.task_statement] || '')} · ` : '';
+  const task = isTask(rec.task_statement) ? `Task ${esc(rec.task_statement)} ${esc(TASK_NAMES[rec.task_statement] || '')} · ` : '';
   const meta = `<span class="muted">${task}${score}${rec.seconds ? ` · ⏱ ${clock(rec.seconds)}` : ''}</span>`;
   const head =
     rec.status === 'skipped'
@@ -1294,8 +1535,8 @@ const DOMAIN_NAMES = {
 };
 
 function practiceStats(qs) {
-  // Answered or skipped CCA-F questions with a valid task statement like "1.4". Skips count as wrong.
-  const done = qs.filter((q) => q.mode === 'practice' && (q.status === 'answered' || q.status === 'skipped') && /^[1-5]\.\d$/.test(q.task_statement));
+  // Answered or skipped questions with a valid task statement like "1.4". Skips count as wrong.
+  const done = qs.filter((q) => q.mode === 'practice' && (q.status === 'answered' || q.status === 'skipped') && isTask(q.task_statement));
   const recent = done.slice(-300);
   const tally = (key) => {
     const m = {};
@@ -1345,13 +1586,13 @@ async function refreshHome() {
   $('#statSpend').closest('.stat').hidden = !getSpend() && !hasLive(); // offline-only users never spend
   $('#adaptiveText').textContent = `Level ${lv.level} · ${LEVELS[lv.level].desc}`;
 
-  $('#readiness').innerHTML = [1, 2, 3, 4, 5]
+  $('#readiness').innerHTML = DOMAINS
     .map((d) => {
       const s = st.byDomain[d] || { asked: 0, correct: 0 };
       const p = pct(s.correct, s.asked);
       const score = s.asked ? `${p}% <span class="muted">(${s.correct}/${s.asked})</span>` : '<span class="muted">not started</span>';
       return `<button class="dom-row" data-domain="${d}" title="Train Domain ${d}">
-        <span class="dom-name"><b>D${d}</b> ${esc(DOMAIN_NAMES[d])} <span class="muted small">${DOMAIN_WEIGHT[d]}%</span></span>
+        <span class="dom-name"><b>D${d}</b> ${esc(DOMAIN_NAMES[d])} <span class="muted small">${DOMAIN_WEIGHT[d]}% of exam</span></span>
         <span class="dom-score small">${score}</span>
         <span class="bar"><i style="width:${p}%"></i></span>
       </button>`;
@@ -1378,8 +1619,176 @@ async function refreshHome() {
       <div><div class="eyebrow">Recommended next session</div><b>${esc(kind)} · ${esc(focus)} · ${esc(level)}</b><div class="small muted">${esc(rec.why)}</div></div>
       <button id="startRec" class="primary big">Start →</button>
     </div>`;
+  trainStats = st;
+  renderTrainTop();
   renderPlan();
-  refreshBank();
+  renderHomeHead(rd);
+  renderRecent(hist);
+  refreshBank().then(() => (architect() ? renderPathCard() : ($('#pathCard').hidden = true)));
+}
+
+// ---------- Train: today's goal, streak and one-click quick starts ----------
+let trainStats = null;
+function dailyProgress() {
+  const goal = Number(getStore('dailyGoal', 20)) || 20;
+  const per = {};
+  const right = {};
+  for (const q of qCache) {
+    if (q.status !== 'answered' || !q.answeredAt) continue;
+    const k = new Date(q.answeredAt).toDateString();
+    per[k] = (per[k] || 0) + 1;
+    if (q.isCorrect) right[k] = (right[k] || 0) + 1;
+  }
+  const now = new Date();
+  const key = (d) => d.toDateString();
+  const today = per[key(now)] || 0;
+  // Streak = days in a row the goal was met. Today counts once it's met; until then it doesn't break the streak.
+  let streak = 0;
+  const d = new Date();
+  if (today < goal) d.setDate(d.getDate() - 1);
+  while ((per[key(d)] || 0) >= goal) {
+    streak++;
+    d.setDate(d.getDate() - 1);
+  }
+  // Best streak ever: walk every day from the first answer to today.
+  let best = 0;
+  let run = 0;
+  const first = Math.min(...Object.keys(per).map((k) => Date.parse(k)), now.getTime());
+  for (const c = new Date(first); c <= now; c.setDate(c.getDate() + 1)) {
+    run = (per[key(c)] || 0) >= goal ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  // Last 7 days, oldest first, for the week strip.
+  const week = [];
+  for (let i = 6; i >= 0; i--) {
+    const w = new Date();
+    w.setDate(w.getDate() - i);
+    week.push({ date: w, n: per[key(w)] || 0 });
+  }
+  return { goal, today, correct: right[key(now)] || 0, streak, best, week };
+}
+
+// Lowest-scoring domain with at least 3 answers, so one unlucky miss doesn't count.
+function weakestDomain() {
+  let weak = null;
+  for (const d of DOMAINS) {
+    const s = trainStats && trainStats.byDomain[d];
+    if (s && s.asked >= 3 && (!weak || s.correct / s.asked < weak.acc)) weak = { d, acc: s.correct / s.asked };
+  }
+  return weak;
+}
+
+function renderTrainTop() {
+  if (!$('#todayBox')) return;
+  const { goal, today, correct, streak, best, week } = dailyProgress();
+  const done = today >= goal;
+  const p = Math.min(100, Math.round((100 * today) / goal));
+  const left = goal - today;
+  const days = week
+    .map(({ date, n }, i) => {
+      const h = Math.min(100, Math.round((100 * n) / goal));
+      const label = date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+      return `<span class="wk-day${n >= goal ? ' hit' : ''}${i === 6 ? ' now' : ''}" title="${esc(label)}: ${n} answered"><i style="--h:${h}"></i><em>${esc(date.toLocaleDateString([], { weekday: 'narrow' }))}</em></span>`;
+    })
+    .join('');
+  $('#todayBox').innerHTML = `<div class="today-main">
+      <div class="today-ring${done ? ' done' : ''}" style="--p:${p}"><b>${today}</b><span>of ${goal}</span></div>
+      <div class="today-txt">
+        <b>${done ? 'Goal done for today 🎉' : "Today's goal"}</b>
+        <span class="small muted">${today ? `${correct} of ${today} correct` : 'Nothing answered yet today'}${done ? '' : ` · ${left} to go`}</span>
+        <button class="${done ? 'secondary' : 'primary'} small-btn" data-qs="goal" data-n="${done ? 5 : Math.min(left, 20)}"${bank.items.length ? '' : ' disabled'}>${done ? '+5 bonus questions' : `Finish today's goal (${Math.min(left, 20)}) →`}</button>
+      </div>
+    </div>
+    <div class="today-week">
+      <div class="wk-days" aria-label="Last 7 days">${days}</div>
+      <div class="wk-foot small">
+        <span>${streak ? `🔥 <b>${streak}</b>-day streak` : '<span class="muted">No streak yet</span>'}${best > streak ? ` <span class="muted">· best ${best}</span>` : ''}</span>
+        <label class="tiny muted today-goal">Goal <select id="goalSel">${[10, 20, 30, 50].map((n) => `<option${n === goal ? ' selected' : ''}>${n}</option>`).join('')}</select>/day</label>
+      </div>
+    </div>`;
+
+  const empty = !bank.items.length;
+  const weak = weakestDomain();
+  const due = empty ? 0 : srsSummary().due.length;
+  const saved = empty ? 0 : savedItems().length;
+  const card = (id, ico, tone, title, sub, off) =>
+    `<button class="qs-card" data-qs="${id}"${off ? ' disabled' : ''}><span class="h-ico ${tone}">${ico}</span><span class="qs-txt"><b>${title}</b><span class="small muted">${sub}</span></span></button>`;
+  $('#quickStarts').innerHTML = [
+    card('warm', '⚡', 't-gold', 'Warm-up', '5 questions, all domains', empty),
+    card('weak', '◎', 't-green', 'Weakest domain', weak ? `D${weak.d} ${esc(DOMAIN_NAMES[weak.d])} · ${Math.round(weak.acc * 100)}%` : 'Answer a few questions first', empty || !weak),
+    card('review', '↻', 't-berry', 'Review due', due ? `${due} missed question${due === 1 ? '' : 's'} due today` : 'Nothing due today', !due),
+    card('saved', '★', 't-purple', 'Saved questions', saved ? `${saved} saved` : 'Click ☆ Save on a question', !saved),
+    card('mock', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>', 't-teal', architect() ? 'Exam simulation' : 'Mock exam', architect() ? '60 questions · 120 min' : '20 questions, real format', empty),
+  ].join('');
+}
+
+$('#screen-train').addEventListener('change', (e) => {
+  if (e.target.id !== 'goalSel') return;
+  setStore('dailyGoal', Number(e.target.value));
+  renderTrainTop();
+});
+$('#screen-train').addEventListener('click', (e) => {
+  const c = e.target.closest('[data-qs]');
+  if (!c || c.disabled) return;
+  const go = (length, focus) => {
+    sourceTouched = true;
+    pick('source', 'bank');
+    pick('length', length);
+    pick('focus', focus);
+    pick('level', 'adaptive');
+    $('#startTraining').click();
+  };
+  const q = c.dataset.qs;
+  if (q === 'goal') {
+    const n = Number(c.dataset.n) || 5;
+    return startBankSession({ length: String(n), focus: 'all', level: 'adaptive', title: "Today's goal" });
+  }
+  if (q === 'warm') return go('5', 'all');
+  if (q === 'weak') {
+    const weak = weakestDomain();
+    if (!weak) return;
+    $('#domainSel').value = weak.d;
+    return go('10', 'domain');
+  }
+  if (q === 'review') return $('#srsStart').click();
+  if (q === 'saved') {
+    const items = savedItems();
+    if (items.length) startBankSession({ length: String(items.length), focus: 'saved', items, level: 'adaptive', title: 'Saved questions' });
+    return;
+  }
+  if (q === 'mock') go(architect() ? 'exam' : 'mock', 'all');
+});
+
+// Home header: greeting, exam countdown and readiness in one line.
+function renderHomeHead(rd) {
+  const h = new Date().getHours();
+  $('#homeHello').textContent = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const date = getStore('examDate', '');
+  const days = date ? Math.round((new Date(`${date}T00:00:00`) - new Date(new Date().toDateString())) / 864e5) : null;
+  const when =
+    days == null ? 'No exam date yet. <button class="linkish" data-go-to="learn">Set one in Learn</button> for a countdown and daily plan.'
+    : days > 1 ? `<b>${days} days</b> to your exam (${esc(fmtDay(date))}).`
+    : days === 1 ? '<b>Your exam is tomorrow.</b>'
+    : days === 0 ? '<b>Your exam is today.</b> Good luck!'
+    : 'Your exam date has passed. Set a new one in Learn if you are retaking.';
+  $('#homeSub').innerHTML = `${when} Readiness <b>${rd.pct}%</b>.`;
+}
+
+// Home: the last three finished sessions; Progress has the full list.
+function renderRecent(hist) {
+  const list = hist.slice(0, 3);
+  $('#recentList').innerHTML = list.length
+    ? list
+        .map((s) => {
+          const pct = s.answered ? Math.round((100 * s.correct) / s.answered) : 0;
+          const tone = pct >= 80 ? 'ok' : pct >= 60 ? 'mid' : 'bad';
+          return `<div class="recent-row">
+            <div class="recent-txt"><b>${esc(s.title || s.kind)}</b><span class="small muted">${new Date(s.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · ${s.correct}/${s.answered} correct</span></div>
+            <span class="recent-pct ${tone}">${pct}%</span>
+          </div>`;
+        })
+        .join('')
+    : '<p class="muted small">No finished sessions yet. Your last three show up here.</p>';
 }
 
 $('#startWeak').addEventListener('click', () => {
@@ -1389,34 +1798,47 @@ $('#startWeak').addEventListener('click', () => {
   $('#startTraining').click();
 });
 
-function renderOverview(qs) {
+function renderProgressOverview(qs) {
   const st = practiceStats(qs);
   const box = $('#overview');
   if (!st.total) {
-    box.innerHTML = '';
+    box.innerHTML = `<div class="overview prog-empty">
+      <h2>Nothing to show yet</h2>
+      <p class="muted">Answer a few questions and this page fills in: readiness score, training level, accuracy per domain, weakest task statements and your sessions.</p>
+      <button class="primary" id="progStart">Start a 5-question warm-up →</button>
+    </div>`;
     return;
   }
   const pct = (c, a) => (a ? Math.round((100 * c) / a) : 0);
-  const doms = [1, 2, 3, 4, 5]
+  const doms = DOMAINS
     .map((d) => {
       const s = st.byDomain[d] || { asked: 0, correct: 0 };
-      return `<div class="dom">D${d} ${esc(DOMAIN_NAMES[d])} — ${s.asked ? `${s.correct}/${s.asked} (${pct(s.correct, s.asked)}%)` : 'not yet'}<div class="bar"><i style="width:${pct(s.correct, s.asked)}%"></i></div></div>`;
+      const p = pct(s.correct, s.asked);
+      return `<div class="pd-row${s.asked ? '' : ' none'}">
+        <span class="pd-name"><b>D${d}</b> ${esc(DOMAIN_NAMES[d])}</span>
+        <div class="bar"><i class="${pctTone(p)}" style="width:${p}%"></i></div>
+        <span class="pd-score">${s.asked ? `${s.correct}/${s.asked} <span class="recent-pct ${pctTone(p)}">${p}%</span>` : '<span class="muted small">not yet</span>'}</span>
+      </div>`;
     })
     .join('');
   const weak = st.weak.length
-    ? `<div class="small"><b>Weakest task statements</b><ul class="weaklist">${st.weak.map((w) => `<li>${esc(w.task)} — ${w.correct}/${w.asked} correct</li>`).join('')}</ul></div>`
+    ? `<div class="pd-weak"><span class="small muted">Weakest task statements</span><div class="pd-chips">${st.weak
+        .map((w) => `<button class="pd-chip" data-study="${esc(w.task)}" title="${esc(TASK_NAMES[w.task] || '')} · open the lesson"><b>${esc(w.task)}</b> ${w.correct}/${w.asked}</button>`)
+        .join('')}</div></div>`
     : '';
   const done = doneQs(qs);
   box.innerHTML = `<div class="overview">${readinessHTML(readiness(done), trainingLevel(done), timeStats(done))}</div>
-  <div class="overview">
-    <h2>CCA-F progress</h2>
-    <div class="stats">
-      <div class="stat"><b>${st.total}</b><span class="muted small">questions answered</span></div>
-      <div class="stat"><b>${pct(st.correct, st.recentCount)}%</b><span class="muted small">correct (last ${st.recentCount})</span></div>
+  <div class="overview prog-dom">
+    <div class="pd-head">
+      <h2 class="card-h"><span class="h-ico t-teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6" fill="currentColor"/></svg></span>By domain</h2>
+      <div class="pd-kpis">
+        <div><b>${st.total}</b><span class="muted small">answered</span></div>
+        <div><b>${pct(st.correct, st.recentCount)}%</b><span class="muted small">correct, last ${st.recentCount}</span></div>
+      </div>
     </div>
-    <div class="doms">${doms}</div>
+    <div class="pd-list">${doms}</div>
     ${weak}
-    <p class="muted small">Practice questions are deliberately harder than the real exam, so these numbers run low on purpose. Skips count as wrong.</p>
+    <p class="muted tiny">Practice questions are deliberately harder than the real exam, so these numbers run low on purpose. Skips count as wrong.</p>
   </div>`;
 }
 
@@ -1466,14 +1888,20 @@ function renderUsage(usage, qs) {
 }
 
 // ---------- History ----------
+$('#overview').addEventListener('click', (e) => {
+  if (!e.target.closest('#progStart')) return;
+  $('[data-go="train"]').click();
+  $('#quickStarts [data-qs="warm"]')?.click();
+});
 async function renderHistory() {
   const [list, qs, usage] = await Promise.all([ipc.listHistory(), ipc.listQuestions(), ipc.listUsage()]);
   renderUsage(usage, qs);
-  renderOverview(qs);
+  renderProgressOverview(qs);
   renderInsights(qs);
   const box = $('#historyList');
+  $('#sessCount').textContent = list.length ? `· ${list.length}` : '';
   if (!list.length) {
-    box.innerHTML = '<div class="empty">No finished sessions yet. Results are saved automatically when a quiz or evaluation ends.</div>';
+    box.innerHTML = '<p class="muted small">No finished sessions yet. Results are saved automatically when a quiz or evaluation ends.</p>';
     return;
   }
   box.innerHTML = list
@@ -1482,7 +1910,7 @@ async function renderHistory() {
       const doms = (h.by_domain || [])
         .map((d) => {
           const p = d.asked ? Math.round((100 * d.correct) / d.asked) : 0;
-          return `<div class="dom">${esc(d.domain)} — ${d.correct}/${d.asked}<div class="bar"><i style="width:${p}%"></i></div></div>`;
+          return `<div class="dom">${esc(d.domain)} — ${d.correct}/${d.asked}<div class="bar"><i class="${pctTone(p)}" style="width:${p}%"></i></div></div>`;
         })
         .join('');
       const extra = [
@@ -1492,16 +1920,26 @@ async function renderHistory() {
       ]
         .filter(Boolean)
         .join('');
-      return `<div class="hist">
-        <div class="top">
-          <div><b>${esc(h.title || h.kind)}</b><div class="muted small">${new Date(h.date).toLocaleString()} · ${esc(h.model || '')}${h.skipped ? ` · ${h.skipped} skipped` : ''}${h.cost != null ? ` · ≈ ${money(h.cost)}` : ''}</div></div>
-          <div class="score">${h.correct}/${h.answered} <span class="muted small">${pct}%</span></div>
-        </div>
-        <div class="doms">${doms}</div>${extra}
-      </div>`;
+      const d = new Date(h.date);
+      const meta = [h.model && esc(h.model), h.skipped && `${h.skipped} skipped`, h.cost != null && `≈ ${money(h.cost)}`].filter(Boolean).join(' · ');
+      const head = `<span class="sess-date"><b>${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</b><span>${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span></span>
+          <span class="sess-txt"><b>${esc(h.title || h.kind)}</b><span class="muted small">${h.correct}/${h.answered} correct${meta ? ` · ${meta}` : ''}</span></span>
+          <span class="recent-pct ${pctTone(pct)}">${pct}%</span>`;
+      return doms || extra
+        ? `<details class="sess"><summary>${head}<svg class="sess-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
+          <div class="sess-body">${doms ? `<div class="doms">${doms}</div>` : ''}${extra}</div></details>`
+        : `<div class="sess"><div class="sess-row">${head}<span class="sess-chev"></span></div></div>`;
     })
     .join('');
 }
+
+const pctTone = (p) => (p >= 80 ? 'ok' : p >= 60 ? 'mid' : 'bad');
+
+// Weak task-statement chips open their lesson.
+$('#overview').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-study]');
+  if (b) openLesson(b.dataset.study);
+});
 
 async function resetHistory() {
   if (!confirm('Reset all progress?\n\nThis deletes every saved session result and the question log, and clears your curriculum progress (lessons read, quiz and scenario-lab scores, rule-drill cards). Your readiness, level, weak areas, time stats and repeat-avoidance all start over. Your exam date and settings are kept. This cannot be undone.')) return false;
@@ -1531,7 +1969,11 @@ setInterval(() => {
 // Starts after every script (bank.js, learn.js, …) has run: they define functions the home screen uses.
 window.addEventListener('DOMContentLoaded', async function init() {
   settings = await ipc.getSettings();
+  CERTS = await ipc.listExams();
+  applyCert(CERTS.find((e) => e.id === settings.exam) || CERTS[0]);
+  loadLearn(); // learn.js: lessons for the exam just chosen, so rules and traps are ready for the first answer
   if (settings.hasKey) loadModels(true); // fill display names in the background
   updateBadge();
+  window.api.appInfo().then((i) => ($('#appVer').textContent = `v${i.appVersion.split('.').slice(0, 2).join('.')}`));
   show('home');
 });

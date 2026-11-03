@@ -7,7 +7,7 @@
  * (loaded later, called only on click). */
 'use strict';
 
-const learn = { lessons: [], glossary: [], primer: [], loaded: false, view: 'overview', filter: '', step: 0, quiz: null, lab: null };
+const learn = { lessons: [], glossary: [], primer: [], path: [], handsOn: [], loaded: false, view: 'overview', filter: '', step: 0, quiz: null, lab: null };
 const DOMAIN_BLURB = {
   1: 'Agentic loops, coordinator–subagent orchestration, hooks, enforcement and session state.',
   2: 'Tool descriptions, structured MCP errors, tool distribution, tool_choice and MCP servers.',
@@ -38,17 +38,24 @@ function setStore(key, value) {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {}
 }
-// Which lessons the learner has marked as read.
-const readLessons = () => new Set(getStore('lessonsRead', []));
+// Which lessons the learner has marked as read. Task ids repeat across exams, so the other exams keep their own list.
+const readKey = () => (architect() ? 'lessonsRead' : `lessonsRead:${CERT.id}`);
+const readLessons = () => new Set(getStore(readKey(), []));
 function setRead(id, on) {
   const s = readLessons();
   on ? s.add(id) : s.delete(id);
-  setStore('lessonsRead', [...s]);
+  setStore(readKey(), [...s]);
 }
 const quizScores = () => getStore('quizScores', {});
 // Called by Reset history (app.js): clears curriculum progress but keeps settings (exam date, code language).
-const LEARN_PROGRESS_KEYS = ['lessonsRead', 'lessonStep', 'quizScores', 'labScores', 'drillBoxes'];
+const LEARN_PROGRESS_KEYS = ['lessonsRead', 'lessonStep', 'quizScores', 'labScores', 'drillBoxes', 'handsOn', 'lessonFlags', 'lastLesson'];
 function resetLearnProgress() {
+  if (!architect()) {
+    try {
+      localStorage.removeItem(readKey());
+    } catch {}
+    return;
+  }
   for (const k of LEARN_PROGRESS_KEYS) {
     try {
       localStorage.removeItem(k);
@@ -62,14 +69,29 @@ function saveStep(id, i) {
   m[id] = i;
   setStore('lessonStep', m);
 }
+// Lessons the learner flagged as confusing, and their own notes per lesson (notes survive Reset history).
+const lessonFlags = () => new Set(getStore('lessonFlags', []));
+function toggleFlag(id) {
+  const s = lessonFlags();
+  s.has(id) ? s.delete(id) : s.add(id);
+  setStore('lessonFlags', [...s]);
+  return s.has(id);
+}
+const lessonNotes = () => getStore('lessonNotes', {});
+const flagLabel = (on) => (on ? '⚑ Marked confusing' : '⚑ Mark as confusing');
+const focusLabel = (on) => (on ? '☰ Show lesson list' : '⤢ Focus mode');
+const quickLabel = (on) => (on ? '✓ Quick read' : 'Quick read');
 
+// The other exams have no built-in lessons: the ones Claude wrote for this learner stand in (lessons.js).
 async function loadLearn() {
   if (learn.loaded) return;
   try {
-    const r = await ipc.getLearn();
+    const r = architect() ? await ipc.getLearn() : { lessons: await ipc.listLessons() };
     learn.lessons = r.lessons || [];
     learn.glossary = r.glossary || [];
     learn.primer = r.primer || [];
+    learn.path = r.path || [];
+    learn.handsOn = r.handsOn || [];
   } catch {}
   learn.loaded = true;
 }
@@ -107,12 +129,15 @@ async function renderLearn() {
   renderLearnNav();
   if (learn.view === 'glossary') renderGlossary();
   else if (learn.view === 'drill') renderDrill();
+  else if (learn.view === 'handson') renderHandsOn();
   else if (lessonById(learn.view)) renderLesson(learn.view);
   else renderOverview();
+  $('#screen-learn').classList.toggle('focus', !!lessonById(learn.view) && getStore('learnFocus', false));
 }
 
 function renderLearnNav() {
   const read = readLessons();
+  const flags = lessonFlags();
   const stats = taskStats();
   const qs = quizScores();
   const doms = [1, 2, 3, 4, 5]
@@ -125,6 +150,8 @@ function renderLearnNav() {
           const q = qs[l.id];
           return `<button class="ln-item${read.has(l.id) ? ' read' : ''}${learn.view === l.id ? ' active' : ''}" data-lesson="${esc(l.id)}">
             <span class="ln-check">${read.has(l.id) ? '✓' : ''}</span><span class="ln-title"><span class="ln-id">${esc(l.id)}</span> ${esc(taskName(l))}</span>${
+              flags.has(l.id) ? '<span class="ln-flag" title="Marked as confusing">⚑</span>' : ''
+            }${
               q ? `<span class="ln-quiz ${q.score >= 3 ? 'ok' : 'bad'}" title="Last quiz score">${q.score}/${q.total}</span>` : ''
             }${s ? `<span class="ln-pct ${s.pct >= 70 ? 'ok' : 'bad'}" title="Recent accuracy on practice questions">${s.pct}%</span>` : ''}</button>`;
         })
@@ -134,6 +161,7 @@ function renderLearnNav() {
     .join('');
   $('#learnNav').innerHTML = `<button class="ln-top${learn.view === 'overview' ? ' active' : ''}" data-view="overview">📚 Curriculum</button>
     <button class="ln-top${learn.view === 'drill' ? ' active' : ''}" data-view="drill">⚡ Rule drill <span class="ln-due">${drillDue()}</span></button>
+    ${learn.handsOn.length ? `<button class="ln-top${learn.view === 'handson' ? ' active' : ''}" data-view="handson">🛠️ Hands-on exercises <span class="ln-due">${handsOnCount().done}/${handsOnCount().total}</span></button>` : ''}
     ${doms}
     <button class="ln-top${learn.view === 'glossary' ? ' active' : ''}" data-view="glossary">🔎 Quick reference &amp; glossary</button>`;
 }
@@ -145,8 +173,19 @@ function renderOverview() {
   const total = learn.lessons.length;
   const done = learn.lessons.filter((l) => read.has(l.id)).length;
   const pct = total ? Math.round((100 * done) / total) : 0;
-  const next = learn.lessons.find((l) => !read.has(l.id));
-  const nextStep = next ? savedStep(next.id) : 0;
+  const last = getStore('lastLesson', null);
+  const ll = last && lessonById(last.id);
+  const cont = ll
+    ? `<button class="ov-continue" data-lesson="${esc(ll.id)}" data-at="${last.step}"><span>Continue where you left off</span><b>${esc(ll.id)} ${esc(taskName(ll))} · ${STEPS[last.step] ? STEPS[last.step][2] : 'Learn'} →</b></button>`
+    : '';
+  const flags = lessonFlags();
+  const notes = lessonNotes();
+  const flagged = learn.lessons.filter((l) => flags.has(l.id));
+  const flagHtml = flagged.length
+    ? `<div class="card flagged"><div class="eyebrow">⚑ Marked as confusing · revisit these</div><div class="flag-list">${flagged
+        .map((l) => `<button class="secondary small-btn" data-lesson="${esc(l.id)}" data-at="3"${notes[l.id] ? ' title="Has your notes"' : ''}>${esc(l.id)} ${esc(taskName(l))}${notes[l.id] ? ' ✎' : ''}</button>`)
+        .join('')}</div></div>`
+    : '';
   const cards = [1, 2, 3, 4, 5]
     .map((d) => {
       const ls = learn.lessons.filter((l) => l.domain === d);
@@ -164,6 +203,7 @@ function renderOverview() {
     })
     .join('');
   $('#learnMain').innerHTML = `<div class="lv">
+    <div class="ov-top">
     <div class="ov-hero">
       <div class="ov-ring" style="--p:${pct}"><div><b>${pct}%</b><span>${done}/${total} read</span></div></div>
       <div class="ov-text">
@@ -171,15 +211,13 @@ function renderOverview() {
         <h1>Learn the CCA-F exam, one step at a time</h1>
         <p>${total} lessons, one for each task statement in the official outline. Each lesson walks you through 5 steps:</p>
         <div class="ov-steps">${STEPS.map(([, ic, n], i) => `<span><b>${i + 1}</b>${ic} ${n}</span>`).join('')}</div>
-        ${
-          next
-            ? `<button class="primary big" data-lesson="${esc(next.id)}">${done || nextStep ? 'Continue' : 'Start'}: ${esc(next.id)} ${esc(taskName(next))}${nextStep ? ` · ${STEPS[nextStep][2]}` : ''} →</button>`
-            : '<div class="ok-text">✓ All lessons read. Take a mock exam on the Train tab.</div>'
-        }
+        ${cont}${pathNextHtml()}
       </div>
     </div>
     ${planHtml()}
-    <div class="facts"><span><b>60</b> questions</span><span><b>120</b> minutes</span><span><b>720</b>/1000 to pass</span><span><b>4 of 6</b> scenarios drawn</span><span>1 correct answer of 4</span></div>
+    </div>
+    <div class="facts"><span><b>60</b> questions</span><span><b>120</b> minutes</span><span><b>720</b>/1000 to pass</span><span><b>4 of 6</b> scenarios drawn</span><span>Some items: <b>more than one</b> answer</span></div>
+    ${flagHtml}
     ${primerHtml(!done)}
     <h2 class="ov-h">Domains</h2>
     <div class="dom-cards">${cards}</div>
@@ -202,13 +240,14 @@ function renderLesson(id) {
   if (!learn.lab || learn.lab.id !== id) learn.lab = { id, i: 0, s: [] };
   const s = l.study || {};
   const panels = {
-    learn: learnPanel(l),
+    learn: learnPanel(l, true),
     example: examplePanel(l),
     play: labsHtml(l),
-    revise: revisePanel(l, hlTrap, f),
-    quiz: `<div id="quizBox">${quizHtml(l)}</div>${practiseCard(l)}`,
+    revise: `${l.summary ? `<div class="callout exam-terms"><div class="eyebrow">In exam terms</div><div>${inline(l.summary)}</div></div>` : ''}${revisePanel(l, hlTrap, f)}`,
+    quiz: `${meterHtml(l)}<div id="quizBox">${quizHtml(l)}</div>${practiseCard(l)}`,
   };
-  $('#learnMain').innerHTML = `<div class="lv lsn" style="--dc: var(--d${l.domain})">
+  termTip(null);
+  $('#learnMain').innerHTML = `<div class="lv lsn${getStore('quickRead', false) ? ' quick' : ''}" style="--dc: var(--d${l.domain})">
     <div class="crumbs"><a data-view="overview">CCA-F</a> <span>/</span> D${l.domain} ${esc(DOMAIN_NAMES[l.domain])} <span>/</span> ${esc(l.id)}</div>
     ${
       f
@@ -218,14 +257,16 @@ function renderLesson(id) {
         : ''
     }
     <header class="lsn-head">
-      <div class="chips"><span class="chip dom-chip">${DOMAIN_ICON[l.domain]} Domain ${l.domain} · ${DOMAIN_WEIGHT[l.domain]}%</span><span class="chip">Task ${esc(l.id)}</span><span class="chip read-chip"${read ? '' : ' hidden'}>✓ Read</span></div>
+      <div class="chips"><span class="chip dom-chip">${DOMAIN_ICON[l.domain]} Domain ${l.domain} · ${DOMAIN_WEIGHT[l.domain]}%</span><span class="chip">Task ${esc(l.id)}</span><span class="chip read-chip"${read ? '' : ' hidden'}>✓ Read</span>
+        <span class="lsn-tools"><button class="ghost small-btn${lessonFlags().has(id) ? ' on' : ''}" data-act="flag">${flagLabel(lessonFlags().has(id))}</button><button class="ghost small-btn" data-act="focus">${focusLabel(getStore('learnFocus', false))}</button></span></div>
       <h1>${inline(l.title)}</h1>
-      <p class="lesson-sum">${inline(l.summary)}</p>
       ${(l.scenarios || []).length ? `<div class="lsn-scen">Appears in: ${l.scenarios.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
     </header>
     <nav class="stepper" aria-label="Lesson steps">${STEPS.map(([k, ic, n], si) => `<button class="st" data-step="${si}"><span class="st-n">${si + 1}</span><span class="st-ic">${ic}</span><span class="st-l">${n}</span></button>`).join('')}</nav>
     <div class="st-progress"><i></i></div>
     ${STEPS.map(([k], si) => `<section class="step-panel" data-panel="${si}" hidden>${panels[k]}</section>`).join('')}
+    <details class="card my-notes"${lessonNotes()[id] ? ' open' : ''}><summary>✎ My notes <span class="muted small">for this lesson · saved on this computer</span></summary>
+      <textarea id="lessonNote" rows="4" placeholder="What confused you, your own example, a rule in your words..."></textarea></details>
     <div class="step-foot">
       <button class="ghost" data-stepgo="-1">← Back</button>
       <span class="st-count"></span>
@@ -233,6 +274,9 @@ function renderLesson(id) {
       ${next ? `<button class="primary" data-lesson="${esc(next.id)}" data-last hidden>Next lesson: ${esc(next.id)} →</button>` : ''}
     </div>
   </div>`;
+  explainTerms();
+  $('#lessonNote').value = lessonNotes()[id] || '';
+  readTime();
   goStep(f ? 3 : savedStep(id), true);
   if (s.labs) labRender();
   const target = $('#learnMain .trap.hl');
@@ -244,6 +288,7 @@ function goStep(si, initial) {
   si = Math.max(0, Math.min(STEPS.length - 1, si));
   learn.step = si;
   saveStep(learn.view, si);
+  setStore('lastLesson', { id: learn.view, step: si });
   document.querySelectorAll('#learnMain .step-panel').forEach((p) => (p.hidden = Number(p.dataset.panel) !== si));
   document.querySelectorAll('#learnMain .st').forEach((b) => {
     const n = Number(b.dataset.step);
@@ -262,20 +307,144 @@ function goStep(si, initial) {
   else $('#learnMain').scrollTop = 0;
 }
 
-function learnPanel(l) {
+// rich (CCA-F lesson page): closed deep-dive sections show their one-line takeaway under the heading.
+function learnPanel(l, rich) {
   const s = l.study;
   if (!s) return `<p class="lesson-sum">${inline(l.summary)}</p>`;
-  return `
+  const kp = l.keyPoints || [];
+  const tldr = rich && kp.length
+    ? `<div class="card tldr"><div class="tldr-h"><div class="eyebrow">Key points <span class="read-time"></span></div>
+        <button class="ghost small-btn${getStore('quickRead', false) ? ' on' : ''}" data-act="quick" title="Show only the key points and the plain-words summary">${quickLabel(getStore('quickRead', false))}</button></div>
+        <ul class="kp">${kp.map((k) => `<li>${inline(k)}</li>`).join('')}</ul>${l.rule ? `<div class="tldr-rule"><b>Decision rule:</b> ${inline(l.rule)}</div>` : ''}
+        <div class="quick-note muted small">Quick read is on: the diagram, deep dive, myths and real-world story are hidden.</div></div>`
+    : '';
+  return `${tldr}
     ${s.plain ? `<div class="card plain-box"><div class="eyebrow">In plain words</div><p>${inline(s.plain)}</p>${s.analogy ? `<div class="analogy"><span>💡 Think of it like this</span>${inline(s.analogy)}</div>` : ''}</div>` : ''}
     ${s.currentNote ? `<div class="callout now"><div class="eyebrow">🆕 In current models and tools</div><div>${inline(s.currentNote)}</div><div class="small muted">The exam follows the official outline; answer exam questions with the lesson's rule.</div></div>` : ''}
     ${s.diagram ? `<section class="lesson-sec"><h2>See it</h2><div class="card diagram">${diagramHtml(s.diagram)}</div></section>` : ''}
     ${(s.sections || []).length ? `<section class="lesson-sec"><h2>Deep dive</h2>${s.sections
-      .map((x, i) => `<details class="deep"${i === 0 ? ' open' : ''}><summary><span class="deep-n">${i + 1}</span>${esc(x.h)}</summary><div class="md">${md(x.body)}</div></details>`)
+      .map((x, i) => {
+        const take = rich && /^\*\*([^*]+)\*\*/.exec(x.body || '');
+        const head = take ? `<span class="deep-t">${esc(x.h)}<span class="deep-take">${inline(take[1])}</span></span>` : esc(x.h);
+        return `<details class="deep"${i === 0 ? ' open' : ''}><summary><span class="deep-n">${i + 1}</span>${head}</summary><div class="md">${md(x.body)}</div></details>`;
+      })
       .join('')}</section>` : ''}
     ${(s.misconceptions || []).length ? `<section class="lesson-sec"><h2>Myth vs fact</h2><div class="myths">${s.misconceptions
       .map((m) => `<div class="myth"><div class="myth-m"><span>Myth</span>${inline(m.myth)}</div><div class="myth-f"><span>Fact</span>${inline(m.fact)}</div></div>`)
       .join('')}</div></section>` : ''}
     ${s.scenario ? `<section class="lesson-sec"><h2>In the real world</h2><div class="card story"><div class="eyebrow">📍 ${esc(s.scenario.title || 'Scenario')}</div><div class="md">${md(s.scenario.story || '')}</div></div></section>` : ''}`;
+}
+
+// "~9 min read · quick read 2 min" on the Learn step (about 200 words a minute).
+function readTime() {
+  const el = $('#learnMain .read-time');
+  const p = $('#learnMain [data-panel="0"]');
+  if (!el || !p) return;
+  const words = (t) => (t.match(/\S+/g) || []).length;
+  const min = (n) => Math.max(1, Math.round(n / 200));
+  const quick = [...p.querySelectorAll('.tldr, .plain-box')].reduce((a, x) => a + words(x.textContent), 0);
+  el.textContent = `· ${min(words(p.textContent))} min read · quick read ${min(quick)} min`;
+}
+
+/* ---------- Plain meanings for jargon: first use underlined with a tooltip, plus a "Words you'll meet" list ---------- */
+
+let termIndex = null;
+function termPatterns() {
+  if (termIndex && termIndex.src === learn.glossary) return termIndex;
+  const reEsc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const words = [];
+  const code = new Map();
+  learn.glossary.forEach((g, gi) => {
+    // A lowercase phrase matches any case; one with capitals (MCP, Grep) must match exactly.
+    for (const w of g.words || []) words.push({ gi, n: w.length, re: new RegExp(`(?<![\\w-])${reEsc(w)}(?:s|es)?(?![\\w-])`, /[A-Z]/.test(w) ? '' : 'i') });
+    for (const c of g.code || []) if (!code.has(c)) code.set(c, gi);
+  });
+  words.sort((a, b) => b.n - a.n);
+  return (termIndex = { src: learn.glossary, words, code });
+}
+
+// Wraps the first use of each glossary term under root; returns the terms in reading order.
+function markTerms(root) {
+  const { words, code } = termPatterns();
+  const used = [];
+  const wrap = (node, gi) => {
+    used.push(gi);
+    const t = document.createElement('span');
+    t.className = 'term';
+    t.tabIndex = 0;
+    t.dataset.g = gi;
+    node.replaceWith(t);
+    t.append(node);
+  };
+  const text = (node) => {
+    while (node) {
+      const t = node.nodeValue;
+      let best = null;
+      for (const p of words) {
+        if (used.includes(p.gi)) continue;
+        const m = p.re.exec(t);
+        if (m && (!best || m.index < best.i)) best = { i: m.index, n: m[0].length, gi: p.gi };
+      }
+      if (!best) return;
+      const hit = node.splitText(best.i);
+      node = hit.splitText(best.n);
+      wrap(hit, best.gi);
+    }
+  };
+  const walk = (el) => {
+    for (let c = el.firstChild; c; ) {
+      const nx = c.nextSibling;
+      if (c.nodeType === 3) text(c);
+      else if (c.nodeType === 1 && !c.matches('pre, summary, button, h2, svg, .diagram, .eyebrow, .term')) {
+        if (c.tagName !== 'CODE') walk(c);
+        else {
+          const gi = code.get(c.textContent.trim().replace(/^"(.*)"$/, '$1'));
+          if (gi != null && !used.includes(gi)) wrap(c, gi);
+        }
+      }
+      c = nx;
+    }
+  };
+  walk(root);
+  return used;
+}
+
+function explainTerms() {
+  if (!learn.glossary.length) return;
+  const [lp, rp] = [0, 3].map((n) => $(`#learnMain [data-panel="${n}"]`));
+  const seen = markTerms(lp);
+  markTerms(rp);
+  if (!seen.length) return;
+  const box = `<div class="card words-box"><div class="eyebrow">Words you'll meet</div><dl>${seen
+    .map((gi) => learn.glossary[gi])
+    .map((g) => `<div><dt>${esc(g.term)}</dt><dd>${inline(g.plain || g.def)}</dd></div>`)
+    .join('')}</dl><div class="small muted">Underlined words in the lesson show their meaning when you point at them.</div></div>`;
+  const plain = lp.querySelector('.plain-box');
+  if (plain) plain.insertAdjacentHTML('afterend', box);
+  else lp.insertAdjacentHTML('afterbegin', box);
+}
+
+function termTip(el) {
+  let tip = $('#termTip');
+  if (!el) {
+    if (tip) tip.hidden = true;
+    return;
+  }
+  const g = learn.glossary[el.dataset.g];
+  if (!g) return;
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.id = 'termTip';
+    tip.setAttribute('role', 'tooltip');
+    document.body.append(tip);
+  }
+  tip.innerHTML = `<b>${esc(g.term)}</b>${inline(g.plain || g.def)}`;
+  tip.hidden = false;
+  const r = el.getBoundingClientRect();
+  const w = tip.offsetWidth;
+  const h = tip.offsetHeight;
+  tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+  tip.style.top = `${r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8}px`;
 }
 
 function examplePanel(l) {
@@ -408,6 +577,7 @@ function quizNext() {
     setStore('quizScores', all);
     if (score >= Math.ceil(qz.length * 0.75)) setRead(l.id, true), markReadUi(true);
     renderLearnNav();
+    refreshMeter();
   }
   quizRefresh();
 }
@@ -789,12 +959,17 @@ function saveExamDate() {
   if (!v || v < localDay()) return;
   learn.prevDate = '';
   learn.cal = null;
+  learn.calOpen = false;
   setStore('examDate', v);
   renderOverview();
 }
 
 function planHtml() {
   const date = getStore('examDate', '');
+  if (!date && !learn.calOpen) {
+    return `<div class="card plan plan-empty plan-mini"><div><div class="eyebrow">📅 Exam date</div><b>Set your exam date for a countdown and a daily plan.</b></div>
+      <button class="secondary" data-act="cal-open">Pick a date →</button></div>`;
+  }
   if (!date) {
     return `<div class="card plan plan-empty"><div><div class="eyebrow">📅 Exam date</div><b>Set your exam date to get a countdown and a daily plan.</b>
       <div class="muted small" id="calPicked">${learn.cal && learn.cal.sel ? `Selected: ${fmtDay(learn.cal.sel)}` : 'Pick a day in the calendar.'}</div></div>
@@ -896,12 +1071,228 @@ function practiseTask(id) {
   startBankSession({ length: String(items.length), focus: 'task', items, level: 'adaptive', title: `Task ${id} · ${TASK_NAMES[id] || ''}` });
 }
 
+/* ---------- Mastery meter and study path ---------- */
+
+// Each topic climbs Basics (the lesson quiz) → Exam-level → Expert → Diabolical (bank questions).
+// A level is passed at 75%; passing it unlocks the next. Basics uses the last quiz score; a bank question
+// counts as mastered while your latest answer to it is correct. Levels without questions are skipped.
+const PASS_SHARE = 0.75;
+function topicMeter(l, stats = bankStats(), qs = quizScores()) {
+  const levels = [];
+  const quiz = (l.study && l.study.quiz) || [];
+  if (quiz.length) levels.push({ key: 'basics', name: 'Basics', n: quiz.length, mastered: Math.min(quiz.length, (qs[l.id] || {}).score || 0) });
+  const items = bankFor(l.id);
+  for (const d of DIFFICULTIES) {
+    const pool = items.filter((it) => it.difficulty === d);
+    if (pool.length) levels.push({ key: d, name: d, diff: d, pool, n: pool.length, mastered: pool.filter((it) => (stats[it.id] || {}).lastCorrect).length });
+  }
+  let open = true;
+  for (const lv of levels) {
+    lv.need = Math.ceil(PASS_SHARE * lv.n);
+    lv.passed = lv.mastered >= lv.need;
+    lv.unlocked = open;
+    open = open && lv.passed;
+  }
+  const progress = levels.length ? levels.reduce((a, lv) => a + Math.min(1, lv.mastered / lv.need), 0) / levels.length : 0;
+  return { levels, progress, cur: levels.find((lv) => !lv.passed) };
+}
+
+function meterHtml(l) {
+  const m = topicMeter(l);
+  if (!m.levels.length) return '';
+  const segs = m.levels
+    .map((lv, i) => {
+      const state = lv.passed ? ' passed' : !lv.unlocked ? ' locked' : lv === m.cur ? ' cur' : '';
+      const act = !lv.unlocked
+        ? `data-locked="Locked: pass ${esc(m.levels[i - 1].name)} first."`
+        : lv.key === 'basics'
+          ? `data-step="${STEPS.length - 1}" title="The lesson quiz"`
+          : `data-act="climb" data-diff="${esc(lv.diff)}" title="Practise all ${lv.n} ${esc(lv.name)} questions for ${esc(l.id)}"`;
+      return `<button class="tm-seg ${lv.diff ? diffClass(lv.diff) : 'diff-basics'}${state}" ${act}>
+        <span class="tm-top"><b>${lv.passed ? '✓ ' : lv.unlocked ? '' : '🔒 '}${esc(lv.name)}</b><span>${lv.mastered}/${lv.n}</span></span>
+        <span class="tm-bar"><i style="width:${Math.round(100 * Math.min(1, lv.mastered / lv.need))}%"></i></span>
+        <span class="tm-sub">${lv.passed ? 'Passed' : `${lv.need - lv.mastered} more to pass`}</span>
+      </button>`;
+    })
+    .join('<span class="tm-arrow" aria-hidden="true">›</span>');
+  return `<div class="tmeter">
+    <div class="tm-head"><b>Mastery ${Math.round(100 * m.progress)}%</b><span class="muted small">Get 75% of a level right to unlock the next one. Your latest answer to each question counts.</span></div>
+    <div class="tm-row">${segs}</div>
+  </div>`;
+}
+function refreshMeter() {
+  const el = $('#learnMain .tmeter');
+  const l = lessonById(learn.view);
+  if (el && l) el.outerHTML = meterHtml(l);
+}
+
+// One level of one topic as a bank session: unseen and missed questions come first.
+function climbTask(id, diff) {
+  const l = lessonById(id);
+  const lv = l && topicMeter(l).levels.find((x) => x.diff === diff);
+  if (!lv) return toast('No bank questions for this level yet.');
+  startBankSession({ length: String(lv.n), focus: 'task', items: lv.pool, level: diff, climb: id, title: `Task ${id} · ${diff}` });
+}
+
+// The study path: domains in the order from data/exam.json (Claude Code first), lessons in order inside each.
+function pathLessons() {
+  const order = learn.path.length ? learn.path.map((d) => d.id) : [1, 2, 3, 4, 5];
+  return order.flatMap((d) => learn.lessons.filter((l) => l.domain === d));
+}
+// Read each topic and pass its Basics and Exam-level, in path order. Then Expert everywhere, then Diabolical, then a mock.
+function nextStep() {
+  const read = readLessons();
+  const stats = bankStats();
+  const qs = quizScores();
+  const ls = pathLessons();
+  const cur = new Map(ls.map((l) => [l, topicMeter(l, stats, qs).cur]));
+  for (const l of ls) {
+    if (!read.has(l.id)) return { kind: 'learn', l };
+    const lv = cur.get(l);
+    if (lv && (lv.key === 'basics' || lv.key === 'Exam-level')) return { kind: 'climb', l, lv };
+  }
+  for (const tier of ['Expert', 'Diabolical']) {
+    for (const l of ls) if (cur.get(l) && cur.get(l).key === tier) return { kind: 'climb', l, lv: cur.get(l) };
+  }
+  return { kind: 'mock' };
+}
+function pathView() {
+  const s = nextStep();
+  const eyebrow = !readLessons().size && !Object.keys(quizScores()).length ? 'Start here' : 'Next on your path';
+  if (s.kind === 'learn') {
+    const at = savedStep(s.l.id);
+    const dom = learn.path.find((d) => d.id === s.l.domain);
+    const first = pathLessons().find((l) => l.domain === s.l.domain) === s.l;
+    return {
+      eyebrow,
+      btn: at ? 'Continue' : 'Start',
+      attrs: `data-lesson="${esc(s.l.id)}"`,
+      title: `${at ? 'Continue' : 'Read'} ${s.l.id} ${taskName(s.l)}${at ? ` · ${STEPS[at][2]} step` : ''}`,
+      why: first && dom ? `Domain ${dom.id}, ${dom.short}. ${dom.intro.replace(/^Start here:\s*(.)/, (_, c) => c.toUpperCase())}` : 'Work through the lesson, then pass its quiz to unlock exam questions.',
+    };
+  }
+  if (s.kind === 'climb' && s.lv.key === 'basics') {
+    return {
+      eyebrow,
+      btn: 'Take the quiz',
+      attrs: `data-lesson="${esc(s.l.id)}" data-at="${STEPS.length - 1}"`,
+      title: `Pass the ${s.l.id} quiz (Basics)`,
+      why: `Get ${s.lv.need} of ${s.lv.n} right to unlock the exam questions for ${taskName(s.l)}.`,
+    };
+  }
+  if (s.kind === 'climb') {
+    const lv = s.lv;
+    const tier = lv.key === 'Expert' ? 'Every topic is through Exam-level, so now the Expert questions. ' : lv.key === 'Diabolical' ? 'Last tier: the hardest questions. ' : '';
+    return {
+      eyebrow,
+      btn: 'Practise',
+      attrs: `data-act="climb" data-task="${esc(s.l.id)}" data-diff="${esc(lv.diff)}"`,
+      title: `${s.l.id} ${taskName(s.l)}: ${lv.name} questions`,
+      why: `${tier}${lv.mastered}/${lv.n} mastered, ${lv.need - lv.mastered} more to pass.`,
+    };
+  }
+  return { eyebrow: 'Path complete', btn: 'Start mock exam', attrs: 'data-act="mock"', title: 'Take a full mock exam', why: 'Every topic is mastered. Check yourself under exam conditions: 60 questions in 120 minutes.' };
+}
+// Learn overview hero.
+function pathNextHtml() {
+  if (!learn.lessons.length) return '';
+  const v = pathView();
+  return `<div class="path-next"><div class="eyebrow">${esc(v.eyebrow)}</div><button class="primary big" ${v.attrs}>${esc(v.title)} →</button><div class="small muted">${esc(v.why)}</div></div>`;
+}
+// Train home: the same next step as a card, with overall path progress.
+async function renderPathCard() {
+  await loadLearn();
+  const el = $('#pathCard');
+  el.hidden = !learn.lessons.length;
+  if (el.hidden) return;
+  const v = pathView();
+  const stats = bankStats();
+  const qs = quizScores();
+  const ms = pathLessons().map((l) => topicMeter(l, stats, qs));
+  const pct = Math.round((100 * ms.reduce((a, m) => a + m.progress, 0)) / ms.length);
+  el.innerHTML = `<span class="h-ico t-green">🧭</span>
+    <div class="pc-main"><div class="eyebrow">${esc(v.eyebrow)}</div><b class="pc-title">${esc(v.title)}</b><div class="small muted">${esc(v.why)}</div></div>
+    <div class="pc-prog small muted"><span>Study path ${pct}% · ${ms.filter((m) => !m.cur).length}/${ms.length} topics mastered</span><span class="pc-bar"><i style="width:${pct}%"></i></span></div>
+    <button class="primary big" ${v.attrs}>${esc(v.btn)} →</button>`;
+}
+$('#pathCard').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.act === 'climb') return climbTask(d.task, d.diff);
+  if (d.act === 'mock') return startExam();
+  if (d.lesson) {
+    if (d.at != null) saveStep(d.lesson, Number(d.at));
+    openLesson(d.lesson);
+  }
+});
+
+/* ---------- 🛠️ Hands-on: the guide's 4 preparation exercises as checklists ---------- */
+
+const handsOnDone = () => getStore('handsOn', {});
+function handsOnCount() {
+  const m = handsOnDone();
+  const keys = learn.handsOn.flatMap((ex) => ex.steps.map((_, i) => `${ex.id}:${i}`));
+  return { done: keys.filter((k) => m[k]).length, total: keys.length };
+}
+function renderHandsOn() {
+  const m = handsOnDone();
+  const cards = learn.handsOn
+    .map((ex) => {
+      const c = ex.steps.filter((_, i) => m[`${ex.id}:${i}`]).length;
+      return `<section class="card ho-card">
+        <div class="ho-head"><h2>Exercise ${esc(ex.id.replace(/\D/g, ''))}: ${inline(ex.title)}</h2><span class="ho-count${c === ex.steps.length ? ' ok' : ''}">${c}/${ex.steps.length}</span></div>
+        <span class="pc-bar ho-bar"><i style="width:${Math.round((100 * c) / ex.steps.length)}%"></i></span>
+        <p class="ho-obj">${inline(ex.objective)}</p>
+        <div class="ho-topics small">Practises: ${ex.topics
+          .map((t) => `<a data-lesson="${esc(t)}" title="${esc((lessonById(t) || {}).title || '')}">${esc(t)}</a>`)
+          .join('')}</div>
+        <ul class="ho-list">${ex.steps
+          .map((st, i) => `<li><label><input type="checkbox" data-ho="${esc(ex.id)}:${i}"${m[`${ex.id}:${i}`] ? ' checked' : ''}><span>${inline(st)}</span></label></li>`)
+          .join('')}</ul>
+      </section>`;
+    })
+    .join('');
+  $('#learnMain').innerHTML = `<div class="lv">
+    <div class="crumbs"><a data-view="overview">CCA-F</a> <span>/</span> Hands-on exercises</div>
+    <h1>Hands-on exercises</h1>
+    <p class="lesson-sum">The official guide recommends building these four small projects. Reading gets you the concepts; building them makes the scenario questions feel obvious. Tick each step as you finish it, and use the topic links when you get stuck.</p>
+    ${cards}
+  </div>`;
+}
+$('#screen-learn').addEventListener('change', (e) => {
+  const k = e.target.dataset && e.target.dataset.ho;
+  if (!k) return;
+  const m = handsOnDone();
+  if (e.target.checked) m[k] = true;
+  else delete m[k];
+  setStore('handsOn', m);
+  renderHandsOn();
+  renderLearnNav();
+});
+
+$('#screen-learn').addEventListener('mouseover', (e) => {
+  const t = e.target.closest('.term');
+  if (t) termTip(t);
+});
+$('#screen-learn').addEventListener('mouseout', (e) => {
+  const t = e.target.closest('.term');
+  if (t && !t.contains(e.relatedTarget)) termTip(null);
+});
+$('#screen-learn').addEventListener('focusin', (e) => termTip(e.target.closest('.term')));
+$('#learnMain').addEventListener('scroll', () => termTip(null), { passive: true });
+
 $('#screen-learn').addEventListener('click', (e) => {
+  if (!architect()) return; // lessons.js handles the other exams
+  const term = e.target.closest('.term');
+  if (term) return termTip(term);
   const day = e.target.closest('[data-calday]');
   if (day && !day.disabled) return (learn.cal.sel = day.dataset.calday), renderOverview();
-  const b = e.target.closest('[data-lesson], [data-view], [data-act], [data-step], [data-stepgo], [data-lab], [data-lopt], [data-lrun], [data-lcmp], [data-lretry], [data-codelang], [data-qopt], [data-qnext], [data-qretry], [data-drill]');
+  const b = e.target.closest('[data-lesson], [data-view], [data-act], [data-locked], [data-step], [data-stepgo], [data-lab], [data-lopt], [data-lrun], [data-lcmp], [data-lretry], [data-codelang], [data-qopt], [data-qnext], [data-qretry], [data-drill]');
   if (!b || b.disabled) return;
   const d = b.dataset;
+  if (d.locked) return toast(d.locked);
+  if (d.act === 'climb') return climbTask(d.task || learn.view, d.diff);
   if (d.step) return goStep(Number(d.step));
   if (d.stepgo) return goStep(learn.step + Number(d.stepgo));
   if (d.lab) return labGo(Number(d.lab));
@@ -924,8 +1315,28 @@ $('#screen-learn').addEventListener('click', (e) => {
   if (d.drill) return drillGrade(d.drill === 'got');
   if (d.act === 'print') return printSheet();
   if (d.act === 'mock') return startExam();
-  if (d.act === 'clear-date') return (learn.prevDate = getStore('examDate', '')), (learn.cal = null), setStore('examDate', ''), renderOverview();
+  if (d.act === 'clear-date') return (learn.prevDate = getStore('examDate', '')), (learn.cal = null), (learn.calOpen = true), setStore('examDate', ''), renderOverview();
   if (d.act === 'set-date') return saveExamDate();
+  if (d.act === 'cal-open') return (learn.calOpen = true), renderOverview();
+  if (d.act === 'flag') {
+    const on = toggleFlag(learn.view);
+    b.textContent = flagLabel(on);
+    b.classList.toggle('on', on);
+    return renderLearnNav();
+  }
+  if (d.act === 'focus') {
+    const on = !getStore('learnFocus', false);
+    setStore('learnFocus', on);
+    b.textContent = focusLabel(on);
+    return $('#screen-learn').classList.toggle('focus', on);
+  }
+  if (d.act === 'quick') {
+    const on = !getStore('quickRead', false);
+    setStore('quickRead', on);
+    b.textContent = quickLabel(on);
+    b.classList.toggle('on', on);
+    return $('#learnMain .lsn').classList.toggle('quick', on);
+  }
   if (d.act === 'cal-prev' || d.act === 'cal-next') {
     const c = new Date(learn.cal.y, learn.cal.m + (d.act === 'cal-next' ? 1 : -1), 1);
     Object.assign(learn.cal, { y: c.getFullYear(), m: c.getMonth() });
@@ -949,6 +1360,13 @@ $('#screen-learn').addEventListener('click', (e) => {
   if (d.act === 'practise') practiseTask(learn.view);
 });
 $('#screen-learn').addEventListener('input', (e) => {
+  if (e.target.id === 'lessonNote') {
+    const m = lessonNotes();
+    const v = e.target.value.trim() ? e.target.value : '';
+    if (v) m[learn.view] = v;
+    else delete m[learn.view];
+    return setStore('lessonNotes', m);
+  }
   if (e.target.id !== 'glossSearch') return;
   learn.filter = e.target.value;
   renderGlossary();

@@ -15,8 +15,8 @@ const read = (f) => {
 };
 const { hardIssues } = require('../src/bank-style');
 // Content version of the shipped bank, shown in Settings. Bump it when questions are revised.
-const BANK_VERSION = '2.0.0';
-const GUIDE = 'CCA-F Exam Guide v0.1 (Feb 10 2025)';
+const BANK_VERSION = '2.1.0';
+const GUIDE = 'CCA-F Exam Guide v1.0 (July 2026)';
 const LETTERS = ['A', 'B', 'C', 'D'];
 const valid = (q) =>
   q && q.id && /^[1-5]\.[0-9]$/.test(q.task_statement) && ['Exam-level', 'Expert', 'Diabolical'].includes(q.difficulty) &&

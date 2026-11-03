@@ -110,7 +110,7 @@ function renderInsights(qs) {
   // Heatmap: accuracy on the last 30 answers per task statement.
   const per = {};
   for (const q of done) (per[q.task_statement] = per[q.task_statement] || []).push(q.isCorrect ? 1 : 0);
-  const heat = [1, 2, 3, 4, 5]
+  const heat = DOMAINS
     .map((d) => {
       const cells = Array.from({ length: TASKS[d] }, (_, i) => {
         const t = `${d}.${i + 1}`;

@@ -174,16 +174,17 @@ function renderBankCard() {
   const missed = bank.items.filter((it) => stats[it.id] && !stats[it.id].lastCorrect).length;
   const builtIn = bank.items.filter((it) => it.builtIn).length;
   const mine = n - builtIn;
-  const byDomain = [1, 2, 3, 4, 5].map((d) => `D${d} ${bank.items.filter((it) => it.task_statement[0] === String(d)).length}`).join(' · ');
+  const byDomain = DOMAINS.map((d) => `D${d} ${bank.items.filter((it) => it.task_statement[0] === String(d)).length}`).join(' · ');
   $('#bankStatus').innerHTML = n
     ? `<div class="bank-nums"><b>${n}</b> question${n === 1 ? '' : 's'} · <b>${unseen}</b> unseen · <b>${missed}</b> to retry</div><div class="muted">${builtIn ? `${builtIn} built-in${mine ? ` + ${mine} generated` : ''} · ` : ''}${byDomain}</div>`
-    : '<div class="muted">Empty. Generate a collection once, then practise instantly and offline at no API cost.</div>';
+    : '<div class="muted">Empty. Generate a collection once with your API key, then practise instantly and offline at no API cost.</div>';
   $('#sourceBankText').textContent = n ? `${unseen} unseen · instant, no API cost` : 'Empty: import or generate questions';
   $('#sourceLiveText').textContent = hasLive() ? 'Fresh questions, uses the API' : 'Needs an API key (Settings)';
   $('#missedText').textContent = missed ? `${missed} question${missed === 1 ? '' : 's'} you got wrong` : 'Nothing to retry yet';
   $('#focusMissed').disabled = !missed;
   if (!missed && plan.focus === 'missed') pick('focus', 'all');
   renderSrsBanner();
+  if (typeof renderTrainTop === 'function') renderTrainTop();
   $('#bankDelete').hidden = !mine;
   $('#bankExport').hidden = !n;
   $('#genBox').hidden = !hasLive();
@@ -253,7 +254,7 @@ $('#bankImport').addEventListener('click', async () => {
 function fillGenFocus() {
   const opts = [
     ['all', 'All domains (exam weights)'],
-    ...[1, 2, 3, 4, 5].map((d) => [`d${d}`, `Domain ${d}: ${DOMAIN_FULL[d]}`]),
+    ...DOMAINS.map((d) => [`d${d}`, `Domain ${d}: ${DOMAIN_FULL[d]}`]),
     ['weak', 'My weak areas'],
     ...SCENARIOS.map((s) => [`s:${s}`, `Scenario: ${s}`]),
   ];
@@ -471,20 +472,30 @@ function renderQuestionCard(item, num, total, onAnswer) {
   const two = item.format === 'select_two';
   const el = document.createElement('div');
   el.className = 'qcard';
-  el.innerHTML = `${questionHead(item, `Question ${num} of ${total}`, false)}${optionsHTML(item)}
+  const twoNote = two
+    ? `<div class="q-two-note">Two answers are correct. The real exam marks these the same way: the official guide says “each item states how many responses to select”.</div>`
+    : '';
+  el.innerHTML = `${questionHead(item, `Question ${num} of ${total}`, false)}${twoNote}${optionsHTML(item)}
     <div class="q-actions">
       <span class="muted tiny">${two ? 'Choose two options, then Submit' : 'Click an option'} · keys <kbd>A</kbd>–<kbd>D</kbd>${two ? ' · <kbd>Enter</kbd> submits' : ''} · <kbd>S</kbd> skips</span>
-      <span class="row"><button type="button" class="ghost small-btn" data-act="skip">Skip</button>${two ? '<button type="button" class="primary" data-act="submit" disabled>Submit</button>' : ''}</span>
+      <span class="row">${saveBtn(item.id)}<button type="button" class="ghost small-btn" data-act="skip">Skip</button>${two ? '<button type="button" class="primary" data-act="submit" disabled>Submit</button>' : ''}</span>
     </div>`;
   const picked = [];
   const finish = (letters) => {
     if (el.classList.contains('done')) return;
     el.classList.add('done');
-    el.querySelectorAll('button').forEach((b) => (b.disabled = true));
+    el.querySelectorAll('button:not(.q-save)').forEach((b) => (b.disabled = true));
     onAnswer(letters, el);
   };
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button');
+    if (b && b.dataset.save) {
+      const on = toggleSaved(b.dataset.save);
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+      b.textContent = on ? '★ Saved' : '☆ Save';
+      return;
+    }
     if (!b || el.classList.contains('done')) return;
     if (b.dataset.act === 'skip') return finish(null);
     if (b.dataset.act === 'submit') return picked.length === 2 && finish(picked.slice());
@@ -527,6 +538,7 @@ const closeRow = (row) => {
 function updateSessionBar() {
   const b = chat.bank;
   $('#sessionBar').hidden = !b;
+  renderSessionMeter();
   if (!b) return;
   $('#sessionBar').firstElementChild.style.width = `${b.n ? (100 * b.done) / b.n : 0}%`;
   const right = b.results.filter((r) => r.rec.isCorrect).length;
@@ -602,18 +614,77 @@ function openGenerator(focus, opts = {}) {
   card.classList.add('flash');
 }
 
+const isRetry = (b) => b.focus === 'missed' || b.focus === 'retry' || b.focus === 'review' || b.focus === 'saved';
+
+// ---------- Saved questions (starred during practice), kept per exam on this computer ----------
+const savedKey = () => `savedQs:${CERT.id}`;
+const savedIds = () => getStore(savedKey(), []);
+const savedItems = () => {
+  const ids = new Set(savedIds());
+  return bank.items.filter((it) => ids.has(it.id));
+};
+function toggleSaved(id) {
+  const ids = savedIds();
+  const i = ids.indexOf(id);
+  if (i >= 0) ids.splice(i, 1);
+  else ids.push(id);
+  setStore(savedKey(), ids);
+  if (typeof renderTrainTop === 'function') renderTrainTop();
+  return i < 0;
+}
+const saveBtn = (id) => {
+  const on = savedIds().includes(id);
+  return `<button type="button" class="ghost small-btn q-save${on ? ' on' : ''}" data-save="${esc(id)}" aria-pressed="${on}">${on ? '★ Saved' : '☆ Save'}</button>`;
+};
+
+// The difficulty a practice question at position i should have: the session climbs from easier to harder.
+function plannedDiff(b, i) {
+  if (b.opts.climb) return b.level; // one level of a topic's mastery meter
+  const mix = b.level === 'adaptive' ? LEVEL_MIX[chat.level || training.level] : { [b.level]: 1 };
+  const ramp = DIFFICULTIES.filter((d) => mix[d]);
+  if (ramp.length === 1 && ramp[0] !== 'Diabolical' && b.n >= 5) ramp.push(DIFFICULTIES[DIFFICULTIES.indexOf(ramp[0]) + 1]);
+  return ramp[Math.min(ramp.length - 1, Math.floor((i / b.n) * ramp.length))];
+}
+
+// The difficulty meter above a practice session: one pip per question, grouped easy → hard.
+// Answered pips show the result; the rest show the planned difficulty.
+function renderSessionMeter() {
+  const b = chat.bank;
+  const el = $('#sessionMeter');
+  el.hidden = !b || b.mock || isRetry(b);
+  if (el.hidden) return;
+  const segs = [];
+  for (let i = 0; i < b.n; i++) {
+    const r = b.results[i];
+    const s = r
+      ? { diff: r.item.difficulty, state: r.rec.isCorrect ? 'ok' : r.rec.status === 'skipped' ? 'skip' : 'bad' }
+      : i === b.done && b.cur
+        ? { diff: b.cur.difficulty, state: 'now' }
+        : { diff: plannedDiff(b, i), state: '' };
+    const last = segs[segs.length - 1];
+    if (last && last.diff === s.diff) last.slots.push(s);
+    else segs.push({ diff: s.diff, slots: [s] });
+  }
+  el.innerHTML = `<div class="meter-row"><span class="m-ends muted">Easier</span>${segs
+    .map((seg) => {
+      const right = seg.slots.filter((s) => s.state === 'ok').length;
+      const cur = seg.slots.some((s) => s.state === 'now');
+      return `<div class="m-seg ${diffClass(seg.diff)}${cur ? ' cur' : ''}" style="flex-grow:${seg.slots.length}">
+        <div class="m-label"><span>${esc(seg.diff)}</span><span>${right}/${seg.slots.length} right</span></div>
+        <span class="pips">${seg.slots.map((s) => `<i class="${s.state}"></i>`).join('')}</span></div>`;
+    })
+    .join('')}<span class="m-ends muted">Harder</span></div>`;
+}
+
 // Picks the next question: unseen first, then previously missed, at the wanted difficulty.
 // Retry sessions skip both preferences: every question in the pool is wanted.
 function pickNext(b) {
   const stats = bankStats();
   const pool = b.pool.filter((it) => !b.used.has(it.id));
   if (!pool.length) return null;
-  const mix = b.mock ? MOCK_MIX : b.level === 'adaptive' ? LEVEL_MIX[chat.level || training.level] : { [b.level]: 1 };
-  const retry = b.focus === 'missed' || b.focus === 'retry' || b.focus === 'review';
+  const retry = isRetry(b);
   // Practice ramps from easier to harder through the session; mock exams stay mixed like the real one.
-  const ramp = DIFFICULTIES.filter((d) => mix[d]);
-  if (!b.mock && ramp.length === 1 && ramp[0] !== 'Diabolical' && b.n >= 5) ramp.push(DIFFICULTIES[DIFFICULTIES.indexOf(ramp[0]) + 1]);
-  const wantDiff = b.mock ? weightedPick(mix) : ramp[Math.min(ramp.length - 1, Math.floor((b.done / b.n) * ramp.length))];
+  const wantDiff = b.mock ? weightedPick(MOCK_MIX) : plannedDiff(b, b.done);
   const wantDomain = b.focus === 'all' ? weightedPick(DOMAIN_WEIGHT) : null;
   let best = null;
   let bestScore = Infinity;
@@ -636,6 +707,8 @@ function nextBankQuestion() {
   const item = pickNext(b);
   if (!item) return finishBankSession();
   b.used.add(item.id);
+  b.cur = item;
+  updateSessionBar();
   const num = b.done + 1;
   const rec = logQuestion({
     id: `${item.id}~${chat.sessionId}`,
@@ -668,6 +741,7 @@ function onBankAnswer(item, letters, card) {
   else revealOptions(card, item, letters);
   b.done++;
   b.results.push({ rec, item });
+  b.cur = null;
   updateSessionBar();
   if (b.mock) {
     addNotice(`Recorded (${b.done}/${b.n}).`);
@@ -682,8 +756,15 @@ function showNextActions(item, rec) {
   const actions = [['next', last ? '🏁 See results' : 'Next question →', true]];
   if (item.explanation) actions.push(['explain', '🔍 Explain in depth']);
   actions.push(['ask', hasLive() ? '💬 Ask Claude about this' : '💬 Ask Claude (needs API key)']);
+  const saveLabel = () => (savedIds().includes(item.id) ? '★ Saved' : '☆ Save for later');
+  actions.push(['save', saveLabel()]);
   let explainEl = null;
   actionRow(actions, (act, btn, row) => {
+    if (act === 'save') {
+      toggleSaved(item.id);
+      btn.textContent = saveLabel();
+      return;
+    }
     if (act === 'explain') {
       if (explainEl) {
         explainEl.remove();
@@ -753,7 +834,7 @@ function finishBankSession() {
   const answered = res.length;
   const correct = res.filter((r) => r.isCorrect).length;
   const pct = answered ? Math.round((100 * correct) / answered) : 0;
-  const byDomain = [1, 2, 3, 4, 5]
+  const byDomain = DOMAINS
     .map((d) => {
       const rs = res.filter((r) => r.task_statement[0] === String(d));
       return { domain: `D${d} ${DOMAIN_NAMES[d]}`, asked: rs.length, correct: rs.filter((r) => r.isCorrect).length };
@@ -806,7 +887,8 @@ function finishBankSession() {
   if (step) actions.push(['more', `➕ Keep going (${step} more)`, true]);
   if (missedItems.length) actions.push(['retry', `🔁 Retry the ${missedItems.length} I missed`, !step]);
   if (!step && hasLive()) actions.push(['gen', '＋ Generate more questions']);
-  actions.push(['new', 'New session'], ['home', '🏠 Back to Train', !step && !missedItems.length]);
+  if (b.opts.climb) actions.push(['lesson', `📖 Back to lesson ${b.opts.climb}`, !step && !missedItems.length]);
+  actions.push(['new', 'New session'], ['home', '🏠 Back to Train', !step && !missedItems.length && !b.opts.climb]);
   if (!step) addNotice('You have used every question for this focus.');
   actionRow(actions, (act, _btn, row) => {
     closeRow(row);
@@ -824,6 +906,8 @@ function finishBankSession() {
       openGenerator(b.focus, b.opts);
     } else if (act === 'new') {
       startBankSession(b.opts);
+    } else if (act === 'lesson') {
+      endChat().then(() => openLesson(b.opts.climb));
     } else {
       endChat();
     }

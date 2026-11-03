@@ -1169,302 +1169,977 @@
     {
       "term": "stop_reason",
       "def": "Field on each model response that drives the agentic loop: inspect it after every request to decide whether to execute tools and continue or to stop.",
-      "task": "1.1"
+      "task": "1.1",
+      "plain": "The field in Claude's reply that says why it stopped: it wants a tool run, or its turn is over.",
+      "code": [
+        "stop_reason"
+      ]
     },
     {
       "term": "tool_use / end_turn",
       "def": "The two `stop_reason` values that control the loop: continue on `\"tool_use\"` by running the requested tools and appending results, terminate on `\"end_turn\"`. Parsing natural-language text or relying on iteration caps as the primary stop are anti-patterns.",
-      "task": "1.1"
+      "task": "1.1",
+      "plain": "`tool_use` means \"run a tool and send me the result\". `end_turn` means \"I am finished\". Your loop checks which one it got.",
+      "code": [
+        "tool_use",
+        "end_turn"
+      ]
     },
     {
       "term": "Hub-and-spoke",
       "def": "Coordinator-subagent pattern where the coordinator owns all inter-subagent communication, error handling, and routing; subagents never talk to each other directly.",
-      "task": "1.2"
+      "task": "1.2",
+      "plain": "One coordinator in the middle hands out work to helper agents. Every result comes back through the coordinator.",
+      "words": [
+        "hub-and-spoke"
+      ]
     },
     {
       "term": "AgentDefinition",
       "def": "Configuration for a subagent type: its description, system prompt, and tool restrictions.",
-      "task": "1.3"
+      "task": "1.3",
+      "plain": "The settings for one subagent: what it is for, its instructions, and which tools it may use.",
+      "code": [
+        "AgentDefinition"
+      ]
     },
     {
       "term": "allowedTools",
       "def": "List of tools an agent may use; a coordinator's `allowedTools` must include `\"Task\"` for it to spawn subagents.",
-      "task": "1.3"
+      "task": "1.3",
+      "plain": "The list of tools an agent may call. A tool not on the list cannot be used.",
+      "code": [
+        "allowedTools",
+        "--allowedTools"
+      ]
     },
     {
       "term": "Parallel spawning",
       "def": "Running subagents concurrently by emitting multiple `Task` calls in a single coordinator response, not across separate turns.",
-      "task": "1.3"
+      "task": "1.3",
+      "plain": "Running several pieces of work, usually subagents, at the same time instead of one after another.",
+      "words": [
+        "parallel"
+      ]
     },
     {
       "term": "Task tool",
       "def": "The tool a coordinator uses to spawn subagents. Subagents inherit no coordinator context, so everything they need must be written into the `Task` prompt.",
-      "task": "1.3"
+      "task": "1.3",
+      "plain": "The tool a coordinator calls to start a subagent. Newer SDKs call it `Agent`.",
+      "code": [
+        "Task",
+        "Agent"
+      ],
+      "words": [
+        "Task tool"
+      ]
     },
     {
       "term": "Prerequisite gate",
       "def": "Programmatic check that blocks downstream tool calls until a required step has succeeded, e.g. blocking `process_refund` until `get_customer` returns a verified customer ID. Deterministic, unlike prompt instructions.",
-      "task": "1.4"
+      "task": "1.4",
+      "plain": "Code that blocks a step until an earlier step is done, e.g. no refund until the customer is verified.",
+      "words": [
+        "prerequisite gate",
+        "prerequisite"
+      ]
     },
     {
       "term": "Structured handoff summary",
       "def": "Compact record passed to a human agent who cannot see the transcript: customer ID, root cause, refund amount, recommended action.",
-      "task": "1.4"
+      "task": "1.4",
+      "plain": "A short, organised note for the human taking over: who the customer is, the problem, what was tried, what is left.",
+      "words": [
+        "handoff summary",
+        "structured handoff",
+        "handoff"
+      ]
     },
     {
       "term": "PostToolUse hook",
       "def": "Agent SDK hook that transforms a tool result before the model sees it, e.g. normalising Unix timestamps, ISO 8601 dates, and numeric status codes from different MCP tools into one format.",
-      "task": "1.5"
+      "task": "1.5",
+      "plain": "Your code that runs right after a tool finishes. It can clean up the result before Claude sees it.",
+      "code": [
+        "PostToolUse"
+      ],
+      "words": [
+        "PostToolUse"
+      ]
     },
     {
       "term": "Tool-call interception hook",
       "def": "Hook that inspects a tool call before it runs and blocks policy-violating actions (such as refunds above $500), redirecting to an alternative like human escalation. Use hooks when compliance must be guaranteed.",
-      "task": "1.5"
+      "task": "1.5",
+      "plain": "Your code that runs before a tool call (a `PreToolUse` hook) and can block it, e.g. refunds over $500.",
+      "code": [
+        "PreToolUse"
+      ],
+      "words": [
+        "interception hook",
+        "PreToolUse"
+      ]
     },
     {
       "term": "Prompt chaining",
       "def": "Fixed sequential pipeline of steps, suited to predictable multi-aspect reviews; contrasted with dynamic adaptive decomposition for open-ended investigation.",
-      "task": "1.6"
+      "task": "1.6",
+      "plain": "Splitting a job into fixed steps, where the output of one prompt becomes the input of the next.",
+      "words": [
+        "prompt chaining",
+        "prompt chain"
+      ]
     },
     {
       "term": "fork_session",
       "def": "Creates independent branches from a shared analysis baseline so divergent approaches (e.g. two testing strategies) can be explored without interfering.",
-      "task": "1.7"
+      "task": "1.7",
+      "plain": "Make a copy of a saved session and continue in the copy, so you can try a different idea without touching the original.",
+      "code": [
+        "fork_session",
+        "forkSession",
+        "forkSession: true"
+      ]
     },
     {
       "term": "--resume",
       "def": "`--resume <session-name>` continues a named prior session. Use it when prior context is mostly still valid, and tell the session which files changed.",
-      "task": "1.7"
+      "task": "1.7",
+      "plain": "Claude Code flag that reopens an earlier named session, so the conversation carries on where it stopped.",
+      "code": [
+        "--resume",
+        "--resume <session-name>"
+      ]
     },
     {
       "term": "Tool description",
       "def": "The primary mechanism Claude uses to choose between tools; it should state input formats, example queries, edge cases, boundaries, and when to use it versus similar tools.",
-      "task": "2.1"
+      "task": "2.1",
+      "plain": "The text that tells Claude what a tool does and when to use it. Claude picks tools mostly by reading it.",
+      "words": [
+        "tool description"
+      ]
     },
     {
       "term": "errorCategory / isRetryable",
       "def": "Structured fields in an MCP error response that tell the agent what kind of failure occurred (transient, validation, business, permission) and whether retrying can help, alongside a human-readable description.",
-      "task": "2.2"
+      "task": "2.2",
+      "plain": "Fields in a tool error that say what kind of failure it was, and whether trying again could help.",
+      "code": [
+        "errorCategory",
+        "isRetryable",
+        "isRetryable: true",
+        "isRetryable: false",
+        "errorCategory: \"transient\""
+      ]
     },
     {
       "term": "isError",
       "def": "Flag on an MCP tool result marking it as an error, so the agent can distinguish a failure from a valid result such as an empty match list.",
-      "task": "2.2"
+      "task": "2.2",
+      "plain": "A flag on a tool result that means \"this failed\", so Claude does not mistake a failure for \"nothing found\".",
+      "code": [
+        "isError",
+        "isError: true",
+        "is_error",
+        "is_error: true"
+      ]
     },
     {
       "term": "Scoped tool distribution",
       "def": "Giving each subagent only the 4-5 tools its role needs; large tool sets (around 18) degrade selection and invite out-of-scope use.",
-      "task": "2.3"
+      "task": "2.3",
+      "plain": "Giving each agent only the few tools its job needs, instead of every tool you have.",
+      "words": [
+        "scoped tool",
+        "scoped tool set"
+      ]
     },
     {
       "term": "tool_choice",
       "def": "Controls tool calling: `\"auto\"` may answer in text, `\"any\"` must call some tool, and forced `{\"type\": \"tool\", \"name\": \"...\"}` must call that named tool, e.g. to guarantee `extract_metadata` runs first.",
-      "task": "2.3"
+      "task": "2.3",
+      "plain": "A request setting for tools: `auto` lets Claude decide, `any` means it must call some tool, a named tool means it must call that one.",
+      "code": [
+        "tool_choice"
+      ]
     },
     {
       "term": "~/.claude.json",
       "def": "User-scoped MCP server configuration for personal or experimental servers that are not shared with teammates.",
-      "task": "2.4"
+      "task": "2.4",
+      "plain": "Your personal Claude Code settings file. MCP servers added here work only on your own machine.",
+      "code": [
+        "~/.claude.json"
+      ]
     },
     {
       "term": "MCP resources",
       "def": "Content catalogs exposed by an MCP server (issue summaries, documentation hierarchies, database schemas) that let the agent see what exists without exploratory tool calls.",
-      "task": "2.4"
+      "task": "2.4",
+      "plain": "Read-only info an MCP server offers (like a list of tables or docs), so Claude can see what exists without calling tools.",
+      "words": [
+        "mcp resource"
+      ]
     },
     {
       "term": ".mcp.json",
       "def": "Project-scoped MCP server configuration, version-controlled and shared with the team; supports environment-variable expansion such as `${GITHUB_TOKEN}` to keep secrets out of the repo.",
-      "task": "2.4"
+      "task": "2.4",
+      "plain": "The project's shared MCP settings file. It is committed to git, so the whole team gets the same servers.",
+      "code": [
+        ".mcp.json"
+      ]
     },
     {
       "term": "Edit vs Read + Write",
       "def": "`Edit` makes targeted changes by matching unique text; when the anchor text is not unique, fall back to `Read` the whole file and `Write` it back.",
-      "task": "2.5"
+      "task": "2.5",
+      "plain": "`Edit` swaps one exact, unique piece of text in a file. If that text is not unique, read the whole file and write it back.",
+      "code": [
+        "Edit"
+      ]
     },
     {
       "term": "Grep vs Glob",
       "def": "`Grep` searches file contents (callers, error messages, imports); `Glob` matches file paths by pattern such as `**/*.test.tsx`.",
-      "task": "2.5"
+      "task": "2.5",
+      "plain": "`Grep` searches inside files for text. `Glob` finds files by their name or path pattern.",
+      "code": [
+        "Grep",
+        "Glob"
+      ],
+      "words": [
+        "Grep",
+        "Glob"
+      ]
     },
     {
       "term": "CLAUDE.md levels",
       "def": "User level `~/.claude/CLAUDE.md` (personal, not version-controlled), project level `.claude/CLAUDE.md` or root `CLAUDE.md` (shared), and directory-level subdirectory `CLAUDE.md` files. A teammate missing instructions usually means they live at user level.",
-      "task": "3.1"
+      "task": "3.1",
+      "plain": "Instruction files Claude Code reads automatically. A user-level one is personal; a project-level one is shared with the team through git.",
+      "code": [
+        "CLAUDE.md",
+        "~/.claude/CLAUDE.md",
+        ".claude/CLAUDE.md"
+      ],
+      "words": [
+        "CLAUDE.md"
+      ]
     },
     {
       "term": "@import",
       "def": "CLAUDE.md syntax that pulls a specific standards file into another CLAUDE.md, e.g. into each package's file.",
-      "task": "3.1"
+      "task": "3.1",
+      "plain": "A line in CLAUDE.md that pulls in another file, so you can split instructions into smaller files.",
+      "code": [
+        "@import"
+      ]
     },
     {
       "term": "/memory",
       "def": "Command that shows which memory files are loaded, used to diagnose inconsistent behaviour across sessions or teammates.",
-      "task": "3.1"
+      "task": "3.1",
+      "plain": "Claude Code command that shows which CLAUDE.md files are loaded right now. Handy when instructions seem ignored.",
+      "code": [
+        "/memory"
+      ]
     },
     {
       "term": "allowed-tools",
       "def": "`SKILL.md` frontmatter field that restricts which tools the skill may use while it runs.",
-      "task": "3.2"
+      "task": "3.2",
+      "plain": "A setting at the top of a skill or command file that limits which tools it may use.",
+      "code": [
+        "allowed-tools"
+      ]
     },
     {
       "term": "argument-hint",
       "def": "`SKILL.md` frontmatter field that prompts the user for required parameters when invoking the skill.",
-      "task": "3.2"
+      "task": "3.2",
+      "plain": "A setting that shows the user what to type after the command name, e.g. `[file path]`.",
+      "code": [
+        "argument-hint"
+      ]
     },
     {
       "term": ".claude/commands/",
       "def": "Project custom slash commands shared via version control; `~/.claude/commands/` holds personal ones.",
-      "task": "3.2"
+      "task": "3.2",
+      "plain": "Folder for project slash commands. Files here reach everyone who clones the repo.",
+      "code": [
+        ".claude/commands/"
+      ]
     },
     {
       "term": "context: fork",
       "def": "`SKILL.md` frontmatter setting that runs the skill in an isolated sub-agent context, keeping verbose analysis or brainstorming out of the main conversation.",
-      "task": "3.2"
+      "task": "3.2",
+      "plain": "A skill setting that runs the skill in its own separate context, so its noisy work does not fill the main conversation.",
+      "code": [
+        "context: fork"
+      ]
     },
     {
       "term": "SKILL.md",
       "def": "Definition file for a skill in `.claude/skills/` (or personal `~/.claude/skills/`). Skills are on-demand and task-specific, while CLAUDE.md is always loaded.",
-      "task": "3.2"
+      "task": "3.2",
+      "plain": "The file that defines a skill: a few settings at the top, then the instructions.",
+      "code": [
+        "SKILL.md"
+      ]
     },
     {
       "term": ".claude/rules/",
       "def": "Directory of topic rule files (e.g. `testing.md`, `api-conventions.md`) used instead of one monolithic CLAUDE.md.",
-      "task": "3.3"
+      "task": "3.3",
+      "plain": "Folder of rule files. Each rule can target certain paths, so it loads only when Claude works on matching files.",
+      "code": [
+        ".claude/rules/"
+      ]
     },
     {
       "term": "paths frontmatter",
       "def": "YAML `paths` globs in a `.claude/rules/` file (e.g. `[\"terraform/**/*\"]`) so the rule loads only when editing matching files; better than directory CLAUDE.md for conventions spanning directories.",
-      "task": "3.3"
+      "task": "3.3",
+      "plain": "File patterns at the top of a rule file. The rule loads only when Claude touches a file that matches.",
+      "code": [
+        "paths"
+      ],
+      "words": [
+        "paths frontmatter"
+      ]
     },
     {
       "term": "Explore subagent",
       "def": "Subagent that isolates verbose discovery output and returns a summary, preventing context exhaustion in multi-phase tasks.",
-      "task": "3.4"
+      "task": "3.4",
+      "plain": "A helper that reads through code in its own context and hands back only a summary, keeping the main chat clean.",
+      "words": [
+        "Explore subagent"
+      ]
     },
     {
       "term": "Plan mode",
       "def": "Investigate-before-acting mode for large, multi-file, or architectural changes with several valid approaches; direct execution suits well-scoped fixes. Common pattern: plan, then execute.",
-      "task": "3.4"
+      "task": "3.4",
+      "plain": "A Claude Code mode where Claude investigates and proposes a plan before it changes any files.",
+      "code": [
+        "/plan",
+        "--permission-mode plan"
+      ],
+      "words": [
+        "plan mode"
+      ]
     },
     {
       "term": "--output-format json / --json-schema",
       "def": "Flags that make Claude Code emit machine-parseable output conforming to a schema, e.g. findings posted as inline PR comments.",
-      "task": "3.6"
+      "task": "3.6",
+      "plain": "Flags that make Claude Code answer in machine-readable JSON, optionally in a shape you define.",
+      "code": [
+        "--output-format json",
+        "--json-schema"
+      ]
     },
     {
       "term": "-p / --print",
       "def": "Runs Claude Code non-interactively so CI jobs do not hang waiting for input.",
-      "task": "3.6"
+      "task": "3.6",
+      "plain": "Runs Claude Code once with no chat window, prints the answer and exits. Used in scripts and CI.",
+      "code": [
+        "-p",
+        "--print"
+      ]
     },
     {
       "term": "Explicit criteria",
       "def": "Specific categorical rules for what to report and what to skip; they improve precision where vague instructions like \"be conservative\" do not.",
-      "task": "4.1"
+      "task": "4.1",
+      "plain": "Saying exactly what counts, like \"report only bugs that can crash\", instead of vague words like \"be thorough\".",
+      "words": [
+        "explicit criteria"
+      ]
     },
     {
       "term": "Few-shot examples",
       "def": "2-4 targeted input/output examples, especially of ambiguous cases, that make output format and judgement consistent when instructions alone are not.",
-      "task": "4.2"
+      "task": "4.2",
+      "plain": "A few sample inputs with their correct outputs, placed in the prompt to show Claude exactly what you want.",
+      "words": [
+        "few-shot"
+      ]
     },
     {
       "term": "Enum \"unclear\" / \"other\"",
       "def": "Schema values that let the model express ambiguity (`\"unclear\"`) or a category outside the list (`\"other\"` plus a detail string) instead of forcing a wrong choice.",
-      "task": "4.3"
+      "task": "4.3",
+      "plain": "Extra choices in a fixed list of allowed values, so Claude has an honest answer when nothing else fits.",
+      "code": [
+        "unclear",
+        "other"
+      ],
+      "words": [
+        "enum"
+      ]
     },
     {
       "term": "Nullable fields",
       "def": "Optional or nullable schema fields that let the model return null when the source lacks a value, preventing fabricated data.",
-      "task": "4.3"
+      "task": "4.3",
+      "plain": "Fields allowed to be empty (`null`), so Claude can say \"not in the document\" instead of inventing a value.",
+      "words": [
+        "nullable"
+      ]
     },
     {
       "term": "Structured output via tool_use",
       "def": "Using `tool_use` with a JSON schema is the most reliable way to get schema-compliant output; it removes syntax errors but not semantic ones like totals that do not add up.",
-      "task": "4.3"
+      "task": "4.3",
+      "plain": "Getting reliable JSON by giving Claude a tool whose inputs are your fields, then reading what it passes to the tool.",
+      "words": [
+        "structured output"
+      ]
     },
     {
       "term": "calculated_total / conflict_detected",
       "def": "Semantic self-check fields: extract a computed total alongside the stated total and flag inconsistent source data with a boolean.",
-      "task": "4.4"
+      "task": "4.4",
+      "plain": "Extra fields where Claude writes its own math and flags a mismatch, so your code can catch the error.",
+      "code": [
+        "calculated_total",
+        "conflict_detected"
+      ]
     },
     {
       "term": "detected_pattern",
       "def": "Field on review findings recording which pattern triggered them, enabling analysis of which findings developers dismiss as false positives.",
-      "task": "4.4"
+      "task": "4.4",
+      "plain": "A field where a review tool names the rule it matched, so you can see which kinds of findings people dismiss.",
+      "code": [
+        "detected_pattern"
+      ]
     },
     {
       "term": "Retry-with-error-feedback",
       "def": "Resending the original document, the failed extraction, and the specific validation errors. Fixes format and structure errors but cannot recover information absent from the source.",
-      "task": "4.4"
+      "task": "4.4",
+      "plain": "When output fails a check, send it back with the exact error message so Claude can fix it.",
+      "words": [
+        "retry with error feedback",
+        "retry-with-error-feedback",
+        "validation-retry"
+      ]
     },
     {
       "term": "custom_id",
       "def": "Identifier attached to each batch request to correlate it with its response and to resubmit only the failed items.",
-      "task": "4.5"
+      "task": "4.5",
+      "plain": "Your own label on each request in a batch, used to match each result back to its input.",
+      "code": [
+        "custom_id"
+      ]
     },
     {
       "term": "Message Batches API",
       "def": "Asynchronous processing at 50% cost with up to a 24-hour window, no latency SLA, and no multi-turn tool calling within a request; suits overnight or weekly jobs, not blocking pre-merge checks.",
-      "task": "4.5"
+      "task": "4.5",
+      "plain": "Send many requests at once for half the price. Results arrive within 24 hours, with no promised timing.",
+      "words": [
+        "Message Batches API",
+        "Batches API",
+        "batch api"
+      ]
     },
     {
       "term": "Independent review instance",
       "def": "A separate model instance reviewing generated work; it outperforms self-review because the generator retains its reasoning and under-questions its own decisions.",
-      "task": "4.6"
+      "task": "4.6",
+      "plain": "A fresh Claude session that did not write the work, used to review it with no memory of how it was made.",
+      "words": [
+        "independent review"
+      ]
     },
     {
       "term": "Case-facts block",
       "def": "Persistent block of critical facts (amounts, dates, IDs, customer expectations) included in every prompt outside summarised history, so progressive summarisation cannot erode them.",
-      "task": "5.1"
+      "task": "5.1",
+      "plain": "A short list of key facts (IDs, amounts, dates) kept at the top of every prompt so they never get lost.",
+      "words": [
+        "case-facts block",
+        "case facts block",
+        "case-facts"
+      ]
     },
     {
       "term": "Lost in the middle",
       "def": "Tendency to overlook information in the middle of long inputs; counter it by placing key-findings summaries first and using explicit section headers.",
-      "task": "5.1"
+      "task": "5.1",
+      "plain": "Models notice the start and end of long input best, and can miss details buried in the middle.",
+      "words": [
+        "lost in the middle",
+        "lost-in-the-middle"
+      ]
     },
     {
       "term": "Escalation triggers",
       "def": "Explicit customer request for a human (escalate immediately), policy exceptions or gaps, and inability to make progress. Sentiment and self-reported confidence are not reliable triggers.",
-      "task": "5.2"
+      "task": "5.2",
+      "plain": "Clear rules for when to hand a case to a human, e.g. the customer asks for one, or policy does not cover it.",
+      "words": [
+        "escalation trigger"
+      ]
     },
     {
       "term": "Access failure vs valid empty result",
       "def": "A failed query (timeout, unavailable source) must be reported differently from a successful query that found nothing, or the coordinator will mistake missing coverage for a finding.",
-      "task": "5.3"
+      "task": "5.3",
+      "plain": "\"The search broke\" and \"the search found nothing\" are different answers. Report them differently.",
+      "words": [
+        "access failure",
+        "valid empty result"
+      ]
     },
     {
       "term": "Coverage annotations",
       "def": "Markings in synthesis output that separate well-supported findings from gaps caused by unavailable sources.",
-      "task": "5.3"
+      "task": "5.3",
+      "plain": "Notes in a report saying which sources were checked and which were missing or failed.",
+      "words": [
+        "coverage annotation"
+      ]
     },
     {
       "term": "/compact",
       "def": "Command that reduces context during extended exploration sessions.",
-      "task": "5.4"
+      "task": "5.4",
+      "plain": "Claude Code command that shrinks the conversation into a summary to free up space.",
+      "code": [
+        "/compact"
+      ],
+      "words": [
+        "compaction"
+      ]
     },
     {
       "term": "Scratchpad files",
       "def": "Files where agents record key findings so they persist across context boundaries during long codebase exploration.",
-      "task": "5.4"
+      "task": "5.4",
+      "plain": "Files where an agent writes down key findings as it goes, so they survive when the conversation is trimmed.",
+      "words": [
+        "scratchpad"
+      ]
     },
     {
       "term": "State manifest",
       "def": "Crash-recovery pattern: each agent exports state to a known location and the coordinator loads the manifest on resume and injects it into prompts.",
-      "task": "5.4"
+      "task": "5.4",
+      "plain": "A file listing what is done and what is left, so a restarted agent can pick up where it stopped.",
+      "words": [
+        "manifest"
+      ]
     },
     {
       "term": "Field-level confidence",
       "def": "Confidence scores per extracted field, with review thresholds calibrated on a labelled validation set, so reviewers focus on uncertain fields.",
-      "task": "5.5"
+      "task": "5.5",
+      "plain": "A confidence score for each extracted field, so only the shaky fields go to a human.",
+      "words": [
+        "field-level confidence"
+      ]
     },
     {
       "term": "Stratified sampling",
       "def": "Random sampling of high-confidence extractions across document types and fields to measure real error rates and detect novel error patterns hidden by aggregate accuracy.",
-      "task": "5.5"
+      "task": "5.5",
+      "plain": "Checking a random sample from each kind of document, so rare kinds are not missed.",
+      "words": [
+        "stratified sampling",
+        "stratified sample"
+      ]
     },
     {
       "term": "Claim-source mapping",
       "def": "Structured link from each claim to its source (URL, document name, excerpt, date) that subagents output and synthesis preserves, so attribution survives compression.",
-      "task": "5.6"
+      "task": "5.6",
+      "plain": "Keeping each claim linked to its source, quote and date, so it can be traced and conflicts spotted.",
+      "words": [
+        "claim-source mapping",
+        "claim-source"
+      ]
+    },
+    {
+      "term": "Agentic loop",
+      "task": "1.1",
+      "def": "Code that keeps calling Claude and running the tools it asks for, until Claude says it is done.",
+      "words": [
+        "agentic loop"
+      ]
+    },
+    {
+      "term": "tool_result",
+      "task": "1.1",
+      "def": "What you send back to Claude after running a tool: the output, tagged with the id of the tool call it answers.",
+      "code": [
+        "tool_result",
+        "tool_use_id"
+      ]
+    },
+    {
+      "term": "messages",
+      "task": "1.1",
+      "def": "The whole conversation you send on every call. Claude remembers nothing between calls, so this list is its memory.",
+      "code": [
+        "messages"
+      ]
+    },
+    {
+      "term": "Subagent",
+      "task": "1.2",
+      "def": "A helper agent started by a coordinator for one job. It starts with a blank memory and sees only what it is given.",
+      "words": [
+        "subagent"
+      ]
+    },
+    {
+      "term": "Coordinator",
+      "task": "1.2",
+      "def": "The main agent that splits up the work, hands pieces to subagents, and combines their results.",
+      "words": [
+        "coordinator"
+      ]
+    },
+    {
+      "term": "Decompose",
+      "task": "1.2",
+      "def": "Break a big task into smaller pieces that can be handled one at a time or by different agents.",
+      "words": [
+        "decompose",
+        "decomposed",
+        "decomposition"
+      ]
+    },
+    {
+      "term": "Aggregate",
+      "task": "1.2",
+      "def": "Combine results from several places into one. As a noun, the combined overall figure.",
+      "words": [
+        "aggregate",
+        "aggregated",
+        "aggregation"
+      ]
+    },
+    {
+      "term": "Agent SDK",
+      "task": "1.3",
+      "def": "Anthropic's library for building agents. It runs the loop, tools, subagents and hooks for you.",
+      "words": [
+        "Agent SDK"
+      ]
+    },
+    {
+      "term": "System prompt",
+      "task": "1.4",
+      "def": "Standing instructions sent with every request that set Claude's role and rules. Claude usually follows them, but not always.",
+      "words": [
+        "system prompt"
+      ]
+    },
+    {
+      "term": "Deterministic",
+      "task": "1.4",
+      "def": "Happens the same way every time. A code check is deterministic; an instruction in a prompt is not.",
+      "words": [
+        "deterministic",
+        "deterministically"
+      ]
+    },
+    {
+      "term": "Probabilistic",
+      "task": "1.4",
+      "def": "Usually happens, but not guaranteed. Prompt instructions are probabilistic, so they can be skipped now and then.",
+      "words": [
+        "probabilistic"
+      ]
+    },
+    {
+      "term": "Escalate",
+      "task": "1.4",
+      "def": "Hand the case to a human because the agent should not or cannot finish it.",
+      "words": [
+        "escalate",
+        "escalated",
+        "escalates",
+        "escalating",
+        "escalation"
+      ]
+    },
+    {
+      "term": "Hook",
+      "task": "1.5",
+      "def": "Your own code that runs automatically at set moments, like before or after a tool call. Unlike a prompt, it always runs.",
+      "words": [
+        "hook"
+      ]
+    },
+    {
+      "term": "input_schema",
+      "task": "2.1",
+      "def": "The part of a tool definition that lists the inputs the tool takes, their types, and which are required.",
+      "code": [
+        "input_schema"
+      ]
+    },
+    {
+      "term": "max_tokens",
+      "task": "2.3",
+      "def": "The output length limit. As a `stop_reason` it means the reply was cut off, not finished.",
+      "code": [
+        "max_tokens"
+      ]
+    },
+    {
+      "term": "refusal",
+      "task": "2.3",
+      "def": "A `stop_reason` meaning Claude declined to answer for safety reasons.",
+      "code": [
+        "refusal"
+      ]
+    },
+    {
+      "term": "MCP",
+      "task": "2.4",
+      "def": "Model Context Protocol: a standard way to plug outside tools and data, like GitHub or a database, into Claude.",
+      "words": [
+        "MCP"
+      ]
+    },
+    {
+      "term": "MCP server",
+      "task": "2.4",
+      "def": "A small program that offers tools and data to Claude over MCP, e.g. a GitHub server that can read pull requests.",
+      "words": [
+        "MCP server"
+      ]
+    },
+    {
+      "term": "CLAUDE.local.md",
+      "task": "3.1",
+      "def": "Your personal project notes for Claude Code. They stay on your machine and are not shared through git.",
+      "code": [
+        "CLAUDE.local.md"
+      ]
+    },
+    {
+      "term": "Skill",
+      "task": "3.2",
+      "def": "A folder with a SKILL.md file that teaches Claude a task. Claude loads it only when the task comes up.",
+      "words": [
+        "skill"
+      ]
+    },
+    {
+      "term": "Slash command",
+      "task": "3.2",
+      "def": "A saved prompt you run by typing `/name` in Claude Code.",
+      "words": [
+        "slash command"
+      ]
+    },
+    {
+      "term": "Frontmatter",
+      "task": "3.2",
+      "def": "A small block of settings at the very top of a Markdown file, between two `---` lines.",
+      "words": [
+        "frontmatter"
+      ]
+    },
+    {
+      "term": "Monorepo",
+      "task": "3.3",
+      "def": "One git repository that holds many projects or services side by side.",
+      "words": [
+        "monorepo"
+      ]
+    },
+    {
+      "term": "Pipeline",
+      "task": "3.6",
+      "def": "An automated chain of steps that runs without a person, like build, then test, then review.",
+      "words": [
+        "pipeline"
+      ]
+    },
+    {
+      "term": "CI/CD",
+      "task": "3.6",
+      "def": "Continuous integration / delivery: servers that build, test and deploy code automatically on every change.",
+      "words": [
+        "CI/CD",
+        "CI"
+      ]
+    },
+    {
+      "term": "Non-interactive",
+      "task": "3.6",
+      "def": "Runs with nobody at the keyboard to answer questions, as in a script or CI job.",
+      "words": [
+        "non-interactive"
+      ]
+    },
+    {
+      "term": "Regex",
+      "task": "3.6",
+      "def": "A text pattern used to find or check strings, like \"any word ending in .test.ts\".",
+      "words": [
+        "regex"
+      ]
+    },
+    {
+      "term": "JSON",
+      "task": "4.3",
+      "def": "A simple text format for data, written as `{\"key\": value}` pairs that code can read easily.",
+      "words": [
+        "JSON"
+      ]
+    },
+    {
+      "term": "Schema",
+      "task": "4.3",
+      "def": "A description of the exact shape data must have: which fields, their types, and which are required.",
+      "words": [
+        "json schema",
+        "schema"
+      ]
+    },
+    {
+      "term": "\"strict\": true",
+      "task": "4.3",
+      "def": "A tool setting that makes Claude's tool input always match your schema exactly.",
+      "code": [
+        "\"strict\": true",
+        "strict: true",
+        "strict"
+      ]
+    },
+    {
+      "term": "Fabricated value",
+      "task": "4.3",
+      "def": "A value Claude makes up that looks real but is not in the source. Also called a hallucination.",
+      "words": [
+        "fabricate",
+        "fabricated",
+        "fabricates",
+        "fabrication",
+        "hallucinate",
+        "hallucinated",
+        "hallucination"
+      ]
+    },
+    {
+      "term": "False positive",
+      "task": "4.1",
+      "def": "Something flagged as a problem that is not really one. Too many make people ignore all the flags.",
+      "words": [
+        "false positive"
+      ]
+    },
+    {
+      "term": "Synchronous",
+      "task": "4.5",
+      "def": "You send a request and wait for the answer straight away, as opposed to collecting it later.",
+      "words": [
+        "synchronous"
+      ]
+    },
+    {
+      "term": "Latency",
+      "task": "4.5",
+      "def": "How long you wait for a response.",
+      "words": [
+        "latency"
+      ]
+    },
+    {
+      "term": "SLA",
+      "task": "4.5",
+      "def": "A promised deadline, like \"results within 4 hours\".",
+      "words": [
+        "SLA"
+      ]
+    },
+    {
+      "term": "Built-in tools",
+      "task": "2.5",
+      "def": "The tools Claude Code comes with: Read, Write, Edit, Bash, Grep and Glob.",
+      "words": [
+        "built-in tool"
+      ]
+    },
+    {
+      "term": "Iterative refinement",
+      "task": "3.5",
+      "def": "Improving Claude's output over several rounds, picking the fix that matches what went wrong.",
+      "words": [
+        "iterative refinement"
+      ]
+    },
+    {
+      "term": "Interview pattern",
+      "task": "3.5",
+      "def": "Asking Claude to question you about the requirements before it writes any code.",
+      "words": [
+        "interview pattern"
+      ]
+    },
+    {
+      "term": "Test-driven",
+      "task": "3.5",
+      "def": "Write the tests first, then have Claude change the code until they pass.",
+      "words": [
+        "test-driven",
+        "TDD"
+      ]
+    },
+    {
+      "term": "Context (context window)",
+      "task": "5.1",
+      "def": "Everything Claude can see at once: instructions, conversation and tool results. It has a size limit, so space matters.",
+      "words": [
+        "context window",
+        "isolated context",
+        "fresh context",
+        "shared context",
+        "empty context",
+        "main context",
+        "claude's context",
+        "old context",
+        "own context",
+        "separate context",
+        "into context",
+        "no context"
+      ]
+    },
+    {
+      "term": "Calibration",
+      "task": "5.5",
+      "def": "Checking that confidence scores match reality: answers marked 90% sure should be right about 90% of the time.",
+      "words": [
+        "calibrate",
+        "calibrated",
+        "calibration"
+      ]
+    },
+    {
+      "term": "Provenance",
+      "task": "5.6",
+      "def": "Where a fact came from: its source, the exact quote, and the date.",
+      "words": [
+        "provenance"
+      ]
     }
   ],
   "primer": [

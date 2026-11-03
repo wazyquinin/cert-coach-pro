@@ -14,6 +14,16 @@ const PROMPT_FILES = {
   fit: 'cert-fit-evaluator-prompt.md',
 };
 
+// ---------- Exams (data/exams.json, built from the official exam guides) ----------
+// Architect – Foundations is the default and the only exam with the built-in bank, Learn tab and exam simulator.
+// Records without an "exam" field predate the switcher and belong to it.
+const EXAMS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'exams.json'), 'utf8'));
+const DEFAULT_EXAM = 'CCAR-F';
+const activeExam = () => EXAMS.find((e) => e.id === loadSettings().exam) || EXAMS.find((e) => e.id === DEFAULT_EXAM);
+const examOf = (r) => (r && r.exam) || DEFAULT_EXAM;
+const forActive = (list) => list.filter((r) => examOf(r) === activeExam().id);
+const notActive = (list) => list.filter((r) => examOf(r) !== activeExam().id);
+
 // ---------- Local storage (userData folder) ----------
 const dataPath = (name) => path.join(app.getPath('userData'), name);
 
@@ -63,6 +73,7 @@ function saveSettings(patch) {
   for (const k of ['model', 'thinking', 'maxTokens', 'priceIn', 'priceOut', 'theme']) {
     if (patch[k] !== undefined) s[k] = patch[k];
   }
+  if (EXAMS.some((e) => e.id === patch.exam)) s.exam = patch.exam;
   writeJson('settings.json', s);
   if (patch.theme) applyTheme(patch.theme);
   return publicSettings();
@@ -102,6 +113,7 @@ function publicSettings() {
     model: s.model || '',
     thinking: s.thinking || 'default',
     theme: s.theme || 'light',
+    exam: activeExam().id,
     maxTokens: s.maxTokens || 16000,
     priceIn: s.priceIn ?? d.priceIn,
     priceOut: s.priceOut ?? d.priceOut,
@@ -232,7 +244,7 @@ const APP_ADDENDUM = `
 - You are running inside a desktop app. \`ask_user_input_v0\` is available: always use it where the protocol says to. The app renders the buttons and returns the user's choice as the tool result. If the user types free text instead of clicking, the tool result says so — treat it as the protocol describes (a typed letter is an answer; "skip", "explain", disputes etc. are requests).
 - IMPORTANT — where your words go: in this app, plain text you write next to tool calls is NOT shown to the user. Whenever the protocol says to write something (a question with its header block, stem and all options A–D in full; feedback; an in-depth explanation; a score summary or table; "Recorded (N/total)."), put it in the \`message\` field of that response's \`ask_user_input_v0\` call. The app renders \`message\` verbatim as markdown above the buttons. Never rely on plain text for anything the user must read.
 - For each question: call \`log_question\` and then \`ask_user_input_v0\` (with the full question in \`message\`) in that same response. This applies to practice, mock exam, and the fit diagnostic, including the first question right after the profile answers. Never mention the log to the user.
-- CCA-F practice (not mock exams, not the fit diagnostic): the app performs Step 4 and the Step 4 "What next?" menu itself. The moment the user answers, it shows right/wrong, the correct letter(s) in green, your \`why\` from \`log_question\` and the score, then shows its own "Next question / Explain in depth" buttons. You then receive the answer and the user's choice together in ONE tool result, for example "Select your answer: B" followed by "What next? ➡️ Next question". Never send the "What next?" buttons yourself and never repeat the right/wrong feedback. Act on the choice in this same response:
+- Practice (not mock exams, not the fit diagnostic): the app performs Step 4 and the Step 4 "What next?" menu itself. The moment the user answers, it shows right/wrong, the correct letter(s) in green, your \`why\` from \`log_question\` and the score, then shows its own "Next question / Explain in depth" buttons. You then receive the answer and the user's choice together in ONE tool result, for example "Select your answer: B" followed by "What next? ➡️ Next question". Never send the "What next?" buttons yourself and never repeat the right/wrong feedback. Act on the choice in this same response:
   - "➡️ Next question": present the next question now (\`log_question\` + \`ask_user_input_v0\` with the full question in \`message\`).
   - "🔍 Explain in depth": put the explain-in-depth breakdown in \`message\` of an \`ask_user_input_v0\` call whose only option is "➡️ Next question".
   - If the question just answered was the last one of the set: give the end-of-quiz summary (Section 7) and call \`save_session_result\` in this response, instead of a next question. If they chose "Explain in depth", put the breakdown first in the same \`message\`, then the summary.
@@ -242,10 +254,45 @@ const APP_ADDENDUM = `
 - Write in plain markdown. Tables are fine where the protocol asks for them.`;
 
 function systemPrompt(mode) {
+  if (mode === 'practice') return practicePrompt(activeExam()) + APP_ADDENDUM;
   const file = PROMPT_FILES[mode];
   if (!file) throw new Error(`Unknown mode: ${mode}`);
   return fs.readFileSync(path.join(PROMPTS_DIR, file), 'utf8') + APP_ADDENDUM;
 }
+
+// The generic prompts for the other exams are filled with the numbered task statements and the guide's own text (prompts/blueprints).
+function examVars(exam) {
+  const tasks = exam.domains
+    .map((d, i) =>
+      [`**Domain ${i + 1} — ${d.name} (${d.weight}%)**`, ...d.tasks.map((t, j) => `- ${i + 1}.${j + 1} ${t.name}${t.weight ? ` (${t.weight}%)` : ''}${t.desc ? ` — ${t.desc}` : ''}`)].join('\n')
+    )
+    .join('\n\n');
+  return {
+    CODE: exam.id,
+    NAME: exam.name,
+    ITEMS: exam.items,
+    MINUTES: exam.minutes,
+    TASKS: tasks,
+    GUIDE: fs.readFileSync(path.join(PROMPTS_DIR, 'blueprints', exam.blueprint), 'utf8').trim(),
+  };
+}
+const fillPrompt = (file, vars) => fs.readFileSync(path.join(PROMPTS_DIR, file), 'utf8').replace(/\{\{(\w+)\}\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+
+// Architect – Foundations keeps its hand-written prompt. The other exams fill the generic prompt,
+// plus a coverage split by weight.
+function practicePrompt(exam) {
+  if (exam.id === DEFAULT_EXAM) return fs.readFileSync(path.join(PROMPTS_DIR, PROMPT_FILES.practice), 'utf8');
+  const total = exam.domains.reduce((a, d) => a + d.weight, 0);
+  const split = (n) => {
+    const raw = exam.domains.map((d, i) => [i, (n * d.weight) / total]);
+    const out = raw.map(([, v]) => Math.floor(v));
+    let left = n - out.reduce((a, b) => a + b, 0);
+    [...raw].sort((a, b) => (b[1] % 1) - (a[1] % 1)).forEach(([i]) => left-- > 0 && out[i]++);
+    return out.map((k, i) => (k ? `D${i + 1} ×${k}` : '')).filter(Boolean).join(', ');
+  };
+  return fillPrompt('practice-agent-prompt.md', { ...examVars(exam), COVERAGE: [5, 10, 20].map((n) => `- ${n} questions → ${split(n)}.`).join('\n') });
+}
+const lessonPrompt = (exam) => fillPrompt('lesson-agent-prompt.md', examVars(exam));
 
 // The "thinking" setting is a quality/cost dial: on = high effort, off = low effort, default = the model's own.
 // Thinking stays adaptive: Opus 5.5, Sonnet 5.5 and Fable reject {type: 'disabled'}, so effort is the control.
@@ -271,8 +318,8 @@ const TITLEBAR_HEIGHT = 48; // matches .topbar in styles.css
 // minimize / maximize / close over its right edge in the top bar's colours.
 const titleBarOverlay = () =>
   nativeTheme.shouldUseDarkColors
-    ? { color: '#141414', symbolColor: '#ffffff', height: TITLEBAR_HEIGHT }
-    : { color: '#ebebeb', symbolColor: '#242424', height: TITLEBAR_HEIGHT };
+    ? { color: '#141413', symbolColor: '#faf9f5', height: TITLEBAR_HEIGHT }
+    : { color: '#f0eee6', symbolColor: '#141413', height: TITLEBAR_HEIGHT };
 
 // Appearance: light (default), dark or system. themeSource also sets prefers-color-scheme in the page.
 function applyTheme(theme) {
@@ -286,7 +333,7 @@ function createWindow() {
     minHeight: 560,
     title: 'Claude Cert Coach',
     icon: path.join(__dirname, 'assets', 'icon.png'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#141414' : '#ebebeb',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#141413' : '#f0eee6',
     titleBarStyle: 'hidden',
     ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 16, y: 16 } } : { titleBarOverlay: titleBarOverlay() }),
     webPreferences: {
@@ -396,35 +443,37 @@ ipcMain.handle('files:pick', async () => {
 });
 
 // History
-ipcMain.handle('history:list', () => readJson('history.json', []));
+ipcMain.handle('history:list', () => forActive(readJson('history.json', [])));
 ipcMain.handle('history:clear', () => {
-  writeJson('history.json', []);
+  writeJson('history.json', notActive(readJson('history.json', [])));
   return [];
 });
 // Question log: one record per question asked, upserted by id (the tool_use id).
-ipcMain.handle('questions:list', () => readJson('questions.json', []));
+ipcMain.handle('questions:list', () => forActive(readJson('questions.json', [])));
 ipcMain.handle('questions:upsert', (_e, rec) => {
   const qs = readJson('questions.json', []);
   const i = qs.findIndex((q) => q.id === rec.id);
   if (i >= 0) qs[i] = { ...qs[i], ...rec };
-  else qs.push(rec);
+  else qs.push({ exam: activeExam().id, ...rec });
   writeJson('questions.json', qs.slice(-3000));
   return true;
 });
 ipcMain.handle('questions:clear', () => {
-  writeJson('questions.json', []);
+  writeJson('questions.json', notActive(readJson('questions.json', [])));
   return true;
 });
 
 // Unfinished session, saved after every turn so it can be resumed after a restart.
-ipcMain.handle('session:load', () => readJson('session.json', null));
+// One file per exam, so switching exams keeps each one's unfinished session.
+const sessionFile = () => (activeExam().id === DEFAULT_EXAM ? 'session.json' : `session-${activeExam().id}.json`);
+ipcMain.handle('session:load', () => readJson(sessionFile(), null));
 ipcMain.handle('session:save', (_e, state) => {
-  writeJson('session.json', state);
+  writeJson(sessionFile(), state);
   return true;
 });
 ipcMain.handle('session:clear', () => {
   try {
-    fs.unlinkSync(dataPath('session.json'));
+    fs.unlinkSync(dataPath(sessionFile()));
   } catch {}
   return true;
 });
@@ -493,7 +542,7 @@ const BANK_SCHEMA = {
 const BANK_ADDENDUM = `
 
 ## Question-bank mode (added by the desktop app)
-You are filling an offline question bank, not running an interactive session. Ignore the session protocol, buttons, scoring, tools and summaries. Write exactly ONE question that follows every question-writing rule above (difficulty definitions, distractor rules, answer-key rules, scenario pairing), and return it as JSON matching the response schema:
+You are filling an offline question bank, not running an interactive session. Ignore the session protocol, buttons, scoring, tools and summaries. Write exactly ONE question that follows every question-writing rule above (difficulty definitions, distractor rules, answer-key rules, and scenario pairing where the exam uses scenarios), and return it as JSON matching the response schema:
 - \`question\`: the stem only, in markdown. No header block, no "Question N", no options.
 - \`options\`: the full text of A–D, without the letter prefix.
 - \`format\` and \`correct\`: exactly as the request specifies: \`single\` with one letter, or \`select_two\` with the two letters.
@@ -502,25 +551,31 @@ You are filling an offline question bank, not running an interactive session. Ig
 - \`concept\`: one line naming the principle and the concepts in tension, without the answer letter.
 
 ### Real-exam item style (overrides the rules above where they differ)
-The bank must read like the sample questions in the official CCA-F Exam Guide (v1.0):
+The bank must read like the sample questions in the official exam guide (v1.0):
 - Single answer: one correct answer and three distractors. Select TWO (when the request says so): two correct answers and two distractors, each key correct on its own (never two halves of one answer), and the stem ends with "(Select TWO.)" after its question.
-- Write to the reader in the second person ("Your agent…", "You want to…", "Your team…"). No invented company or product names.
-- 1–3 sentences of situation, then end the stem with one explicit question in the guide's phrasing, e.g. "What change would most effectively address this?", "What's the most effective first step?", "What is the most likely root cause?", "Which approach should you take?", "Where should you create this file?".
+- Write to the reader in the second person ("You…", "Your agent…", "Your team…"). No invented company or product names.
+- 1–3 sentences of situation, then end the stem with one explicit question in the guide's phrasing, e.g. "What change would most effectively address this?", "What is the most appropriate action?", "What is the most likely root cause?", "Which approach should you take?".
 - Option lengths: all four options within about 15% of each other, with the same level of detail and caveats. Length must carry no signal in either direction: make the option the request's "Length" line names the longest, whether it is a key or a distractor. Test-takers learn both "pick the longest" and "never pick the longest", and neither may work.
 - The request's "Style" line decides the kind of question; follow it even where Section 2 says otherwise.`;
 
-const bankSystemPrompt = () => fs.readFileSync(path.join(PROMPTS_DIR, PROMPT_FILES.practice), 'utf8') + BANK_ADDENDUM;
+const bankSystemPrompt = (exam) => practicePrompt(exam) + BANK_ADDENDUM;
 
-function bankRequestText(spec) {
+function bankRequestText(spec, exam) {
+  const architect = exam.id === DEFAULT_EXAM;
   const lines = ['Write one question-bank entry.'];
   if (spec.task) lines.push(`- Task statement: ${spec.task} (Domain ${spec.task[0]}).`);
   else lines.push('- Task statement: choose one that the scenario pairing rules allow for the scenario below.');
   if (spec.scenario) lines.push(`- Scenario: ${spec.scenario}.`);
+  if (!architect) lines.push('- Scenario field: leave it empty; this exam has no scenario sets.');
   lines.push(`- Difficulty: ${spec.difficulty}.`);
   lines.push(
     spec.style === 'knowledge'
-      ? '- Style: a short knowledge question (2 sentences at most), like the guide\'s sample on where a project slash command lives or which flag runs Claude Code non-interactively. Testing one configuration fact is fine here; use one plausible but non-existent flag or file as a distractor.'
-      : '- Style: a scenario question with a concrete production observation (a percentage, a log finding, a symptom), like the guide\'s sample questions.'
+      ? architect
+        ? '- Style: a short knowledge question (2 sentences at most), like the guide\'s sample on where a project slash command lives or which flag runs Claude Code non-interactively. Testing one configuration fact is fine here; use one plausible but non-existent flag or file as a distractor.'
+        : '- Style: a short question (2 sentences at most) that tests one fact the task statement covers, applied to a small situation. Use one plausible but non-existent feature or setting as a distractor.'
+      : architect
+        ? '- Style: a scenario question with a concrete production observation (a percentage, a log finding, a symptom), like the guide\'s sample questions.'
+        : '- Style: a situation question with a concrete observation (a number, a symptom, a problem with an output), like the guide\'s sample questions.'
   );
   lines.push(
     spec.format === 'select_two'
@@ -554,7 +609,7 @@ function normalizeBankQuestion(q) {
   const letters = ['A', 'B', 'C', 'D'];
   const correct = [...new Set((q.correct || []).map((l) => String(l).toUpperCase()))].filter((l) => letters.includes(l)).sort();
   const ok =
-    /^[1-5]\.\d$/.test(String(q.task_statement || '').trim()) &&
+    /^[1-9]\.[1-9]$/.test(String(q.task_statement || '').trim()) &&
     ['Exam-level', 'Expert', 'Diabolical'].includes(q.difficulty) &&
     ['single', 'select_two'].includes(q.format) &&
     String(q.question || '').trim() &&
@@ -584,7 +639,7 @@ function readBankFile(file) {
   return list
     .map((q) => {
       const clean = normalizeBankQuestion(q);
-      return clean && { id: String(q.id || ''), model: q.model, createdAt: q.createdAt, ...clean };
+      return clean && { id: String(q.id || ''), ...(q.exam ? { exam: String(q.exam) } : {}), model: q.model, createdAt: q.createdAt, ...clean };
     })
     .filter((q) => q && q.id);
 }
@@ -614,6 +669,15 @@ ipcMain.handle('app:info', () => {
   return { appVersion: app.getVersion(), ...meta(DEFAULT_BANK_FILE), builtInCount: builtInBank().length };
 });
 
+ipcMain.handle('exams:list', () => EXAMS);
+// Opens the official guide PDF (Anthropic Partner Academy) in the default browser; the PDFs are not bundled.
+ipcMain.handle('guide:open', async (_e, id) => {
+  const exam = EXAMS.find((e) => e.id === id);
+  if (!exam || !/^https:/.test(exam.guideUrl || '')) throw new Error('Unknown exam.');
+  await shell.openExternal(exam.guideUrl);
+  return true;
+});
+
 // Learn tab content shipped with the app: lessons per task statement and a glossary.
 // data/study/*.json adds the in-depth study material (deep dive, example, playground) per lesson id.
 ipcMain.handle('learn:get', () => {
@@ -633,28 +697,110 @@ ipcMain.handle('learn:get', () => {
     }
   } catch {}
   for (const l of learn.lessons || []) if (study[l.id]) l.study = study[l.id];
+  // data/exam.json (from the official guide): the study-path domain order and the 4 hands-on exercises.
+  try {
+    const ex = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'exam.json'), 'utf8'));
+    learn.path = (ex.domains || []).map((d) => ({ id: d.id, short: d.short, intro: d.intro }));
+    learn.handsOn = ex.handsOn || [];
+  } catch {}
   return learn;
+});
+
+// ---------- Lessons for the exams without built-in ones (Learn tab) ----------
+// Claude writes one per task statement on request, from the guide's own text. They are saved per exam
+// (lessons-<exam>.json) so they open offline, in the same shape as data/learn.json lessons.
+const STR = { type: 'string' };
+const pairs = (a, b) => ({ type: 'array', items: { type: 'object', additionalProperties: false, required: [a, b], properties: { [a]: STR, [b]: STR } } });
+const LESSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['title', 'summary', 'plain', 'analogy', 'sections', 'misconceptions', 'scenario', 'keyPoints', 'traps', 'rule', 'examTip', 'checks'],
+  properties: {
+    title: STR,
+    summary: STR,
+    plain: STR,
+    analogy: STR,
+    sections: pairs('h', 'body'),
+    misconceptions: pairs('myth', 'fact'),
+    scenario: { type: 'object', additionalProperties: false, required: ['title', 'story'], properties: { title: STR, story: STR } },
+    keyPoints: { type: 'array', items: STR },
+    traps: pairs('wrong', 'why'),
+    rule: STR,
+    examTip: STR,
+    checks: pairs('q', 'a'),
+  },
+};
+const lessonsFile = (exam) => `lessons-${exam.id}.json`;
+
+ipcMain.handle('lessons:list', () => {
+  const exam = activeExam();
+  if (exam.id === DEFAULT_EXAM) return [];
+  // Built-in lessons ship in data/ so the app teaches offline with no key; a lesson rewritten with your key replaces its built-in one.
+  let builtIn = {};
+  try {
+    builtIn = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', lessonsFile(exam)), 'utf8'));
+  } catch {}
+  return Object.values({ ...builtIn, ...readJson(lessonsFile(exam), {}) });
+});
+
+ipcMain.handle('lessons:generate', async (_e, id) => {
+  const s = publicSettings();
+  if (!s.model) throw new Error('No model selected. Open Settings and pick a model.');
+  const exam = activeExam();
+  const [d, t] = String(id).split('.').map(Number);
+  const dom = exam.id !== DEFAULT_EXAM && exam.domains[d - 1];
+  const task = dom && dom.tasks[t - 1];
+  if (!task) throw new Error('Unknown task statement.');
+  const thinking = thinkingParam(s.thinking);
+  const effort = effortParam(s.thinking, s.model);
+  const final = await client()
+    .messages.stream({
+      model: s.model,
+      max_tokens: 16000,
+      system: [{ type: 'text', text: lessonPrompt(exam), cache_control: { type: 'ephemeral' } }],
+      messages: [{ role: 'user', content: `Write the lesson for task statement ${id}: ${task.name}${task.desc ? ` — ${task.desc}` : ''} (Domain ${d}: ${dom.name}, ${dom.weight}% of the exam).` }],
+      output_config: { format: { type: 'json_schema', schema: LESSON_SCHEMA }, ...(effort ? { effort } : {}) },
+      ...(thinking ? { thinking } : {}),
+    })
+    .finalMessage();
+  const cost = logUsage(final.usage, s, 'lesson');
+  if (final.stop_reason !== 'end_turn') {
+    throw new Error(final.stop_reason === 'max_tokens' ? 'The lesson ran past the length limit. Try again.' : `Claude stopped early (${final.stop_reason}). Try again.`);
+  }
+  let j;
+  try {
+    j = JSON.parse(final.content.find((b) => b.type === 'text').text);
+  } catch {}
+  if (!j || !j.title || !Array.isArray(j.keyPoints)) throw new Error('The lesson came back incomplete. Try again.');
+  const { plain, analogy, sections, misconceptions, scenario, checks, ...core } = j;
+  const lesson = { id, domain: d, ...core, study: { plain, analogy, sections, misconceptions, scenario, checks }, model: final.model, createdAt: new Date().toISOString(), cost };
+  const all = readJson(lessonsFile(exam), {});
+  all[id] = lesson;
+  writeJson(lessonsFile(exam), all);
+  return lesson;
 });
 
 ipcMain.handle('bank:list', () => {
   // The shipped copy of a built-in question wins over an older local copy with the same id,
   // so revised built-in questions reach people who generated the originals.
-  const builtIn = builtInBank();
+  const builtIn = activeExam().id === DEFAULT_EXAM ? builtInBank() : [];
   const ids = new Set(builtIn.map((q) => q.id));
   // Older local questions that don't match the guide's item style (e.g. company-name stems, Select TWO without saying so)
   // stay in the file but are left out of practice.
-  const mine = readJson('question-bank.json', []).filter((q) => !ids.has(q.id) && !hardIssues(q).length);
-  return { bank: [...builtIn, ...mine], jobs: readJson('bank-jobs.json', []) };
+  const mine = forActive(readJson('question-bank.json', [])).filter((q) => !ids.has(q.id) && !hardIssues(q).length);
+  return { bank: [...builtIn, ...mine], jobs: forActive(readJson('bank-jobs.json', [])) };
 });
 
 // Export every question (built-in + generated) as one shareable file.
 ipcMain.handle('bank:export', async () => {
-  const mine = readJson('question-bank.json', []);
+  const exam = activeExam();
+  const mine = forActive(readJson('question-bank.json', []));
   const ids = new Set(mine.map((q) => q.id));
-  const questions = [...builtInBank().filter((q) => !ids.has(q.id)), ...mine].map(({ builtIn, batchId, ...q }) => q);
+  const builtIn = exam.id === DEFAULT_EXAM ? builtInBank() : [];
+  const questions = [...builtIn.filter((q) => !ids.has(q.id)), ...mine].map(({ builtIn, batchId, ...q }) => ({ ...q, exam: exam.id }));
   const res = await dialog.showSaveDialog(win, {
     title: 'Export question bank',
-    defaultPath: `cca-f-question-bank-${new Date().toISOString().slice(0, 10)}.json`,
+    defaultPath: `${exam.id.toLowerCase()}-question-bank-${new Date().toISOString().slice(0, 10)}.json`,
     filters: [{ name: 'Question bank', extensions: ['json'] }],
   });
   if (res.canceled || !res.filePath) return null;
@@ -672,9 +818,12 @@ ipcMain.handle('bank:import', async () => {
   } catch {
     throw new Error('That file is not a question bank export.');
   }
+  // Files exported before the switcher carry no exam; they belong to the exam that is active now.
+  // Questions exported for a different exam are skipped.
+  const exam = activeExam().id;
   const mine = readJson('question-bank.json', []);
   const seen = new Set([...mine, ...builtInBank()].flatMap((q) => [q.id, q.question]));
-  const fresh = incoming.filter((q) => !seen.has(q.id) && !seen.has(q.question));
+  const fresh = incoming.filter((q) => (q.exam || exam) === exam && !seen.has(q.id) && !seen.has(q.question)).map((q) => ({ ...q, exam }));
   writeJson('question-bank.json', [...mine, ...fresh]);
   return { added: fresh.length, skipped: incoming.length - fresh.length };
 });
@@ -684,7 +833,8 @@ ipcMain.handle('bank:generate', async (_e, { specs, label }) => {
   if (!s.model) throw new Error('No model selected. Open Settings and pick a model.');
   if (!Array.isArray(specs) || !specs.length) throw new Error('Nothing to generate.');
   // One request per question; the shared system prompt is cached across the batch.
-  const system = [{ type: 'text', text: bankSystemPrompt(), cache_control: { type: 'ephemeral' } }];
+  const exam = activeExam();
+  const system = [{ type: 'text', text: bankSystemPrompt(exam), cache_control: { type: 'ephemeral' } }];
   const thinking = thinkingParam(s.thinking);
   const effort = effortParam(s.thinking, s.model);
   const stamp = Date.now().toString(36);
@@ -694,14 +844,14 @@ ipcMain.handle('bank:generate', async (_e, { specs, label }) => {
       model: s.model,
       max_tokens: 16000,
       system,
-      messages: [{ role: 'user', content: bankRequestText(spec) }],
+      messages: [{ role: 'user', content: bankRequestText(spec, exam) }],
       output_config: { format: { type: 'json_schema', schema: BANK_SCHEMA }, ...(effort ? { effort } : {}) },
       ...(thinking ? { thinking } : {}),
     },
   }));
   const batch = await client().messages.batches.create({ requests });
   const jobs = readJson('bank-jobs.json', []);
-  jobs.push({ id: batch.id, label, count: specs.length, model: s.model, status: 'in_progress', createdAt: new Date().toISOString(), imported: 0, failed: 0, cost: 0 });
+  jobs.push({ id: batch.id, exam: exam.id, label, count: specs.length, model: s.model, status: 'in_progress', createdAt: new Date().toISOString(), imported: 0, failed: 0, cost: 0 });
   writeJson('bank-jobs.json', jobs);
   return jobs;
 });
@@ -740,7 +890,7 @@ async function pollBank() {
         job.failed++;
         continue;
       }
-      bank.push({ id: r.custom_id, batchId: job.id, model: m.model, createdAt: new Date().toISOString(), ...item });
+      bank.push({ id: r.custom_id, exam: examOf(job), batchId: job.id, model: m.model, createdAt: new Date().toISOString(), ...item });
       job.imported++;
       added++;
     }
@@ -765,8 +915,8 @@ ipcMain.handle('bank:cancel', async (_e, id) => {
 });
 
 ipcMain.handle('bank:clear', () => {
-  writeJson('question-bank.json', []);
-  writeJson('bank-jobs.json', readJson('bank-jobs.json', []).filter((j) => j.status === 'in_progress'));
+  writeJson('question-bank.json', notActive(readJson('question-bank.json', [])));
+  writeJson('bank-jobs.json', readJson('bank-jobs.json', []).filter((j) => j.status === 'in_progress' || examOf(j) !== activeExam().id));
   return true;
 });
 ipcMain.handle('usage:clear', () => {
@@ -776,7 +926,7 @@ ipcMain.handle('usage:clear', () => {
 
 function addHistory(entry) {
   const h = readJson('history.json', []);
-  h.unshift(entry);
+  h.unshift({ exam: activeExam().id, ...entry });
   writeJson('history.json', h.slice(0, 500));
 }
 

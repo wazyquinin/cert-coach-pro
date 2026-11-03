@@ -1,0 +1,704 @@
+[
+  {
+    "id": "CCAR-F",
+    "name": "Architect – Foundations",
+    "items": 60,
+    "minutes": 120,
+    "fee": 125,
+    "guideUrl": "https://everpath-course-content.s3-accelerate.amazonaws.com/instructor%2F6nizmqk8tpzpfjvt6qmmav7rh%2Fpublic%2F1783542750%2FClaude+Certified+Architect+%E2%80%93+Foundations+Exam+Guide.pdf",
+    "audience": "Solution architects who design and implement production applications with Claude.",
+    "scenarios": [
+      {
+        "name": "Customer Support Resolution Agent",
+        "domains": [
+          1,
+          2,
+          5
+        ]
+      },
+      {
+        "name": "Code Generation with Claude Code",
+        "domains": [
+          3,
+          5
+        ]
+      },
+      {
+        "name": "Multi-Agent Research System",
+        "domains": [
+          1,
+          2,
+          5
+        ]
+      },
+      {
+        "name": "Developer Productivity with Claude",
+        "domains": [
+          2,
+          3,
+          1
+        ]
+      },
+      {
+        "name": "Claude Code for Continuous Integration",
+        "domains": [
+          3,
+          4
+        ]
+      },
+      {
+        "name": "Structured Data Extraction",
+        "domains": [
+          4,
+          5
+        ]
+      }
+    ],
+    "domains": [
+      {
+        "name": "Agentic Architecture & Orchestration",
+        "short": "Agentic Architecture",
+        "weight": 27,
+        "tasks": [
+          {
+            "name": "Agentic loops"
+          },
+          {
+            "name": "Coordinator–subagent orchestration"
+          },
+          {
+            "name": "Subagent invocation and context passing"
+          },
+          {
+            "name": "Multi-step workflows and handoff"
+          },
+          {
+            "name": "Agent SDK hooks"
+          },
+          {
+            "name": "Task decomposition"
+          },
+          {
+            "name": "Session state, resume and fork"
+          }
+        ]
+      },
+      {
+        "name": "Tool Design & MCP Integration",
+        "short": "Tool Design & MCP",
+        "weight": 18,
+        "tasks": [
+          {
+            "name": "Tool interfaces and descriptions"
+          },
+          {
+            "name": "Structured MCP error responses"
+          },
+          {
+            "name": "Tool distribution and tool_choice"
+          },
+          {
+            "name": "MCP servers"
+          },
+          {
+            "name": "Built-in tools"
+          }
+        ]
+      },
+      {
+        "name": "Claude Code Configuration & Workflows",
+        "short": "Claude Code Config",
+        "weight": 20,
+        "tasks": [
+          {
+            "name": "CLAUDE.md hierarchy"
+          },
+          {
+            "name": "Slash commands and skills"
+          },
+          {
+            "name": "Path-specific rules"
+          },
+          {
+            "name": "Plan mode vs direct execution"
+          },
+          {
+            "name": "Iterative refinement"
+          },
+          {
+            "name": "Claude Code in CI/CD"
+          }
+        ]
+      },
+      {
+        "name": "Prompt Engineering & Structured Output",
+        "short": "Prompt Eng. & Output",
+        "weight": 20,
+        "tasks": [
+          {
+            "name": "Explicit criteria"
+          },
+          {
+            "name": "Few-shot prompting"
+          },
+          {
+            "name": "Structured output and schemas"
+          },
+          {
+            "name": "Validation and retry loops"
+          },
+          {
+            "name": "Batch processing"
+          },
+          {
+            "name": "Multi-instance and multi-pass review"
+          }
+        ]
+      },
+      {
+        "name": "Context Management & Reliability",
+        "short": "Context & Reliability",
+        "weight": 15,
+        "tasks": [
+          {
+            "name": "Preserving critical information"
+          },
+          {
+            "name": "Escalation and ambiguity"
+          },
+          {
+            "name": "Error propagation across agents"
+          },
+          {
+            "name": "Context in large codebases"
+          },
+          {
+            "name": "Human review and confidence"
+          },
+          {
+            "name": "Provenance in multi-source synthesis"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CCDV-F",
+    "name": "Developer – Foundations",
+    "items": 53,
+    "minutes": 120,
+    "fee": 125,
+    "guideUrl": "https://everpath-course-content.s3-accelerate.amazonaws.com/instructor%2F6nizmqk8tpzpfjvt6qmmav7rh%2Fpublic%2F1783542875%2FClaude+Certified+Developer+%E2%80%93+Foundations+Exam+Guide.pdf",
+    "blueprint": "CCDV-F.md",
+    "audience": "Engineers with 1–5 years of software experience and 6+ months with Claude who build, integrate and ship Claude applications, agents and workflows.",
+    "domains": [
+      {
+        "name": "Agents and Workflows",
+        "short": "Agents & Workflows",
+        "weight": 14.7,
+        "tasks": [
+          {
+            "name": "Agent Architecture",
+            "weight": 4.5,
+            "desc": "Principles, patterns, and tradeoffs of agent and workflow architecture, including the decision criteria for using a workflow versus an agent, the structure of manager/supervisor hierarchies, and the role of subagents in improving task execution."
+          },
+          {
+            "name": "Agent Construction with Claude",
+            "weight": 5.3,
+            "desc": "Methods, tools, and platforms for constructing Claude agents, including the Claude Agent SDK, custom agent loops and harnesses, managed agent deployment models (self-hosted vs. Anthropic-hosted), and hooks for deterministic actions."
+          },
+          {
+            "name": "Agent Patterns and Frameworks",
+            "weight": 4.9,
+            "desc": "Common agent design patterns (tool-use loops, sub-agents, memory, context-window management) and agentic abstraction frameworks (e.g., Strands, LangGraph, PydanticAI) for building agents and workflows for multi-step tasks."
+          }
+        ]
+      },
+      {
+        "name": "Applications and Integration",
+        "short": "Apps & Integration",
+        "weight": 33.1,
+        "tasks": [
+          {
+            "name": "Understanding Requirements",
+            "weight": 3.4,
+            "desc": "Functional and infrastructure requirements based on business requirements and solution architecture."
+          },
+          {
+            "name": "Systems Life Cycle",
+            "weight": 2.8,
+            "desc": "Systems life cycle management concepts and frameworks used to develop, implement, operate, and maintain IT systems."
+          },
+          {
+            "name": "Claude API Mechanics",
+            "weight": 6.8,
+            "desc": "Claude API behavior and mechanics, including messages, tools, streaming, vision, thinking, caching, invoking Claude through third-party vendors, Messages API data access patterns, batch API use, and tradeoffs between realtime and batch API selection."
+          },
+          {
+            "name": "Software Engineering Foundations",
+            "weight": 7.4,
+            "desc": "Core software engineering principles and practices, including REST APIs, JSON, asynchronous programming, version control, SDLC integration, code review, and small- and large-scale refactoring."
+          },
+          {
+            "name": "Claude Application Design",
+            "weight": 8.6,
+            "desc": "Design considerations for building Claude applications, including how Claude interprets instructions across interfaces (Claude Code, Desktop, claude.ai, API, SDKs), content boundaries, schema design, session hygiene, and plugin management."
+          },
+          {
+            "name": "Configuration Management",
+            "weight": 4.1,
+            "desc": "Configuration management for Claude system components, including CLAUDE.md files, settings.json, model version pinning, prompt versioning, and plugin dependencies."
+          }
+        ]
+      },
+      {
+        "name": "Claude Code",
+        "short": "Claude Code",
+        "weight": 3.1,
+        "tasks": [
+          {
+            "name": "Claude Code Operation",
+            "weight": 3.1,
+            "desc": "Claude Code core components (Rules, Skills, Commands, Agents, Agent Memory), features (session management, built-in and custom slash commands, headless mode, streaming mode, auto-mode), the CLAUDE.md hierarchy, repository initialization, and settings.json configuration."
+          }
+        ]
+      },
+      {
+        "name": "Eval, Testing, and Debugging",
+        "short": "Eval, Test & Debug",
+        "weight": 2.6,
+        "tasks": [
+          {
+            "name": "Debugging and Error Handling",
+            "weight": 2.6,
+            "desc": "Debugging and error handling techniques for Claude applications, including error type identification, recovery strategy selection, trace analysis to identify failure modes, and problem origin isolation between the integration layer and model output."
+          }
+        ]
+      },
+      {
+        "name": "Model Selection and Optimization",
+        "short": "Model Selection & Cost",
+        "weight": 16.8,
+        "tasks": [
+          {
+            "name": "LLM Fundamentals",
+            "weight": 5.2,
+            "desc": "Basic understanding of LLMs (tokens, context windows, sampling, non-determinism, next-token generation), model options (fast mode, extended thinking, adaptive thinking, effort levels), and fundamental prompting techniques (zero-shot, single-shot, multi-shot)."
+          },
+          {
+            "name": "Technical Fundamentals",
+            "weight": 6.1,
+            "desc": "Foundational technical concepts supporting AI application development, including basic engineering practices (integrating with SDKs that wrap REST APIs, websockets)."
+          },
+          {
+            "name": "Model Selection and Tradeoffs",
+            "weight": 2.7,
+            "desc": "Claude model capabilities (Opus vs. Sonnet vs. Haiku use cases, adaptive thinking support), tradeoffs across quality/latency/cost parameters, and breaking behavior changes across model releases when selecting models for tasks."
+          },
+          {
+            "name": "Cost and Token Management",
+            "weight": 2.8,
+            "desc": "Token budgeting and cost management techniques for Claude applications, including token usage tracking, cost modeling, and caching techniques (prompt caching, cache check-pointing) for cost optimization."
+          }
+        ]
+      },
+      {
+        "name": "Prompt and Context Engineering",
+        "short": "Prompt & Context Eng.",
+        "weight": 11,
+        "tasks": [
+          {
+            "name": "Context Engineering",
+            "weight": 3.8,
+            "desc": "Context and memory management techniques for Claude applications, including context window management, prevention of context drift and bloat (tool output pruning, compaction), and context isolation through subagents or multi-step agentic workflows."
+          },
+          {
+            "name": "Prompt Engineering",
+            "weight": 4.6,
+            "desc": "Prompt engineering principles and methods (instruction clarity, few-shot examples, system versus user placement, output constraints, prompt and instruction placement across components, iterative refinement, prompt adjustment, input sanitization) when writing and iterating on prompts for Claude."
+          },
+          {
+            "name": "Output Handling",
+            "weight": 2.6,
+            "desc": "Established patterns and techniques for producing, validating, and consuming Claude output, including structured output patterns, response validation, defensive parsing, and skepticism toward confident output."
+          }
+        ]
+      },
+      {
+        "name": "Security and Safety",
+        "short": "Security & Safety",
+        "weight": 8.1,
+        "tasks": [
+          {
+            "name": "AI Application Security",
+            "weight": 3.2,
+            "desc": "Data privacy and security best practices, including prompt injection awareness and mitigation, jailbreak defense, untrusted input handling, data leakage prevention, PII handling, and ensuring authentication, authorization, confidentiality, privacy, and integrity."
+          },
+          {
+            "name": "Guardrails and Safe Deployment",
+            "weight": 2.3,
+            "desc": "Safe and responsible deployment practices (content policy, guardrail layering) and secure-by-design principles (privacy, identity and access management, least privilege)."
+          },
+          {
+            "name": "Claude Hooks",
+            "weight": 1,
+            "desc": "Leveraging hooks for guardrails and safety controls to prevent destructive actions within Claude applications."
+          },
+          {
+            "name": "Identity, Secrets, and Key Management",
+            "weight": 1.6,
+            "desc": "Managing secrets, credentials, and API keys across Claude development and production environments, including identity validation and authentication, access approval and level verification, and authorized access monitoring."
+          }
+        ]
+      },
+      {
+        "name": "Tools and MCPs",
+        "short": "Tools & MCPs",
+        "weight": 10.6,
+        "tasks": [
+          {
+            "name": "Tool Implementation",
+            "weight": 4.4,
+            "desc": "Tool implementation practices for Claude applications, including tool use and function calling, configuration for external system interaction, tool description writing, error handling, tool usage patterns (agentic harness dispatch, client-side vs. server-side tools, approval patterns), and tool set construction best practices."
+          },
+          {
+            "name": "MCP Server Development",
+            "weight": 2.1,
+            "desc": "MCP server development practices, including server authoring, deployment, integration with Claude applications, MCP resources, tools, and prompts, and communication patterns (stdio, sockets, client vs. server)."
+          },
+          {
+            "name": "Agentic Customization",
+            "weight": 4.1,
+            "desc": "Tradeoffs among built-in Tools, custom Tools, Skills, and MCPs for selecting and applying the appropriate approach for a given use case."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CCAO-F",
+    "name": "Associate – Foundations",
+    "items": 60,
+    "minutes": 120,
+    "fee": 99,
+    "guideUrl": "https://everpath-course-content.s3-accelerate.amazonaws.com/instructor%2F6nizmqk8tpzpfjvt6qmmav7rh%2Fpublic%2F1783542847%2FClaude+Certified+Associate+%E2%80%93+Foundations+Exam+Guide.pdf",
+    "blueprint": "CCAO-F.md",
+    "audience": "Professionals who use Claude as a productivity tool and build Claude Projects in their day-to-day roles; not developers.",
+    "domains": [
+      {
+        "name": "Prompting and Task Execution",
+        "short": "Prompting & Tasks",
+        "weight": 14,
+        "tasks": [
+          {
+            "name": "Create effective prompts for business and technical tasks"
+          },
+          {
+            "name": "Apply task decomposition techniques to structure complex requests"
+          },
+          {
+            "name": "Iterate prompts to improve output quality"
+          },
+          {
+            "name": "Adapt prompting strategies based on task type (analysis, research, drafting, brainstorming)"
+          }
+        ]
+      },
+      {
+        "name": "Output Evaluation and Validation",
+        "short": "Output Evaluation",
+        "weight": 21,
+        "tasks": [
+          {
+            "name": "Evaluate Claude-generated outputs for accuracy and completeness"
+          },
+          {
+            "name": "Identify hallucinations, inconsistencies, and biases in responses"
+          },
+          {
+            "name": "Apply fact-checking and validation techniques"
+          },
+          {
+            "name": "Determine when human review or additional verification is required"
+          },
+          {
+            "name": "Edit, adapt, refine, and compare outputs for the intended audience"
+          },
+          {
+            "name": "Organize and curate information and select appropriate output formats (artifacts, inline, structured data)"
+          }
+        ]
+      },
+      {
+        "name": "Product and Model Selection",
+        "short": "Product & Model Choice",
+        "weight": 12,
+        "tasks": [
+          {
+            "name": "Select appropriate Claude product features (Projects, research mode, chat, artifacts)"
+          },
+          {
+            "name": "Differentiate between Claude model types (Haiku, Sonnet, Opus)"
+          },
+          {
+            "name": "Align model selection with task requirements (cost, speed, quality)"
+          },
+          {
+            "name": "Understand and manage context limitations and memory considerations (when to restart, summarize, or persist)"
+          }
+        ]
+      },
+      {
+        "name": "Workflow Integration and Solution Design",
+        "short": "Workflow & Solution Design",
+        "weight": 16,
+        "tasks": [
+          {
+            "name": "Apply Claude to analyze requirements and use cases"
+          },
+          {
+            "name": "Leverage Claude for research, planning, and process optimization"
+          },
+          {
+            "name": "Use Claude to support solution design, development, and iteration"
+          },
+          {
+            "name": "Integrate Claude into existing workflows to augment or redesign them"
+          },
+          {
+            "name": "Communicate Claude's value and limitations to stakeholders"
+          }
+        ]
+      },
+      {
+        "name": "Configuration and Knowledge Management",
+        "short": "Config & Knowledge",
+        "weight": 12,
+        "tasks": [
+          {
+            "name": "Configure Claude Projects with instructions and knowledge sources"
+          },
+          {
+            "name": "Manage uploaded knowledge and connectors (e.g., Google Drive, Gmail)"
+          },
+          {
+            "name": "Create effective system-level instructions"
+          },
+          {
+            "name": "Inform, maintain, and update Claude configurations, knowledge sources, and instructions"
+          }
+        ]
+      },
+      {
+        "name": "Governance, Risk, and Responsible Use",
+        "short": "Governance & Risk",
+        "weight": 15,
+        "tasks": [
+          {
+            "name": "Identify appropriate and inappropriate use cases"
+          },
+          {
+            "name": "Apply data sensitivity, regulatory, and privacy considerations"
+          },
+          {
+            "name": "Follow organizational AI policies and governance standards"
+          },
+          {
+            "name": "Understand the ethical implications of AI usage"
+          }
+        ]
+      },
+      {
+        "name": "Troubleshooting and Optimization",
+        "short": "Troubleshooting",
+        "weight": 10,
+        "tasks": [
+          {
+            "name": "Identify, diagnose, and resolve issues with underperforming prompts or poor outputs"
+          },
+          {
+            "name": "Adjust approach based on feedback and results"
+          },
+          {
+            "name": "Optimize workflows for efficiency and effectiveness"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CCAR-P",
+    "name": "Architect – Professional",
+    "items": 63,
+    "minutes": 120,
+    "fee": 175,
+    "guideUrl": "https://everpath-course-content.s3-accelerate.amazonaws.com/instructor%2F6nizmqk8tpzpfjvt6qmmav7rh%2Fpublic%2F1783542810%2FClaude+Certified+Architect+%E2%80%93+Professional+Exam+Guide.pdf",
+    "blueprint": "CCAR-P.md",
+    "audience": "Mid- to senior-level technical professionals who design, build and deliver production-grade AI solutions with Claude.",
+    "domains": [
+      {
+        "name": "Solution Design & Architecture",
+        "short": "Solution Design",
+        "weight": 17,
+        "tasks": [
+          {
+            "name": "Translate business problems into Claude-based AI solutions"
+          },
+          {
+            "name": "Design end-to-end architectures (input → processing → output → feedback loops)"
+          },
+          {
+            "name": "Select appropriate architectural patterns (workflow, agentic, augmented LLM)"
+          },
+          {
+            "name": "Design multi-agent systems and orchestration strategies"
+          },
+          {
+            "name": "Apply decomposition techniques for complex problem solving"
+          },
+          {
+            "name": "Align solutions to business value pillars (efficiency, transformation, productivity, cost, performance SLAs)"
+          }
+        ]
+      },
+      {
+        "name": "Claude Models, Prompting & Context Engineering",
+        "short": "Models, Prompts & Context",
+        "weight": 13,
+        "tasks": [
+          {
+            "name": "Select appropriate Claude models based on trade-offs"
+          },
+          {
+            "name": "Design system prompts, templates, and guardrails"
+          },
+          {
+            "name": "Apply prompt engineering techniques (zero-shot, few-shot, chain-of-thought)"
+          },
+          {
+            "name": "Optimize context windows and manage token usage"
+          },
+          {
+            "name": "Implement prompt reuse strategies (caching, modular prompts, Skills)"
+          }
+        ]
+      },
+      {
+        "name": "Integration",
+        "short": "Integration",
+        "weight": 19,
+        "tasks": [
+          {
+            "name": "Evaluate tool/agent configuration for capability bloat"
+          },
+          {
+            "name": "Analyze authentication and authorization requirements to identify security gaps"
+          },
+          {
+            "name": "Evaluate accuracy-latency trade-offs and justify configuration decisions"
+          },
+          {
+            "name": "Analyze observability challenges and select monitoring strategies at scale"
+          },
+          {
+            "name": "Design a RAG pipeline with appropriate chunking and indexing strategies"
+          },
+          {
+            "name": "Apply retrieval strategies matched to data shape and query pattern"
+          },
+          {
+            "name": "Evaluate connection protocols and select the appropriate integration mechanism (MCP, API/CLI, agent-to-agent)"
+          },
+          {
+            "name": "Evaluate progressive discovery vs. monolithic context strategy"
+          }
+        ]
+      },
+      {
+        "name": "Evaluation, Testing & Optimization",
+        "short": "Eval & Optimization",
+        "weight": 16,
+        "tasks": [
+          {
+            "name": "Define evaluation metrics (accuracy, latency, cost, safety, security)"
+          },
+          {
+            "name": "Design evaluation datasets and test frameworks using mixed methodologies"
+          },
+          {
+            "name": "Conduct A/B testing and iterative improvements"
+          },
+          {
+            "name": "Diagnose system issues (prompt failure, hallucinations, model mismatch)"
+          },
+          {
+            "name": "Optimize token usage, latency, and cost-performance trade-offs"
+          },
+          {
+            "name": "Monitor system performance using logging and observability tools"
+          }
+        ]
+      },
+      {
+        "name": "Governance, Safety & Risk Management",
+        "short": "Governance & Safety",
+        "weight": 14,
+        "tasks": [
+          {
+            "name": "Implement guardrails and safety controls"
+          },
+          {
+            "name": "Identify risks, limitations, and failure modes of LLM systems"
+          },
+          {
+            "name": "Apply human-in-the-loop validation strategies"
+          },
+          {
+            "name": "Ensure compliance with regulations (e.g., GDPR, HIPAA, FedRAMP)"
+          },
+          {
+            "name": "Address ethical AI considerations (bias, fairness, transparency)"
+          }
+        ]
+      },
+      {
+        "name": "Stakeholder Communication & Lifecycle Management",
+        "short": "Stakeholders & Lifecycle",
+        "weight": 14,
+        "tasks": [
+          {
+            "name": "Conduct structured discovery and requirement gathering"
+          },
+          {
+            "name": "Communicate architectural decisions and trade-offs"
+          },
+          {
+            "name": "Manage stakeholder feedback loops and expectation alignment (including SLAs)"
+          },
+          {
+            "name": "Document architectures and provide implementation guidance"
+          },
+          {
+            "name": "Support lifecycle phases (discovery, design, handoff, monitoring, iteration)"
+          }
+        ]
+      },
+      {
+        "name": "Developer Productivity & Operational Enablement",
+        "short": "Dev Productivity & Ops",
+        "weight": 7,
+        "tasks": [
+          {
+            "name": "Configure Claude tools and environments for teams (e.g., Claude Code)"
+          },
+          {
+            "name": "Improve developer workflows using AI-assisted tooling"
+          },
+          {
+            "name": "Support debugging and operational issue resolution"
+          }
+        ]
+      }
+    ]
+  }
+]

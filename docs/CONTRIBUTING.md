@@ -9,8 +9,8 @@ Contributions covering curriculum accuracy updates, new Scenario Labs, UI refine
 ## Development Setup
 
 ```bash
-git clone https://github.com/wazyquinin/claudecodecertificate.git
-cd claudecodecertificate
+git clone https://github.com/wazyquinin/cert-coach-pro.git
+cd cert-coach-pro
 npm install
 npm start
 ```

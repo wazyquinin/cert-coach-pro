@@ -457,8 +457,8 @@ class StudyRepository(
 
     fun importBackupJson(rawJson: String): BackupPayload {
         val parsed = json.decodeFromString<BackupPayload>(rawJson)
-        require(parsed.format == "claude-cert-coach-backup") {
-            "That file is not a valid Claude Cert Coach study backup."
+        require(parsed.format == "claude-cert-coach-backup" || parsed.format == "cert-coach-pro-backup") {
+            "That file is not a valid Cert Coach Pro study backup."
         }
         applySyncFilesJson(parsed.files)
         val mergedStore = readStoreMap()

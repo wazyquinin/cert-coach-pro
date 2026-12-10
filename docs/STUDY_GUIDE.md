@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-This guide covers choosing the right certification track, preparing efficiently using **Claude Cert Coach Pro**'s 5-stage workflow, understanding readiness scoring, and navigating quickly on desktop and Android.
+This guide covers choosing the right certification track, preparing efficiently using **Cert Coach Pro**'s 5-stage workflow (including **Offline Listen Mode**), understanding readiness scoring, and navigating quickly on desktop, Android, and Web.
 
 ---
 
@@ -39,6 +39,7 @@ For each task statement (e.g., `1.1`, `1.2`, …):
 3. **Playground (Scenario Labs)**: Commit to an answer before running the simulation; inspect why suboptimal candidates fail in the execution trace.
 4. **Revise**: Internalize the single-sentence **Decision Rule** and the top exam traps. Flag tricky lessons (`⚑`) and jot concise memory hooks in **Personal Notes**.
 5. **Quiz**: Score **3/4 or better** (75%+) to mark the task complete.
+6. **Listen Mode (Audio Tutor)**: Tap **🎧 Listen** on any lesson header or **Cram Sheet** to listen hands-free with conversational explanations, speed controls, and auto-advance.
 
 ### Stage 3: Build Reflexes With Rule Drill & Flashcards
 - **⚡ Rule Drill**: Displays a tempting candidate mistake; recall the exact decision rule that beats it. Cards use Leitner spaced-repetition intervals (`1 → 3 → 7 → 14 → 30 days`), and missed cards return immediately at the end of the round.

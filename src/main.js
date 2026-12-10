@@ -5,8 +5,13 @@
 const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('fs');
+try {
+  require('dns').setDefaultResultOrder('ipv4first');
+} catch {}
 const Anthropic = require('@anthropic-ai/sdk');
 const { hardIssues } = require('./bank-style');
+const { createTtsEngine } = require('./tts-engine');
+const ttsEngine = createTtsEngine(() => app.getPath('userData'));
 
 const PROMPTS_DIR = path.join(__dirname, '..', 'prompts');
 const PROMPT_FILES = {
@@ -27,6 +32,31 @@ const validTasks = (exam) => new Set(exam.domains.flatMap((d, i) => d.tasks.map(
 
 // ---------- Local storage (userData folder) ----------
 const dataPath = (name) => path.join(app.getPath('userData'), name);
+
+let legacyMigrated = false;
+function migrateLegacyUserDataIfNeeded() {
+  if (legacyMigrated) return;
+  legacyMigrated = true;
+  try {
+    const destDir = app.getPath('userData');
+    if (fs.existsSync(path.join(destDir, 'settings.json'))) return;
+    const appData = app.getPath('appData');
+    for (const oldName of ['Claude Cert Coach Pro', 'claude-cert-coach']) {
+      const oldDir = path.join(appData, oldName);
+      if (oldDir === destDir || !fs.existsSync(oldDir)) continue;
+      const entries = fs.readdirSync(oldDir).filter((f) => f.endsWith('.json'));
+      if (!entries.length) continue;
+      fs.mkdirSync(destDir, { recursive: true });
+      for (const f of entries) {
+        const dst = path.join(destDir, f);
+        if (!fs.existsSync(dst)) {
+          fs.copyFileSync(path.join(oldDir, f), dst);
+        }
+      }
+      break;
+    }
+  } catch {}
+}
 
 function readJson(name, fallback) {
   try {
@@ -356,7 +386,7 @@ function createWindow() {
     height: 860,
     minWidth: 760,
     minHeight: 560,
-    title: 'Claude Cert Coach Pro',
+    title: 'Cert Coach Pro',
     icon: path.join(__dirname, 'assets', 'icon.png'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#141413' : '#f0eee6',
     titleBarStyle: 'hidden',
@@ -395,6 +425,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  migrateLegacyUserDataIfNeeded();
   applyTheme(loadSettings().theme);
   createWindow();
   app.on('activate', () => {
@@ -1126,7 +1157,7 @@ ipcMain.handle('sync:apply', (_e, files) => {
 ipcMain.handle('backup:export', async (_e, payload = {}) => {
   const res = await dialog.showSaveDialog(win, {
     title: 'Export study progress backup',
-    defaultPath: `claude-cert-coach-backup-${new Date().toISOString().slice(0, 10)}.json`,
+    defaultPath: `cert-coach-pro-backup-${new Date().toISOString().slice(0, 10)}.json`,
     filters: [{ name: 'Study backup', extensions: ['json'] }],
   });
   if (res.canceled || !res.filePath) return null;
@@ -1153,8 +1184,8 @@ ipcMain.handle('backup:import', async () => {
   } catch {
     throw new Error('That file is not valid JSON.');
   }
-  if (!raw || raw.format !== 'claude-cert-coach-backup' || typeof raw.files !== 'object' || typeof raw.store !== 'object') {
-    throw new Error('That file is not a Claude Cert Coach study backup.');
+  if (!raw || (raw.format !== 'claude-cert-coach-backup' && raw.format !== 'cert-coach-pro-backup') || typeof raw.files !== 'object' || typeof raw.store !== 'object') {
+    throw new Error('That file is not a Cert Coach Pro study backup.');
   }
   for (const f of syncFiles()) if (raw.files[f] !== undefined) writeJson(f, raw.files[f]);
   return { store: raw.store, exportedAt: raw.exportedAt };
@@ -1189,3 +1220,9 @@ ipcMain.handle('sync:fetch', async (_e, { method = 'GET', url, body, auth }) => 
   }
   return { status: res.status, data };
 });
+
+// ---------- Offline Neural TTS (Piper + OS fallback) ----------
+ipcMain.handle('tts:status', () => ttsEngine.getStatus());
+ipcMain.handle('tts:install', () => ttsEngine.installNeural());
+ipcMain.handle('tts:synthesize', (_e, { text, speed }) => ttsEngine.synthesizeNeural(text, speed));
+ipcMain.handle('tts:fallback', (_e, { text, speed }) => ttsEngine.synthesizeFallback(text, speed));

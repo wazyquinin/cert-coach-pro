@@ -2,11 +2,14 @@
 
 <img src="src/assets/icon.svg" width="112" alt="Claude Cert Coach Pro logo" />
 
-# Claude Cert Coach Pro
+# Cert Coach Pro
 
-**Offline-first desktop & native Android exam prep companion across all five official Claude certifications.**
+**Independent, offline-first desktop, native Android & web study companion across all five Claude certification tracks.**
 
-[![Version](https://img.shields.io/badge/version-2.2.2-C15F3C?style=for-the-badge)](CHANGELOG.md)
+> **Independent & Unofficial Study Companion:** *Cert Coach Pro* is not affiliated with, endorsed by, sponsored by, or certified by **Anthropic, PBC**. `"Claude"` and `"Anthropic"` are trademarks of Anthropic, PBC. All lessons, scenario labs, flashcards, and practice questions are independently authored educational content.
+
+[![Version](https://img.shields.io/badge/version-2.3.0-C15F3C?style=for-the-badge)](CHANGELOG.md)
+[![Live Web App](https://img.shields.io/badge/Website_%26_Web_App-Live-297A4B?style=for-the-badge)](https://wazyquinin.github.io/cert-coach-pro/)
 [![Certifications](https://img.shields.io/badge/certifications-5_tracks-D97757?style=for-the-badge)](data/exams.json)
 [![Curriculum](https://img.shields.io/badge/curriculum-139_lessons_%C2%B7_864_items-3C6E58?style=for-the-badge)](docs/STUDY_GUIDE.md)
 [![License](https://img.shields.io/badge/license-MIT-5A5A52?style=for-the-badge)](LICENSE)
@@ -21,11 +24,11 @@
 ![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)
 ![Android](https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white)
 
-[Downloads](#-downloads-and-quick-start) · [Certifications](#-supported-certifications) · [Features](#-key-capabilities) · [Android App](#-native-android-app) · [Sync](#-sync-between-devices) · [Docs](#-documentation)
+[Live Website](https://wazyquinin.github.io/cert-coach-pro/) · [Web Study App](https://wazyquinin.github.io/cert-coach-pro/app/) · [Downloads](#-downloads-and-quick-start) · [Certifications](#-supported-certifications) · [Listen Mode](#-key-capabilities) · [Docs](#-documentation)
 
 <br />
 
-<img src="docs/screenshots/home.png" width="880" alt="Claude Cert Coach Pro v2.2 desktop Home dashboard showing readiness gauge, study path, domain progress, and recent sessions" />
+<img src="docs/screenshots/home.png" width="880" alt="Cert Coach Pro desktop Home dashboard showing readiness gauge, study path, domain progress, and recent sessions" />
 
 </div>
 
@@ -44,7 +47,7 @@ All five Anthropic Claude certification tracks are ordered from **easiest (Tier 
 | **Tier 5** | `CCAR-P` | **Architect – Professional** | Enterprise systems, governance & scale design | 7 | 39 | 234 | 70 items (60 scored) · 120 min | `$175` |
 | **Total** | **5 Exams** | **Full Catalog** | **Foundations through Enterprise Architecture** | **34** | **139** | **864** | **Passing scaled score: 720 / 1,000** | — |
 
-> **Side-by-side install with v1:** *Claude Cert Coach Pro* uses its own application name, bundle ID (`io.github.wazyquinin.claudecertcoach`), and data directory, so v2.2 installs cleanly alongside v1 without overwriting v1 progress.
+> **Seamless upgrades:** *Cert Coach Pro* preserves your Android package ID (`io.github.wazyquinin.claudecertcoach`) and automatically migrates desktop settings/data from earlier `Claude Cert Coach Pro` installations.
 
 ---
 
@@ -81,9 +84,10 @@ Rebuilt from the ground up with **Kotlin 2.4**, **Jetpack Compose**, and **Mater
 </td>
 <td width="50%" valign="top">
 
-### 🔄 Cross-Device Sync & Optional Claude API
-- **Private GitHub Gist Sync:** Keeps completed lessons, quiz/lab scores, drill boxes, flashcards, notes, history, and custom banks synchronized between desktop and Android via three-way merge in a single secret gist.
-- **Optional Desktop Claude API:** Add an Anthropic API key for **50%-cheaper Batch API** question generation, live *Ask Claude about this*, on-demand lesson generation, and certification fit evaluation.
+### 🎧 Offline Listen Mode (Conversational Audio Tutor) & Browser App
+- **Native Android & Desktop Audio Tutor:** Tap **Listen** inside any lesson or **Cram Sheet** to hear conversational audio walkthroughs (`SpeechClean` converts tables and identifiers like `stop_reason` / `CLAUDE.md` into clear English; Android uses local neural TTS, Desktop supports 1-click **Piper ONNX Neural TTS**).
+- **Live GitHub Pages Web App:** Launch **[Cert Coach Pro Web](https://wazyquinin.github.io/cert-coach-pro/app/)** directly in any browser with all 139 lessons, 864 offline items, and Listen Mode.
+- **Cross-Device Sync & Optional Claude API:** Private GitHub Gist three-way merge plus optional Anthropic Batch API on desktop.
 
 </td>
 </tr>
@@ -101,14 +105,15 @@ Rebuilt from the ground up with **Kotlin 2.4**, **Jetpack Compose**, and **Mater
 
 ## 🚀 Downloads and Quick Start
 
-### Option A: Prebuilt Releases (`v2.2.2`)
+### Option A: Prebuilt Releases (`v2.3.0`) & Live Web App
 
-Download ready-to-run installers from **[GitHub Releases](https://github.com/wazyquinin/claudecodecertificate/releases/latest)**:
+- 🌐 **Use in Browser (Zero Install):** **[wazyquinin.github.io/cert-coach-pro](https://wazyquinin.github.io/cert-coach-pro/)** (Landing site + **[Live Web App](https://wazyquinin.github.io/cert-coach-pro/app/)**)
+- 📦 **Download Desktop & Android Installers** from **[GitHub Releases](https://github.com/wazyquinin/cert-coach-pro/releases/latest)**:
 
 | Platform | Release Asset | Installation |
 |---|---|---|
-| ![Android](https://img.shields.io/badge/-Android-3DDC84?style=flat-square&logo=android&logoColor=white) **Android 8.0+** | `ClaudeCertCoachPro-2.2.2.apk` | Open on phone and allow *Install unknown apps*. *(Upgrading from pre-v2.2 WebView builds: export a backup in **Settings → Sync** first, uninstall the old APK, install `2.2.2`, and restore.)* |
-| ![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black) **Linux x64** | `ClaudeCertCoachPro-2.2.2-x86_64.AppImage` | `chmod +x ClaudeCertCoachPro-2.2.2-x86_64.AppImage && ./ClaudeCertCoachPro-2.2.2-x86_64.AppImage` |
+| ![Android](https://img.shields.io/badge/-Android-3DDC84?style=flat-square&logo=android&logoColor=white) **Android 8.0+** | `CertCoachPro-2.3.0.apk` | Open on phone and allow *Install unknown apps*. Upgrades cleanly in place over `v2.2.x` (`io.github.wazyquinin.claudecertcoach`). |
+| ![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black) **Linux x64** | `CertCoachPro-2.3.0-x86_64.AppImage` | `chmod +x CertCoachPro-2.3.0-x86_64.AppImage && ./CertCoachPro-2.3.0-x86_64.AppImage` |
 | ![Windows](https://img.shields.io/badge/-Windows-0078D4?style=flat-square&logo=windows&logoColor=white) / ![macOS](https://img.shields.io/badge/-macOS-000000?style=flat-square&logo=apple&logoColor=white) | Build from source | Use `npm run dist:win` or `npm run dist:mac` below. |
 
 ### Option B: Run Desktop From Source
@@ -116,8 +121,8 @@ Download ready-to-run installers from **[GitHub Releases](https://github.com/waz
 > **Requires:** [Node.js](https://nodejs.org/) 18 or newer.
 
 ```bash
-git clone https://github.com/wazyquinin/claudecodecertificate.git
-cd claudecodecertificate
+git clone https://github.com/wazyquinin/cert-coach-pro.git
+cd cert-coach-pro
 npm install
 npm start
 ```
@@ -138,9 +143,9 @@ Desktop installers are packaged with [electron-builder](https://www.electron.bui
 
 | Platform | Command | Output Artifact |
 |---|---|---|
-| Windows (NSIS) | `npm run dist:win` | `dist/Claude Cert Coach Pro Setup 2.2.1.exe` |
-| macOS (DMG) | `npm run dist:mac` | `dist/Claude Cert Coach Pro-2.2.1.dmg` |
-| Linux (AppImage) | `npm run dist -- --linux AppImage` | `dist/Claude Cert Coach Pro-2.2.1.AppImage` |
+| Windows (NSIS) | `npm run dist:win` | `dist/Cert Coach Pro Setup 2.3.0.exe` |
+| macOS (DMG) | `npm run dist:mac` | `dist/Cert Coach Pro-2.3.0.dmg` |
+| Linux (AppImage) | `npm run dist -- --linux AppImage` | `dist/Cert Coach Pro-2.3.0.AppImage` |
 
 ---
 
@@ -202,7 +207,7 @@ flowchart LR
 | **[Native Android Engineering](docs/ANDROID.md)** | Android Developers | Kotlin/Compose stack, `bundle-data.cjs` build integration, unit test suite, `adb` sideloading & SAF file schemas |
 | **[Sync & Data Reference](docs/SYNC_AND_DATA.md)** | Power Users & Integrators | Storage paths, `SYNC_STORE` key specs, 3-way merge rules, and portable JSON schemas for banks & backups |
 | **[Contributing & Content Guide](docs/CONTRIBUTING.md)** | Contributors | Adding curriculum lessons/diagrams, enforcing `src/bank-style.js` rules, running audits & release checklists |
-| **[Changelog](CHANGELOG.md)** | Everyone | Release history across `v2.2.0`, `v2.1.0`, and `v2.0.0` |
+| **[Changelog](CHANGELOG.md)** | Everyone | Release history across `v2.3.0`, `v2.2.x`, `v2.1.0`, and `v2.0.0` |
 
 ---
 
@@ -210,9 +215,9 @@ flowchart LR
 
 | Platform | Location | Sensitive Credentials |
 |---|---|---|
-| **Windows** | `%APPDATA%\Claude Cert Coach Pro` | Encrypted via Windows DPAPI (`safeStorage`) |
-| **macOS** | `~/Library/Application Support/Claude Cert Coach Pro` | Encrypted via macOS Keychain (`safeStorage`) |
-| **Linux** | `~/.config/Claude Cert Coach Pro` | Encrypted via OS Secret Service (`safeStorage`) |
+| **Windows** | `%APPDATA%\Cert Coach Pro` | Encrypted via Windows DPAPI (`safeStorage`) |
+| **macOS** | `~/Library/Application Support/Cert Coach Pro` | Encrypted via macOS Keychain (`safeStorage`) |
+| **Linux** | `~/.config/Cert Coach Pro` | Encrypted via OS Secret Service (`safeStorage`) |
 | **Android** | Internal app `filesDir` (`io.github.wazyquinin.claudecertcoach`) | Private sandboxed app storage |
 
 ---
@@ -222,10 +227,12 @@ flowchart LR
 ```text
 src/
 ├── main.js                          Electron main process: IPC, OS keychain, Anthropic SDK, Batch API, GitHub sync
-├── preload.js                       Context-isolated bridge exposing window.api
+├── preload.js                       Context-isolated bridge exposing window.api & TTS hooks
+├── tts-engine.js                    Offline Piper ONNX neural voice manager & OS speech fallback
 ├── bank-style.js                    Official item-style rules shared with audit scripts
 ├── assets/                          Window & topbar brand icons
-└── renderer/                        Atelier Desktop UI (app.js, learn.js, bank.js, exam.js, insights.js, browse.js, sync.js)
+└── renderer/                        Atelier Desktop UI (+ listen.js Audio Tutor player)
+website/                             GitHub Pages landing page (index.html, site.css) + browser adapter (web-api.js)
 data/
 ├── exams.json                       Metadata, domain weights, and tasks for all 5 certifications
 ├── learn.json & exam.json           CCAR-F guided lessons, glossary, primer & policies
@@ -237,6 +244,7 @@ mobile/
 └── android/                         100% Native Kotlin 2.4 + Jetpack Compose (Material 3) Gradle project
     └── app/src/
         ├── main/java/io/github/wazyquinin/claudecertcoach/
+        │   ├── audio/               AudioTutorEngine.kt & AudioTutorManager.kt (offline neural TTS)
         │   ├── model/Models.kt              Kotlinx.serialization models for exams, curricula & sync
         │   ├── domain/ExamEngine.kt         Apportionment, scoring, adaptive batches, drill, search & validation
         │   ├── data/StudyRepository.kt      Desktop-compatible persistence, JSON banks & backups
@@ -247,7 +255,7 @@ mobile/
         │   └── MainActivity.kt              SplashScreen, edge-to-edge host, SAF launchers & BackHandler
         └── test/java/.../NativeAppVerificationTest.kt   JVM unit tests over full bundled curriculum
 prompts/                             Exam agent system prompts & certification blueprints (CCAO-F..CCAR-P)
-scripts/                             Validation & build tooling (check-study.js, audit-bank.js, icon scripts)
+scripts/                             Validation & build tooling (check-study.js, audit-bank.js, build-website.cjs)
 docs/                                Engineering & user guides + docs/screenshots/
 ```
 
@@ -257,6 +265,6 @@ docs/                                Engineering & user guides + docs/screenshot
 
 Made by **Wasim Latheef Ahamed** · [MIT License](LICENSE)
 
-<sub>Not affiliated with or endorsed by Anthropic. Practice scenarios and items are original educational material calibrated to the public exam guides.</sub>
+<sub>Independent & Unofficial Study Companion: Not affiliated with, endorsed by, sponsored by, or certified by Anthropic, PBC. "Claude" and "Anthropic" are trademarks of Anthropic, PBC.</sub>
 
 </div>

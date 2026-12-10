@@ -1,6 +1,7 @@
 package io.github.wazyquinin.claudecertcoach
 
 import androidx.compose.ui.graphics.Color
+import io.github.wazyquinin.claudecertcoach.audio.AudioTutorEngine
 import io.github.wazyquinin.claudecertcoach.data.StudyRepository
 import io.github.wazyquinin.claudecertcoach.domain.ExamEngine
 import io.github.wazyquinin.claudecertcoach.model.AnsweredRecord
@@ -363,6 +364,38 @@ class NativeAppVerificationTest {
                     }
                     if (!q.question.contains("````")) {
                         assertFalse("Stray backtick in stripped question ${q.id}: $clean", clean.contains('`'))
+                    }
+                }
+            }
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun audioTutorComposesCleanSpokenSegmentsAcrossAll139Lessons() {
+        val (repo, tmpDir) = openRepo()
+        try {
+            val cleanedSample = AudioTutorEngine.speechClean(
+                "Store rules in `CLAUDE.md` and `.mcp.json`; inspect `stop_reason` via `--output-format json`.\n\n| Where | Who |\n|---|---|\n| `.claude/` | Team |"
+            )
+            assertTrue("CLAUDE.md expansion missing: $cleanedSample", cleanedSample.contains("CLAUDE dot M D"))
+            assertTrue("stop_reason expansion missing: $cleanedSample", cleanedSample.contains("stop reason"))
+            assertTrue("flag expansion missing: $cleanedSample", cleanedSample.contains("dash dash output format"))
+            assertTrue("table expansion missing: $cleanedSample", cleanedSample.contains("Comparison:"))
+            assertFalse("Raw pipe separator leaked: $cleanedSample", cleanedSample.contains("|---|"))
+
+            for (exam in repo.getExams()) {
+                val cur = repo.getCurriculum(exam.id)
+                val cram = AudioTutorEngine.buildCramPlaylist(exam, cur.lessons)
+                assertEquals(cur.lessons.size, cram.size)
+                for (l in cur.lessons) {
+                    val segs = AudioTutorEngine.buildLessonSegments(exam, l)
+                    assertTrue("Expected spoken segments for ${exam.id}:${l.id}", segs.isNotEmpty())
+                    for (seg in segs) {
+                        assertTrue("Blank spoken text in ${seg.id}", seg.text.isNotBlank())
+                        assertFalse("Fenced code leaked in ${seg.id}", seg.text.contains("```"))
+                        assertFalse("Raw table leaked in ${seg.id}", seg.text.contains("|---|"))
                     }
                 }
             }

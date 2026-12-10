@@ -866,7 +866,7 @@ object ExamEngine {
         flags: Set<String>,
         notes: Map<String, String>,
     ): String = buildString {
-        appendLine("Claude Cert Coach Pro — ${exam.name} (${exam.id}) Cram Sheet")
+        appendLine("Cert Coach Pro (Unofficial) — ${exam.name} (${exam.id}) Cram Sheet")
         appendLine("${exam.items} questions · ${exam.minutes} min · Pass: 720/1000")
         appendLine()
         exam.domains.forEachIndexed { idx, dom ->

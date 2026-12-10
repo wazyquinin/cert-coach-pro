@@ -4,16 +4,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'" />
-  <title>Claude Cert Coach Pro</title>
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data: blob:; connect-src 'none'" />
+  <title>Cert Coach Pro (Unofficial Study Companion)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <span class="logo-wrap"><img class="logo" src="../assets/icon.svg" alt="" width="22" height="22" /></span>
-      <span class="brand-name">Claude Cert Coach</span>
+      <span class="brand-name">Cert Coach</span>
       <span class="pro-tag">Pro</span>
+      <span class="unofficial-tag" title="Independent study companion · Not affiliated with Anthropic, PBC">Unofficial</span>
       <span id="appVer" class="ver" title="App version"></span>
     </div>
     <div class="top-center">
@@ -243,6 +244,17 @@
                   <button type="button" class="ts-font ts-serif" role="radio" data-font-pick="serif"><b>Editorial Serif</b><span>Book-like reading comfort for deep study</span></button>
                 </div>
               </div>
+              <div class="set-subsec" id="ttsSettingsBox">
+                <div class="set-sub-h">
+                  <div><b>Offline Teaching Voice (Listen Mode)</b><div class="muted small">Conversational spoken explanations for every lesson &amp; cram rule, running 100% offline.</div></div>
+                  <span id="ttsStatusPill" class="set-pill">Checking…</span>
+                </div>
+                <div class="row wrap" id="ttsActionsRow">
+                  <button type="button" class="secondary small-btn" id="ttsInstallBtn" hidden>Download Offline Neural Voice (~63 MB)</button>
+                  <button type="button" class="ghost small-btn" id="ttsTestBtn">Test voice</button>
+                </div>
+                <div id="ttsStatusMsg" class="muted tiny"></div>
+              </div>
             </section>
 
             <section class="set-card" id="set-sync" hidden>
@@ -272,6 +284,11 @@
                 <button id="resetProgress" class="ghost danger">Reset history</button>
               </div>
             </section>
+
+            <div class="set-card legal-card" id="set-disclaimer">
+              <div class="eyebrow">Independent &amp; Unofficial Study Companion</div>
+              <p class="small"><b>Cert Coach Pro</b> is an independent open-source educational project and is <b>not affiliated with, endorsed by, sponsored by, or certified by Anthropic, PBC</b>. "Claude" and "Anthropic" are trademarks or registered trademarks of Anthropic, PBC. All lessons, practice items, scenario labs, and explanations are original study material.</p>
+            </div>
 
             <p id="versionInfo" class="muted small set-ver"></p>
           </div>
@@ -334,6 +351,7 @@
             <button class="ghost" data-go-to="history">See all progress →</button>
           </article>
         </div>
+        <p class="home-disclaimer"><b>Unofficial &amp; Independent Study Tool:</b> Cert Coach Pro is not affiliated with, endorsed by, or sponsored by Anthropic, PBC. "Claude" and "Anthropic" are trademarks of Anthropic, PBC.</p>
       </div>
     </section>
 
@@ -604,11 +622,13 @@
       </div>
     </div>
   </div>
+  <div id="listenBar" class="listen-bar" hidden role="region" aria-label="Offline Listen Mode Audio Tutor"></div>
   <div id="toast" class="toast" hidden></div>
   <script src="app.js"></script>
   <script src="bank.js"></script>
   <script src="learn.js"></script>
   <script src="lessons.js"></script>
+  <script src="listen.js"></script>
   <script src="guide.js"></script>
   <script src="exam.js"></script>
   <script src="insights.js"></script>

@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -28,6 +29,7 @@ import io.github.wazyquinin.claudecertcoach.model.PracticeMode
 import io.github.wazyquinin.claudecertcoach.model.SearchHitKind
 import io.github.wazyquinin.claudecertcoach.ui.components.AtelierBottomBar
 import io.github.wazyquinin.claudecertcoach.ui.components.AtelierTopBar
+import io.github.wazyquinin.claudecertcoach.ui.components.AudioTutorMiniBar
 import io.github.wazyquinin.claudecertcoach.ui.components.ExamSwitcherSheet
 import io.github.wazyquinin.claudecertcoach.ui.components.GlobalSearchSheet
 import io.github.wazyquinin.claudecertcoach.ui.components.MainTab
@@ -152,10 +154,22 @@ class MainActivity : ComponentActivity() {
                                 )
                             },
                             bottomBar = {
-                                AtelierBottomBar(
-                                    currentTab = state.currentTab,
-                                    onSelectTab = { vm.selectTab(it) },
-                                )
+                                Column {
+                                    AudioTutorMiniBar(
+                                        audio = state.audioState,
+                                        onTogglePlay = { vm.audioTogglePlay() },
+                                        onPrev = { vm.audioPrev() },
+                                        onNext = { vm.audioNext() },
+                                        onCycleSpeed = { vm.audioCycleSpeed() },
+                                        onToggleAutoNext = { vm.audioToggleAutoNext() },
+                                        onCycleVoice = { vm.audioCycleVoice() },
+                                        onStop = { vm.audioStop() },
+                                    )
+                                    AtelierBottomBar(
+                                        currentTab = state.currentTab,
+                                        onSelectTab = { vm.selectTab(it) },
+                                    )
+                                }
                             },
                         ) { innerPadding ->
                             Box(
@@ -202,7 +216,7 @@ class MainActivity : ComponentActivity() {
                                         state = state,
                                         vm = vm,
                                         onExportBackup = {
-                                            exportBackupLauncher.launch("claude-cert-coach-backup-${LocalDate.now()}.json")
+                                            exportBackupLauncher.launch("cert-coach-pro-backup-${LocalDate.now()}.json")
                                         },
                                         onImportBackup = {
                                             importBackupLauncher.launch(arrayOf("application/json", "*/*"))

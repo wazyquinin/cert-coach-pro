@@ -407,6 +407,15 @@ fun HomeScreen(
                 }
             }
         }
+
+        item {
+            Text(
+                text = "Cert Coach Pro is an independent study companion and is not affiliated with, endorsed by, or sponsored by Anthropic, PBC. \"Claude\" is a trademark of Anthropic, PBC.",
+                style = MaterialTheme.typography.bodySmall,
+                color = a.inkSoft,
+                modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
+            )
+        }
     }
 
     if (showExamDateDialog) {

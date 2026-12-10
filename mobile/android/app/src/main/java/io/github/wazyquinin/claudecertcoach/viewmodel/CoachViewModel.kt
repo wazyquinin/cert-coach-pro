@@ -3,6 +3,9 @@ package io.github.wazyquinin.claudecertcoach.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.wazyquinin.claudecertcoach.audio.AudioTutorEngine
+import io.github.wazyquinin.claudecertcoach.audio.AudioTutorManager
+import io.github.wazyquinin.claudecertcoach.audio.AudioTutorUiState
 import io.github.wazyquinin.claudecertcoach.data.StudyRepository
 import io.github.wazyquinin.claudecertcoach.domain.ExamEngine
 import io.github.wazyquinin.claudecertcoach.model.AnsweredRecord
@@ -29,6 +32,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -125,12 +130,18 @@ data class CoachUiState(
     val toastMessage: String? = null,
     val searchQuery: String = "",
     val searchHits: List<SearchHit> = emptyList(),
+    val audioState: AudioTutorUiState = AudioTutorUiState(),
 )
 
 class CoachViewModel(application: Application) : AndroidViewModel(application) {
 
     val repo = StudyRepository(application)
     private val syncManager = GitHubSyncManager(repo)
+    private val audioTutor = AudioTutorManager(
+        context = application,
+        onLessonFinished = { finishedId -> handleAudioLessonFinished(finishedId) },
+        onToast = { msg -> showToast(msg) },
+    )
 
     private val _ui = MutableStateFlow(CoachUiState())
     val ui: StateFlow<CoachUiState> = _ui.asStateFlow()
@@ -140,6 +151,15 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         refreshAll(initialBoot = true)
+        audioTutor.state
+            .onEach { a -> _ui.update { it.copy(audioState = a) } }
+            .launchIn(viewModelScope)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        timerJob?.cancel()
+        audioTutor.shutdown()
     }
 
     fun refreshAll(initialBoot: Boolean = false) {
@@ -955,4 +975,55 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
     }
+
+    // ---------- Offline Audio Tutor (Listen Mode) ----------
+    fun startLessonAudio(lessonId: String) {
+        val st = _ui.value
+        if (st.audioState.active && st.audioState.lessonId == lessonId && !st.audioState.isPlaylist) {
+            audioTutor.togglePlayPause()
+            return
+        }
+        val lesson = st.curriculum.lessons.find { it.id == lessonId } ?: return
+        val segments = AudioTutorEngine.buildLessonSegments(st.activeExam, lesson)
+        val title = "${lesson.id} ${ExamEngine.taskDisplayName(st.activeExam, lesson)}"
+        audioTutor.playSegments(
+            title = title,
+            lessonId = lesson.id,
+            isPlaylist = false,
+            segments = segments,
+        )
+    }
+
+    fun startCramAudio(domainFilter: Int? = null) {
+        val st = _ui.value
+        val segments = AudioTutorEngine.buildCramPlaylist(st.activeExam, st.curriculum.lessons, domainFilter)
+        val label = if (domainFilter == null) "${st.activeExam.id} Rules & Traps" else "${st.activeExam.id} Domain $domainFilter Rules"
+        audioTutor.playSegments(
+            title = label,
+            lessonId = null,
+            isPlaylist = true,
+            segments = segments,
+        )
+    }
+
+    private fun handleAudioLessonFinished(finishedId: String?) {
+        val st = _ui.value
+        val idx = st.curriculum.lessons.indexOfFirst { it.id == finishedId }
+        val next = if (idx >= 0) st.curriculum.lessons.getOrNull(idx + 1) else null
+        if (next != null) {
+            openLesson(next.id, 0)
+            startLessonAudio(next.id)
+        } else {
+            audioTutor.stop()
+            showToast("Finished listening through ${st.activeExam.id}.")
+        }
+    }
+
+    fun audioTogglePlay() = audioTutor.togglePlayPause()
+    fun audioPrev() = audioTutor.seekRelative(-1)
+    fun audioNext() = audioTutor.seekRelative(1)
+    fun audioCycleSpeed() = audioTutor.cycleSpeed()
+    fun audioToggleAutoNext() = audioTutor.toggleAutoNext()
+    fun audioCycleVoice() = audioTutor.cycleVoice()
+    fun audioStop() = audioTutor.stop()
 }

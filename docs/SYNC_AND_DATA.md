@@ -9,9 +9,9 @@ Both the Electron desktop app and the native Kotlin Android app persist data loc
 ## Local Storage Locations
 
 ### Desktop (`app.getPath('userData')` + Renderer `localStorage`)
-- **Windows:** `%APPDATA%\Claude Cert Coach Pro\`
-- **macOS:** `~/Library/Application Support/Claude Cert Coach Pro/`
-- **Linux:** `~/.config/Claude Cert Coach Pro/`
+- **Windows:** `%APPDATA%\Cert Coach Pro\` *(auto-migrates from legacy `Claude Cert Coach Pro`)*
+- **macOS:** `~/Library/Application Support/Cert Coach Pro/`
+- **Linux:** `~/.config/Cert Coach Pro/`
 
 ### Android (`context.filesDir`)
 - Stored privately in `/data/data/io.github.wazyquinin.claudecertcoach/files/`:

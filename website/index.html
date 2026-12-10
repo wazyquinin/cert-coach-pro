@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cert Coach Pro — Unofficial Study &amp; Exam Prep Companion</title>
+  <meta name="description" content="Independent, offline-first study companion for all 5 Claude certification tracks: 139 5-step guided lessons, 864 scenario &amp; quiz items, offline Listen Mode audio tutor, timed exam simulator, and live web app." />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="./site.css" />
+</head>
+<body>
+  <div class="disclaimer-bar" role="note">
+    <div class="wrap disclaimer-inner">
+      <span class="pill-unofficial">Unofficial</span>
+      <span>Independent study companion — <b>not affiliated with, endorsed by, or certified by Anthropic, PBC</b>. "Claude" and "Anthropic" are trademarks of Anthropic, PBC.</span>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="wrap nav-row">
+      <a class="brand" href="./">
+        <img src="./icon.svg" width="32" height="32" alt="Cert Coach Pro" />
+        <span>Cert Coach <b>Pro</b></span>
+        <span class="ver-chip">v2.3.0</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#tracks">Certifications</a>
+        <a href="#features">Features</a>
+        <a href="#listen">Listen Mode</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="https://github.com/wazyquinin/cert-coach-pro" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn-primary small" href="./app/">Open Web App →</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">100% Offline · Desktop, Native Android &amp; Browser</div>
+          <h1>Master all five Claude certification tracks — hands-on &amp; hands-free.</h1>
+          <p class="lead">
+            <b>Cert Coach Pro</b> is an open-source, offline-first study suite covering every task statement from
+            <b>Associate Foundations (Tier 1)</b> to <b>Architect Professional (Tier 5)</b> — with 139 guided 5-step lessons,
+            308 Scenario Labs, 556 quizzes, timed 120-minute exam simulations, and conversational <b>Listen Mode</b>.
+          </p>
+          <div class="cta-row">
+            <a class="btn-primary" href="./app/">Launch Live Web App →</a>
+            <a class="btn-secondary" href="https://github.com/wazyquinin/cert-coach-pro/releases/latest/download/CertCoachPro-2.3.0.apk">Android APK (v2.3.0)</a>
+            <a class="btn-ghost" href="https://github.com/wazyquinin/cert-coach-pro/releases/latest/download/CertCoachPro-2.3.0-x86_64.AppImage">Linux AppImage</a>
+          </div>
+          <div class="hero-meta">
+            <span>✓ 5 Certifications (Tier 1 → Tier 5)</span>
+            <span>✓ 139 Guided Lessons · 864 Offline Items</span>
+            <span>✓ Offline Audio Tutor + 3-Way Gist Sync</span>
+          </div>
+        </div>
+        <div class="hero-shot">
+          <img src="./screenshots/home.png" alt="Cert Coach Pro Desktop Dashboard" loading="eager" />
+        </div>
+      </div>
+    </section>
+
+    <section id="tracks" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="eyebrow">Ordered Easiest → Toughest</div>
+          <h2>Five certification tracks built into one offline workspace</h2>
+          <p class="muted">Click any certification to jump directly into its isolated curriculum, scenario labs, cram sheet, and simulator in the live web app.</p>
+        </div>
+        <div class="tracks-grid">
+          <article class="track-card">
+            <div class="track-top"><span class="tier">Tier 1 · Foundations</span><code>CCAO-F</code></div>
+            <h3>Associate – Foundations</h3>
+            <p class="muted">Business, ops, HR, PM, prompting workflows &amp; workplace adoption.</p>
+            <div class="track-stats"><span>6 domains</span><span>21 lessons</span><span>126 Qs · $99</span></div>
+            <a class="track-link" href="./app/?exam=CCAO-F">Open CCAO-F in Web App →</a>
+          </article>
+          <article class="track-card">
+            <div class="track-top"><span class="tier">Tier 2 · Foundations</span><code>CCDV-F</code></div>
+            <h3>Developer – Foundations</h3>
+            <p class="muted">Messages API, tool use, streaming, structured outputs, SDKs &amp; safety.</p>
+            <div class="track-stats"><span>8 domains</span><span>24 lessons</span><span>144 Qs · $125</span></div>
+            <a class="track-link" href="./app/?exam=CCDV-F">Open CCDV-F in Web App →</a>
+          </article>
+          <article class="track-card featured">
+            <div class="track-top"><span class="tier">Tier 3 · Foundations</span><code>CCAR-F</code></div>
+            <h3>Architect – Foundations</h3>
+            <p class="muted">Agentic loops, subagent orchestration, MCP, hooks, Claude Code &amp; CI/CD.</p>
+            <div class="track-stats"><span>5 domains</span><span>30 lessons</span><span>210 Qs · $125</span></div>
+            <a class="track-link" href="./app/?exam=CCAR-F">Open CCAR-F in Web App →</a>
+          </article>
+          <article class="track-card">
+            <div class="track-top"><span class="tier">Tier 4 · Professional</span><code>CCDV-P</code></div>
+            <h3>Developer – Professional</h3>
+            <p class="muted">Production reliability, evals, token economics, caching &amp; prompt security.</p>
+            <div class="track-stats"><span>8 domains</span><span>25 lessons</span><span>150 Qs · $175</span></div>
+            <a class="track-link" href="./app/?exam=CCDV-P">Open CCDV-P in Web App →</a>
+          </article>
+          <article class="track-card">
+            <div class="track-top"><span class="tier">Tier 5 · Professional</span><code>CCAR-P</code></div>
+            <h3>Architect – Professional</h3>
+            <p class="muted">Enterprise system architecture, quarantine boundaries, SRE &amp; scale.</p>
+            <div class="track-stats"><span>7 domains</span><span>39 lessons</span><span>234 Qs · $175</span></div>
+            <a class="track-link" href="./app/?exam=CCAR-P">Open CCAR-P in Web App →</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section alt">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="eyebrow">Built for Deep Retention</div>
+          <h2>Five-stage mastery pipeline on every device</h2>
+        </div>
+        <div class="feat-grid">
+          <div class="feat-card">
+            <h3>📖 139 Guided 5-Step Lessons</h3>
+            <p>Each task statement progresses through <b>Learn</b> (plain words, diagrams, deep dives, myths vs. facts), <b>Example</b> (Python / C# / TypeScript), <b>Playground</b> labs, <b>Revise</b> decision rules, and <b>Quiz</b>.</p>
+          </div>
+          <div class="feat-card">
+            <h3>🧪 308 Interactive Scenario Labs</h3>
+            <p>Step through realistic architectural trade-offs and watch mock agent/tool/hook execution traces reveal why distracting answers fail under production pressure.</p>
+          </div>
+          <div class="feat-card">
+            <h3>⏱️ Official Timed Exam Simulator</h3>
+            <p>Apportioned domain weights, 120-minute pacing clock, distractor strikethrough, question palette, pause mode, 100–1000 scaled scoring (720 pass), and one-click missed remediation.</p>
+          </div>
+          <div class="feat-card">
+            <h3>🔄 Cross-Device Three-Way Sync</h3>
+            <p>Sync completed lessons, flashcards, Leitner rule drills, personal notes, and custom question banks seamlessly across Desktop, Android, and Web via a private secret GitHub Gist.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="listen" class="section">
+      <div class="wrap listen-grid">
+        <div>
+          <div class="eyebrow">New in v2.3.0 · Audio Tutor</div>
+          <h2>Offline Listen Mode — hear every lesson like a personal tutor</h2>
+          <p class="muted">
+            Turn reading sessions into a commuter-ready audio course. Our script engine strips visual code fences and converts Markdown comparison tables and identifiers like <code>stop_reason</code>, <code>CLAUDE.md</code>, and <code>--json-schema</code> into clear spoken English.
+          </p>
+          <ul class="check-list">
+            <li><b>Native Android:</b> Uses your device's offline local/neural TTS voice with speed control (<code>0.85×–1.75×</code>), chapter skipping, auto-advance to next lesson, and Cram Rules playlist.</li>
+            <li><b>Desktop Electron:</b> Built-in one-click <b>Piper Neural ONNX Voice</b> (<code>en_US-lessac-medium</code>) stored locally in userData for warm human narration 100% offline.</li>
+            <li><b>Web App:</b> Instant playback through your browser's speech engine with chapter selector &amp; speed controls.</li>
+          </ul>
+        </div>
+        <div class="listen-card">
+          <div class="lc-head"><span>🎧 Audio Tutor</span><span class="lc-chip">Offline · 1.15×</span></div>
+          <div class="lc-title">1.1 Agentic loops</div>
+          <div class="lc-sub">Chapter 1/8 · Overview · Neural HD</div>
+          <div class="lc-bar"><i></i></div>
+          <p class="lc-quote">"Exam decision rule: inspect stop reason before terminating the agentic loop. Never parse free-text phrases like 'done' when structured tool_use blocks remain..."</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots" class="section alt">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="eyebrow">Desktop &amp; Native Kotlin Android</div>
+          <h2>Inspect the interface across light &amp; dark Atelier themes</h2>
+        </div>
+        <div class="shot-grid">
+          <figure><img src="./screenshots/learn.png" alt="Desktop Learn 5-step workspace" loading="lazy" /><figcaption>Desktop · 5-Step Guided Lesson &amp; Diagrams</figcaption></figure>
+          <figure><img src="./screenshots/progress-dark.png" alt="Desktop Dark Progress Dashboard" loading="lazy" /><figcaption>Desktop (Dark) · 4-Pillar Readiness &amp; Analytics</figcaption></figure>
+          <figure><img src="./screenshots/bank-dark.png" alt="Desktop Bank Browser" loading="lazy" /><figcaption>Desktop (Dark) · Offline Question Bank Browser</figcaption></figure>
+          <div class="phone-pair">
+            <figure class="phone"><img src="./screenshots/phone-home.png" alt="Native Kotlin Android Home Screen" loading="lazy" /><figcaption>Native Android · Readiness</figcaption></figure>
+            <figure class="phone"><img src="./screenshots/phone-learn.png" alt="Native Kotlin Android Lesson Screen" loading="lazy" /><figcaption>Native Android · Lesson</figcaption></figure>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <b>Cert Coach Pro</b> · MIT License · <a href="https://github.com/wazyquinin/cert-coach-pro">Source &amp; Docs on GitHub</a> · <a href="https://github.com/wazyquinin/cert-coach-pro/releases">All Releases</a>
+      </div>
+      <p class="muted tiny">
+        Disclaimer: Cert Coach Pro is an independent, unofficial study project and is not affiliated with, endorsed by, sponsored by, or certified by Anthropic, PBC.
+        "Claude" and "Anthropic" are trademarks or registered trademarks of Anthropic, PBC. All study guides, quizzes, scenarios, and explanations are independently authored educational content.
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

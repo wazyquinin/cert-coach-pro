@@ -22,11 +22,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
@@ -53,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.wazyquinin.claudecertcoach.R
+import io.github.wazyquinin.claudecertcoach.audio.AudioTutorUiState
 import io.github.wazyquinin.claudecertcoach.model.AppSettings
 import io.github.wazyquinin.claudecertcoach.model.ExamSpec
 import io.github.wazyquinin.claudecertcoach.model.SearchHit
@@ -97,7 +100,7 @@ fun AtelierTopBar(
                 ) {
                     Image(
                         painter = painterResource(R.drawable.ic_brand_mark),
-                        contentDescription = "Claude Cert Coach Pro",
+                        contentDescription = "Cert Coach Pro",
                         modifier = Modifier
                             .size(36.dp)
                             .clip(RoundedCornerShape(10.dp)),
@@ -592,6 +595,139 @@ fun GlobalSearchSheet(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AudioTutorMiniBar(
+    audio: AudioTutorUiState,
+    onTogglePlay: () -> Unit,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onCycleSpeed: () -> Unit,
+    onToggleAutoNext: () -> Unit,
+    onCycleVoice: () -> Unit,
+    onStop: () -> Unit,
+) {
+    if (!audio.active) return
+    val a = LocalAtelier.current
+    val seg = audio.currentSegment
+    val progress = if (audio.segments.isNotEmpty()) {
+        (audio.currentIndex + 1).toFloat() / audio.segments.size
+    } else 0f
+
+    Surface(
+        color = a.surface,
+        tonalElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column {
+            HorizontalDivider(color = a.border)
+            LinearProgressIndicator(
+                progress = { progress.coerceIn(0f, 1f) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp),
+                color = a.accent,
+                trackColor = a.surfaceMuted,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Surface(
+                    onClick = onCycleVoice,
+                    color = a.accentSoft,
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier.size(32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = AtelierIcons.Headphones,
+                            contentDescription = "Switch offline voice",
+                            tint = a.accent,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = audio.title.ifBlank { "Audio Tutor" },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = a.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = audio.error
+                            ?: "${audio.currentIndex + 1}/${audio.segments.size} · ${seg?.title ?: ""} · ${audio.voiceLabel}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (audio.error != null) a.danger else a.inkMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IconButton(onClick = onPrev, enabled = audio.currentIndex > 0, modifier = Modifier.size(32.dp)) {
+                    Icon(AtelierIcons.SkipPrev, contentDescription = "Previous", tint = a.ink, modifier = Modifier.size(18.dp))
+                }
+                Surface(
+                    onClick = onTogglePlay,
+                    color = a.accent,
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    Box(
+                        modifier = Modifier.size(34.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (audio.isPlaying) AtelierIcons.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (audio.isPlaying) "Pause" else "Play",
+                            tint = a.accentOn,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                IconButton(onClick = onNext, enabled = audio.currentIndex < audio.segments.lastIndex, modifier = Modifier.size(32.dp)) {
+                    Icon(AtelierIcons.SkipNext, contentDescription = "Next", tint = a.ink, modifier = Modifier.size(18.dp))
+                }
+                Surface(
+                    onClick = onCycleSpeed,
+                    color = a.surfaceMuted,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, a.border),
+                ) {
+                    Text(
+                        text = "${"%.2f".format(audio.speed).trimEnd('0').trimEnd('.')}×",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = a.ink,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                    )
+                }
+                if (!audio.isPlaylist) {
+                    Surface(
+                        onClick = onToggleAutoNext,
+                        color = if (audio.autoNextLesson) a.sageSoft else a.surfaceMuted,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, if (audio.autoNextLesson) a.sage else a.border),
+                    ) {
+                        Text(
+                            text = "Auto",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (audio.autoNextLesson) a.sage else a.inkMuted,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                IconButton(onClick = onStop, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = "Close audio tutor", tint = a.inkMuted, modifier = Modifier.size(16.dp))
                 }
             }
         }

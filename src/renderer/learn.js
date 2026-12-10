@@ -371,6 +371,7 @@ function renderOverview() {
         <h1>Learn ${esc(certName())} (${esc(certCode())}), one step at a time</h1>
         <p>${total} lessons, one for each task statement in the official outline. Each lesson walks you through 5 steps:</p>
         <div class="ov-steps">${STEPS.map(([, ic, n], i) => `<span><b>${i + 1}</b>${ic} ${n}</span>`).join('')}</div>
+        <div class="row wrap ov-actions"><button class="secondary small-btn" type="button" data-listen="overview">🎧 Listen to all decision rules</button></div>
         ${cont}${pathNextHtml()}
       </div>
     </div>
@@ -419,7 +420,7 @@ function renderLesson(id) {
     }
     <header class="lsn-head">
       <div class="chips"><span class="chip dom-chip">${(learn.path.find((p) => p.id === l.domain) || {}).icon || DOMAIN_ICON[l.domain] || '📘'} Domain ${l.domain} · ${DOMAIN_WEIGHT[l.domain]}%</span><span class="chip">Task ${esc(l.id)}</span><span class="chip read-chip"${read ? '' : ' hidden'}>✓ Read</span>
-        <span class="lsn-tools"><button class="ghost small-btn${lessonFlags().has(id) ? ' on' : ''}" data-act="flag">${flagLabel(lessonFlags().has(id))}</button><button class="ghost small-btn" data-act="focus">${focusLabel(getStore('learnFocus', false))}</button></span></div>
+        <span class="lsn-tools"><button class="ghost small-btn lsn-listen-btn" type="button" data-listen="lesson" data-lessonid="${esc(id)}">🎧 Listen</button><button class="ghost small-btn${lessonFlags().has(id) ? ' on' : ''}" data-act="flag">${flagLabel(lessonFlags().has(id))}</button><button class="ghost small-btn" data-act="focus">${focusLabel(getStore('learnFocus', false))}</button></span></div>
       <h1>${inline(l.title)}</h1>
       ${(l.scenarios || []).length ? `<div class="lsn-scen">Appears in: ${l.scenarios.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
     </header>
@@ -1289,7 +1290,7 @@ function renderCram() {
     <div class="crumbs"><a data-view="overview">${esc(certCode())}</a> <span>/</span> Exam cram sheet</div>
     <div class="row between wrap">
       <h1>🎯 Exam cram sheet</h1>
-      <div class="row wrap"><button class="secondary" data-act="print">🖨️ Print 1-page rules</button><button class="primary" data-act="print-full">🖨️ Print full cram + notes</button></div>
+      <div class="row wrap"><button class="secondary" type="button" data-listen="cram">🎧 Listen</button><button class="secondary" data-act="print">🖨️ Print 1-page rules</button><button class="primary" data-act="print-full">🖨️ Print full cram + notes</button></div>
     </div>
     <p class="muted">Final-hour review for <b>${esc(certName())} (${esc(certCode())})</b>: pacing target, official exam-day rules, your personal watchlist, and every decision rule.</p>
     <div class="facts">

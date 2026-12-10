@@ -286,6 +286,82 @@ object AtelierIcons {
         }
     }
 
+    val Headphones: ImageVector by lazy {
+        vector("AtelierHeadphones") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(4f, 14f)
+                verticalLineTo(12f)
+                arcTo(8f, 8f, 0f, false, true, 20f, 12f)
+                verticalLineTo(14f)
+                moveTo(4f, 14f)
+                horizontalLineTo(7f)
+                verticalLineTo(20f)
+                horizontalLineTo(5f)
+                arcTo(1f, 1f, 0f, false, true, 4f, 19f)
+                close()
+                moveTo(17f, 14f)
+                horizontalLineTo(20f)
+                verticalLineTo(19f)
+                arcTo(1f, 1f, 0f, false, true, 19f, 20f)
+                horizontalLineTo(17f)
+                close()
+            }
+        }
+    }
+
+    val SkipPrev: ImageVector by lazy {
+        vector("AtelierSkipPrev") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(6f, 5f)
+                verticalLineTo(19f)
+                moveTo(18f, 6f)
+                lineTo(10f, 12f)
+                lineTo(18f, 18f)
+                close()
+            }
+        }
+    }
+
+    val SkipNext: ImageVector by lazy {
+        vector("AtelierSkipNext") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(18f, 5f)
+                verticalLineTo(19f)
+                moveTo(6f, 6f)
+                lineTo(14f, 12f)
+                lineTo(6f, 18f)
+                close()
+            }
+        }
+    }
+
+    val StopSquare: ImageVector by lazy {
+        vector("AtelierStopSquare") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(6f, 6f)
+                horizontalLineTo(18f)
+                verticalLineTo(18f)
+                horizontalLineTo(6f)
+                close()
+            }
+        }
+    }
+
     private inline fun vector(
         name: String,
         block: ImageVector.Builder.() -> Unit,

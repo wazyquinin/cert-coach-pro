@@ -39,6 +39,10 @@ contextBridge.exposeInMainWorld('api', {
   syncFetch: (req) => ipcRenderer.invoke('sync:fetch', req),
   exportBackup: (payload) => ipcRenderer.invoke('backup:export', payload),
   importBackup: () => ipcRenderer.invoke('backup:import'),
+  ttsStatus: () => ipcRenderer.invoke('tts:status'),
+  ttsInstall: () => ipcRenderer.invoke('tts:install'),
+  ttsSynthesize: (text, speed) => ipcRenderer.invoke('tts:synthesize', { text, speed }),
+  ttsFallback: (text, speed) => ipcRenderer.invoke('tts:fallback', { text, speed }),
   send: (payload) => ipcRenderer.invoke('chat:send', payload),
   abort: (requestId) => ipcRenderer.invoke('chat:abort', requestId),
   onMessage: (cb) => {

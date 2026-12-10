@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Claude Cert Coach Pro</string>
-    <string name="title_activity_main">Claude Cert Coach Pro</string>
+    <string name="app_name">Cert Coach Pro</string>
+    <string name="title_activity_main">Cert Coach Pro</string>
     <string name="package_name">io.github.wazyquinin.claudecertcoach</string>
     <string name="custom_url_scheme">io.github.wazyquinin.claudecertcoach</string>
 </resources>

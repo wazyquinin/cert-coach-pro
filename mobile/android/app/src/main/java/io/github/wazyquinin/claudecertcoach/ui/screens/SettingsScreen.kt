@@ -81,7 +81,7 @@ fun SettingsScreen(
         item {
             Text("Settings", style = MaterialTheme.typography.headlineSmall, color = a.ink)
             Text(
-                text = "Native Kotlin companion v${BuildConfig.VERSION_NAME} · 100% offline · 5 exams, 139 lessons & exam simulator included.",
+                text = "Cert Coach Pro v${BuildConfig.VERSION_NAME} · Independent & unofficial · 100% offline · 5 exams, 139 lessons & Audio Tutor.",
                 style = MaterialTheme.typography.bodySmall,
                 color = a.inkMuted,
             )
@@ -495,6 +495,22 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+        }
+
+        item {
+            AtelierCard(containerColor = a.surfaceMuted.copy(alpha = 0.5f)) {
+                Text(
+                    text = "INDEPENDENT & UNOFFICIAL NOTICE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = a.accent,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Cert Coach Pro is an independent open-source educational project and is not affiliated with, endorsed by, sponsored by, or certified by Anthropic, PBC. \"Claude\" and \"Anthropic\" are trademarks of Anthropic, PBC. All lessons, practice questions, scenario labs, and explanations are original study material.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = a.inkMuted,
+                )
             }
         }
     }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -59,6 +60,7 @@ import io.github.wazyquinin.claudecertcoach.domain.ExamEngine
 import io.github.wazyquinin.claudecertcoach.model.Lesson
 import io.github.wazyquinin.claudecertcoach.ui.components.AtelierBadge
 import io.github.wazyquinin.claudecertcoach.ui.components.AtelierCard
+import io.github.wazyquinin.claudecertcoach.ui.components.AtelierIcons
 import io.github.wazyquinin.claudecertcoach.ui.components.CodeSnippetCard
 import io.github.wazyquinin.claudecertcoach.ui.components.InlineMarkdownText
 import io.github.wazyquinin.claudecertcoach.ui.components.LessonDiagramCard
@@ -228,6 +230,15 @@ private fun LearnOverviewBody(
                 style = MaterialTheme.typography.bodyMedium,
                 color = a.inkMuted,
             )
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { vm.startCramAudio(null) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(AtelierIcons.Headphones, contentDescription = null, tint = a.accent, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Listen to All Rules (Audio Tutor)", color = a.accent)
+            }
         }
 
         if (state.curriculum.primer.isNotEmpty()) {
@@ -500,16 +511,55 @@ private fun LessonReaderBody(
                         containerColor = dc.copy(alpha = 0.15f),
                         contentColor = dc,
                     )
-                    TextButton(
-                        onClick = { vm.toggleLessonRead(lesson.id) },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text(
-                            text = if (isRead) "✓ Completed" else "Mark complete",
-                            color = if (isRead) a.sage else a.accent,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                        val listeningHere = state.audioState.active && state.audioState.lessonId == lesson.id && !state.audioState.isPlaylist
+                        Surface(
+                            onClick = { vm.startLessonAudio(lesson.id) },
+                            color = if (listeningHere) a.accent else a.accentSoft,
+                            shape = RoundedCornerShape(999.dp),
+                            border = BorderStroke(1.dp, a.accent.copy(alpha = 0.55f)),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = AtelierIcons.Headphones,
+                                    contentDescription = "Listen offline",
+                                    tint = if (listeningHere) a.accentOn else a.accent,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = if (listeningHere && state.audioState.isPlaying) "Pause Audio" else if (listeningHere) "Resume Audio" else "Listen",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (listeningHere) a.accentOn else a.accent,
+                                )
+                            }
+                        }
+                        TextButton(
+                            onClick = { vm.toggleLessonRead(lesson.id) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = if (isRead) "✓ Completed" else "Mark complete",
+                                color = if (isRead) a.sage else a.accent,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
                     }
+                }
+                if (state.audioState.active && state.audioState.lessonId == lesson.id && !state.audioState.isPlaylist) {
+                    val curSeg = state.audioState.currentSegment
+                    Spacer(Modifier.height(6.dp))
+                    AtelierBadge(
+                        text = "🎧 ${if (state.audioState.isPlaying) "Speaking" else "Paused"}: ${curSeg?.title ?: ""} (${state.audioState.currentIndex + 1}/${state.audioState.segments.size})",
+                        containerColor = a.accentSoft,
+                        contentColor = a.accent,
+                    )
                 }
                 Text(
                     text = ExamEngine.taskDisplayName(exam, lesson),
@@ -1407,19 +1457,30 @@ private fun CramSheetBody(state: CoachUiState, vm: CoachViewModel) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Exam Cram Sheet", style = MaterialTheme.typography.headlineSmall, color = a.ink)
-                OutlinedButton(
-                    onClick = {
-                        val txt = ExamEngine.buildCramShareText(exam, state.curriculum, flags, notes)
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "${exam.id} Exam Cram Sheet")
-                            putExtra(Intent.EXTRA_TEXT, txt)
-                        }
-                        context.startActivity(Intent.createChooser(intent, "Share Cram Sheet"))
-                    },
-                ) {
-                    Text("Share")
+                Text("Exam Cram Sheet", style = MaterialTheme.typography.headlineSmall, color = a.ink, modifier = Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { vm.startCramAudio(domFilter) },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Icon(AtelierIcons.Headphones, contentDescription = null, tint = a.accent, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Listen", color = a.accent)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val txt = ExamEngine.buildCramShareText(exam, state.curriculum, flags, notes)
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "${exam.id} Exam Cram Sheet")
+                                putExtra(Intent.EXTRA_TEXT, txt)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Share Cram Sheet"))
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text("Share")
+                    }
                 }
             }
             Text(

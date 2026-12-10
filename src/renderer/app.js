@@ -711,7 +711,7 @@ function fillSettingsForm() {
   const writeVersionInfo = (i) => {
     if (!i || !$('#versionInfo')) return;
     const bank = i.bankVersion && i.builtInCount ? ` · Question bank v${i.bankVersion} (${i.builtInCount} built-in questions)` : '';
-    $('#versionInfo').textContent = `Claude Cert Coach Pro v${i.appVersion}${bank}${i.guide ? ` · Follows ${i.guide}` : ''}`;
+    $('#versionInfo').textContent = `Cert Coach Pro v${i.appVersion} (Independent & Unofficial)${bank}${i.guide ? ` · Follows ${i.guide}` : ''}`;
   };
   if (appInfoCache) writeVersionInfo(appInfoCache);
   else window.api.appInfo().then((i) => writeVersionInfo((appInfoCache = i)));

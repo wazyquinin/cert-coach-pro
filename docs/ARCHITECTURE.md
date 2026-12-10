@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-This document explains how **Claude Cert Coach Pro** shares one canonical dataset across its Electron desktop application and its native Kotlin/Jetpack Compose Android companion while preserving offline autonomy, clean process isolation, and cross-device sync compatibility.
+This document explains how **Cert Coach Pro** (an independent, unofficial study companion) shares one canonical dataset across its Electron desktop application, native Kotlin/Jetpack Compose Android companion, and GitHub Pages Web App while preserving offline autonomy, clean process isolation, and cross-device sync compatibility.
 
 ---
 

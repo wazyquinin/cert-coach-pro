@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [2.3.0] - 2026-12-10
+
+### Added
+- **Rebrand to Cert Coach Pro & Repository Relocation**: Renamed project and public repository from `claudecodecertificate` to [`cert-coach-pro`](https://github.com/wazyquinin/cert-coach-pro) with automatic Electron `userData` migration and preserved Android `applicationId` (`io.github.wazyquinin.claudecertcoach`) for seamless in-place updates.
+- **Explicit Non-Affiliation & Trademark Disclaimers**: Added an `Unofficial` header badge and clear non-affiliation notices across Desktop, Native Android, GitHub Pages Website, Web App, and README/docs confirming the app is an independent educational companion not affiliated with, endorsed by, or certified by Anthropic, PBC.
+- **Offline Listen Mode ("Conversational Audio Tutor")**:
+  - **Native Android (`AudioTutorEngine.kt`, `AudioTutorManager.kt`)**: Conversational audio tutor across all 139 lessons and Cram Rule playlists using local offline English neural TTS voices with playback speed (`0.85×–1.75×`), chapter seek, voice switcher, auto-next lesson, and a docked `AudioTutorMiniBar`.
+  - **Desktop Electron (`src/tts-engine.js`, `src/renderer/listen.js`)**: One-click downloadable **Piper Neural ONNX TTS** (`en_US-lessac-medium`, local inside `userData/piper/`) with background pre-fetching plus instant OS speech / `espeak-ng` fallback.
+- **GitHub Pages Landing Website + Live Web Study App**: Built `website/`, `scripts/build-website.cjs`, and `.github/workflows/pages.yml` deploying both the product portal and a full client-side Web App (`/app/`) supporting all 5 certifications, 139 lessons, 864 quiz/lab items, and browser Listen Mode.
+
+---
+
 ## [2.2.2] - 2026-12-10
 
 ### Added

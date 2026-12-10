@@ -398,4 +398,30 @@ class GitHubSyncManager(private val repo: StudyRepository) {
             message = if (changedLocal) "Synced & pulled updates from GitHub Gist." else "Synced cleanly with GitHub Gist.",
         )
     }
+
+    suspend fun resetCloudAndLocal(): SyncOutcome = withContext(Dispatchers.IO) {
+        val meta = repo.getSyncMeta()
+        if (meta.token.isBlank()) throw IOException("Not connected to GitHub.")
+
+        val gistId = meta.gistId.ifBlank { findSyncGist(meta.token) }
+        repo.wipeAllSyncedData()
+        val emptyFiles = mapOf(
+            "history.json" to JsonArray(emptyList()),
+            "questions.json" to JsonArray(emptyList()),
+            "question-bank.json" to JsonArray(emptyList()),
+        )
+        val cleanStore = repo.readStoreMap()
+        val finalGistId = writeRemoteGist(gistId, meta.token, emptyFiles, cleanStore)
+        val nextMeta = meta.copy(
+            gistId = finalGistId,
+            lastSync = Instant.now().toString(),
+            baseFiles = emptyFiles,
+            baseStore = cleanStore,
+        )
+        repo.saveSyncMeta(nextMeta)
+        SyncOutcome(
+            meta = nextMeta,
+            message = "Cloud sync gist and local progress reset cleanly.",
+        )
+    }
 }

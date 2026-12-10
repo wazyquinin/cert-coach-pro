@@ -20,8 +20,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
 import java.io.File
 import java.io.InputStream
 import java.time.Instant
@@ -49,6 +51,7 @@ class StudyRepository(
             "lessonFlags",
             "lastLesson",
             "lessonNotes",
+            "examDate",
         )
         private val SYNC_STORE_KEY_REGEX = Regex(
             "^((lessonsRead|lessonStep|quizScores|labScores|drillBoxes|flashBoxes|handsOn|lessonFlags|lastLesson|lessonNotes|examDate|savedQs)(:.+)?|learnFocus|quickRead|dailyGoal|codeLang)$"
@@ -195,8 +198,12 @@ class StudyRepository(
             lessonFlags = decode(m[storeKey("lessonFlags", examId)], emptySet()) {
                 json.decodeFromJsonElement<List<String>>(it).toSet()
             },
-            lastLesson = decode(m[storeKey("lastLesson", examId)], "") {
-                json.decodeFromJsonElement<String>(it)
+            lastLesson = decode(m[storeKey("lastLesson", examId)], "") { el ->
+                when (el) {
+                    is JsonObject -> (el["id"] as? JsonPrimitive)?.content ?: ""
+                    is JsonPrimitive -> el.content
+                    else -> ""
+                }
             },
             lessonNotes = decode(m[storeKey("lessonNotes", examId)], emptyMap()) {
                 json.decodeFromJsonElement(it)
@@ -222,11 +229,24 @@ class StudyRepository(
         val cur = readStoreTyped<Map<String, Int>>(k) { emptyMap() }.toMutableMap()
         cur[lessonId] = step
         writeStoreTyped(k, cur)
-        writeStoreTyped(storeKey("lastLesson", examId), lessonId)
+        writeStoreValue(
+            storeKey("lastLesson", examId),
+            buildJsonObject {
+                put("id", lessonId)
+                put("step", step)
+            },
+        )
     }
 
     fun setLastLesson(examId: String, lessonId: String) {
-        writeStoreTyped(storeKey("lastLesson", examId), lessonId)
+        val step = readStoreTyped<Map<String, Int>>(storeKey("lessonStep", examId)) { emptyMap() }[lessonId] ?: 0
+        writeStoreValue(
+            storeKey("lastLesson", examId),
+            buildJsonObject {
+                put("id", lessonId)
+                put("step", step)
+            },
+        )
     }
 
     fun toggleLessonFlag(examId: String, lessonId: String) {
@@ -290,7 +310,15 @@ class StudyRepository(
     }
 
     fun setExamDate(examId: String, date: String) {
-        writeStoreTyped(storeKey("examDate", examId), date.trim())
+        val clean = date.trim()
+        val k = storeKey("examDate", examId)
+        if (clean.isEmpty()) {
+            val map = readStoreMap()
+            map.remove(k)
+            writeStoreMap(map)
+        } else {
+            writeStoreTyped(k, clean)
+        }
     }
 
     fun toggleSavedQuestion(examId: String, questionId: String) {
@@ -312,6 +340,21 @@ class StudyRepository(
         val qs = readAllAnswered().filter { it.exam != examId }
         writeFile("questions.json", qs)
         clearExamSim(examId)
+    }
+
+    fun wipeAllSyncedData() {
+        val map = readStoreMap()
+        val keep = linkedMapOf<String, JsonElement>()
+        map["codeLang"]?.let { keep["codeLang"] = it }
+        map["dailyGoal"]?.let { keep["dailyGoal"] = it }
+        writeStoreMap(keep)
+        writeFile("history.json", emptyList<HistoryEntry>())
+        writeFile("questions.json", emptyList<AnsweredRecord>())
+        writeFile("question-bank.json", emptyList<PracticeQuestion>())
+        synchronized(lock) {
+            filesDir.listFiles { _, name -> name.startsWith("exam_sim_") && name.endsWith(".json") }
+                ?.forEach { it.delete() }
+        }
     }
 
     // ---------- History, Answered Questions, Custom Bank ----------

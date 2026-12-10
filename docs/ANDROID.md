@@ -15,7 +15,7 @@ Starting in **v2.2.0**, the Android companion (`io.github.wazyquinin.claudecertc
 | **Kotlin & Compiler Plugins** | `2.4.21` (`org.jetbrains.kotlin.plugin.compose`, `org.jetbrains.kotlin.plugin.serialization`) |
 | **Jetpack Compose BOM** | `2026.09.00` (Material 3, Foundation, Animation, UI) |
 | **Coroutines & Serialization** | `kotlinx-coroutines-android:1.11.0`, `kotlinx-serialization-json:1.13.0` |
-| **SDK Levels** | `compileSdk = 37`, `minSdk = 26`, `targetSdk = 36`, `versionCode = 3`, `versionName = "2.2.0"` |
+| **SDK Levels** | `compileSdk = 37`, `minSdk = 26`, `targetSdk = 36`, `versionCode = 4`, `versionName = "2.2.1"` |
 | **Java Target** | JDK 21 (`JavaVersion.VERSION_21`) |
 
 ---
@@ -99,4 +99,4 @@ adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk
 If upgrading from a pre-v2.2.0 Capacitor APK signed with a different debug keystore:
 1. Open the old app → **Settings → Sync → Download backup** (or push to GitHub Gist).
 2. Uninstall the old app.
-3. Install `ClaudeCertCoachPro-2.2.0.apk` (`versionCode = 3`) and restore your backup or reconnect Gist Sync.
+3. Install `ClaudeCertCoachPro-2.2.1.apk` (`versionCode = 4`) and restore your backup or reconnect Gist Sync.

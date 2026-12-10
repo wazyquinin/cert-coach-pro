@@ -34,8 +34,10 @@ flowchart TD
     M -->|"Changed remotely or new"| AR["PATCH Secret Gist & Save Base"]
 ```
 
-### Authentication
+### Authentication & Cloud Reset
 Both platforms use **GitHub OAuth Device Flow** (`client_id`: `Ov23liAvi7Qt5S8Iqlp3`, scope: `gist` only). Tokens are never uploaded into the gist payload.
+
+To wipe old synced data cleanly across devices (so an older secret gist does not re-populate a freshly connected device), use **Settings → Sync → Reset Cloud Gist** (**Reset Cloud Gist & Local Data** on Android), which clears local progress across all 5 certifications and overwrites `claude-cert-coach-sync.json` with an empty state.
 
 ### Merge Semantics
 1. **Per-exam store (`SYNC_STORE` keys)**:

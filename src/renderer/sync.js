@@ -260,13 +260,44 @@ function renderSync() {
       <div class="row"><button id="syncOpen">Open GitHub again</button><button class="ghost" id="syncCancel">Cancel</button></div>`;
   } else if (st.connected) {
     body.innerHTML = `<div class="sync-row"><div>Connected as <b>@${esc(st.login || 'GitHub')}</b><div class="muted small">Last synced ${st.lastSync ? syncAgo(st.lastSync) : 'never'}. Syncs on open, when you come back to the app, and every minute.</div></div>
-      <div class="row"><button id="syncRun"${SYNC.running ? ' disabled' : ''}>Sync now</button><button class="ghost" id="syncOff">Disconnect</button></div></div>`;
+      <div class="row wrap"><button id="syncRun"${SYNC.running ? ' disabled' : ''}>Sync now</button><button class="ghost" id="syncReset"${SYNC.running ? ' disabled' : ''}>Reset cloud gist</button><button class="ghost" id="syncOff">Disconnect</button></div></div>`;
   } else {
     body.innerHTML = `<button class="primary" id="syncConnect">Connect GitHub</button>`;
   }
   const msg = document.getElementById('syncMsg');
   msg.textContent = SYNC.msg;
   msg.className = SYNC.msg ? 'msg err' : 'msg';
+}
+async function resetCloudSync() {
+  if (SYNC.running) return;
+  if (!confirm('Reset your GitHub sync gist and clear all synced progress, notes, exam dates, history and custom banks across all 5 exams on this device? This cannot be undone.')) return;
+  const st = await ipc.syncGet();
+  if (!st.connected) return;
+  SYNC.running = Promise.resolve();
+  SYNC.msg = 'Resetting cloud gist…';
+  renderSync();
+  try {
+    const id = await writeGist(st.gistId || (await findGist()), { files: { 'history.json': [], 'questions.json': [], 'question-bank.json': [] }, store: {} });
+    const progressRe = /^((lessonsRead|lessonStep|quizScores|labScores|drillBoxes|flashBoxes|handsOn|lessonFlags|lastLesson|lessonNotes|examDate|savedQs)(:.+)?)$/;
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && progressRe.test(k)) localStorage.removeItem(k);
+    }
+    const existing = await ipc.syncFiles();
+    const wipedFiles = { 'history.json': [], 'questions.json': [], 'question-bank.json': [] };
+    for (const k of Object.keys(existing || {})) if (k.startsWith('lessons-')) wipedFiles[k] = {};
+    await ipc.syncApply(wipedFiles);
+    const emptyBase = { files: { 'history.json': [], 'questions.json': [], 'question-bank.json': [] }, store: {} };
+    SYNC.state = await ipc.syncSet({ gistId: id, base: emptyBase, lastSync: new Date().toISOString() });
+    SYNC.msg = '';
+    toast('✓ Cloud gist and local study data reset.');
+    syncReload();
+  } catch (err) {
+    SYNC.msg = err.message || 'Could not reset cloud gist.';
+  } finally {
+    SYNC.running = null;
+    renderSync();
+  }
 }
 document.getElementById('set-sync')?.addEventListener('click', async (e) => {
   const id = e.target.closest('button')?.id;
@@ -281,6 +312,7 @@ document.getElementById('set-sync')?.addEventListener('click', async (e) => {
     SYNC.device = null;
     renderSync();
   } else if (id === 'syncRun') syncNow(true);
+  else if (id === 'syncReset') resetCloudSync();
   else if (id === 'syncOff') {
     SYNC.state = await ipc.syncDisconnect();
     SYNC.msg = '';

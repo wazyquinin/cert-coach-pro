@@ -254,6 +254,7 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
     fun setExamDate(date: String) {
         repo.setExamDate(_ui.value.activeExam.id, date)
         refreshAll()
+        if (_ui.value.syncMeta.token.isNotBlank() && !_ui.value.syncBusy) syncNow()
     }
 
     fun updateSearchQuery(query: String) {
@@ -847,6 +848,41 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
         repo.resetProgressForExam(exId)
         refreshAll()
         showToast("Reset progress for $exId.")
+        if (_ui.value.syncMeta.token.isNotBlank() && !_ui.value.syncBusy) syncNow()
+    }
+
+    fun wipeAllLocalData() {
+        repo.wipeAllSyncedData()
+        refreshAll()
+        showToast("All local study data reset.")
+        if (_ui.value.syncMeta.token.isNotBlank() && !_ui.value.syncBusy) syncNow()
+    }
+
+    fun resetCloudAndLocalData() {
+        if (_ui.value.syncBusy) return
+        viewModelScope.launch {
+            _ui.update { it.copy(syncBusy = true, syncMessage = "Resetting cloud sync gist...") }
+            runCatching {
+                syncManager.resetCloudAndLocal()
+            }.onSuccess { outcome ->
+                refreshAll()
+                _ui.update {
+                    it.copy(
+                        syncMeta = outcome.meta,
+                        syncBusy = false,
+                        syncMessage = outcome.message,
+                        toastMessage = "Cloud sync gist & local data reset.",
+                    )
+                }
+            }.onFailure { err ->
+                _ui.update {
+                    it.copy(
+                        syncBusy = false,
+                        syncMessage = err.message ?: "Reset failed.",
+                    )
+                }
+            }
+        }
     }
 
     // ---------- GitHub Gist Sync ----------

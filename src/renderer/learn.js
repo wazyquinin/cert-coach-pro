@@ -48,8 +48,8 @@ function setRead(id, on) {
   setStore(readKey(), [...s]);
 }
 const quizScores = () => getStore(examStoreKey('quizScores'), {});
-// Called by Reset history (app.js): clears curriculum progress and lesson notes for the active exam, keeping settings.
-const LEARN_PROGRESS_KEYS = ['lessonsRead', 'lessonStep', 'quizScores', 'labScores', 'drillBoxes', 'flashBoxes', 'handsOn', 'lessonFlags', 'lastLesson', 'lessonNotes'];
+// Called by Reset history (app.js): clears curriculum progress, lesson notes and exam date for the active exam, keeping settings.
+const LEARN_PROGRESS_KEYS = ['lessonsRead', 'lessonStep', 'quizScores', 'labScores', 'drillBoxes', 'flashBoxes', 'handsOn', 'lessonFlags', 'lastLesson', 'lessonNotes', 'examDate'];
 function resetLearnProgress() {
   for (const k of LEARN_PROGRESS_KEYS) {
     try {
@@ -1752,7 +1752,13 @@ $('#screen-learn').addEventListener('click', (e) => {
   if (d.act === 'print') return printSheet('rules');
   if (d.act === 'print-full') return printSheet('full');
   if (d.act === 'mock') return startExam();
-  if (d.act === 'clear-date') return (learn.prevDate = getStore(examStoreKey('examDate'), '')), (learn.cal = null), (learn.calOpen = true), setStore(examStoreKey('examDate'), ''), renderOverview();
+  if (d.act === 'clear-date') {
+    learn.prevDate = getStore(examStoreKey('examDate'), '');
+    learn.cal = null;
+    learn.calOpen = true;
+    try { localStorage.removeItem(examStoreKey('examDate')); } catch {}
+    return renderOverview();
+  }
   if (d.act === 'set-date') return saveExamDate();
   if (d.act === 'cal-open') return (learn.calOpen = true), renderOverview();
   if (d.act === 'flag') {

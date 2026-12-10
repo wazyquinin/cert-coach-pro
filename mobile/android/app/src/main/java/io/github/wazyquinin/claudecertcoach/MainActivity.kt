@@ -173,7 +173,7 @@ class MainActivity : ComponentActivity() {
                                         onStartFullExam = { vm.startNewExamSimulation() },
                                         onResumeExam = { vm.resumeExamSimulation() },
                                         onDiscardExam = { vm.discardSavedExamSimulation() },
-                                        onOpenSettingsExam = { vm.selectTab(MainTab.SETTINGS) },
+                                        onSetExamDate = { vm.setExamDate(it) },
                                         onPracticeTask = { tid -> vm.startPractice(PracticeMode.DOMAIN, taskOnly = tid) },
                                     )
                                     MainTab.LEARN -> LearnScreen(state = state, vm = vm)

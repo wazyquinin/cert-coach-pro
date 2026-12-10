@@ -220,4 +220,47 @@ class NativeAppVerificationTest {
             tmpDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun syncResetExamDateDeletionAndDesktopLastLessonObjectWork() {
+        val (repo, tmpDir) = openRepo()
+        try {
+            // Desktop lastLesson object {"id":"3.1","step":2} decodes cleanly
+            val seeded = repo.readStoreMap()
+            seeded["lastLesson"] = JsonObject(mapOf("id" to JsonPrimitive("3.1"), "step" to JsonPrimitive(2)))
+            seeded["examDate"] = JsonPrimitive("2026-11-30")
+            repo.writeStoreMap(seeded)
+            assertEquals("3.1", repo.getProgress("CCAR-F").lastLesson)
+            assertEquals("2026-11-30", repo.getProgress("CCAR-F").examDate)
+
+            // Clearing examDate removes key so 3-way merge propagates deletion to remote
+            val baseStore = repo.readStoreMap().toMap()
+            repo.setExamDate("CCAR-F", "")
+            assertFalse("examDate" in repo.readStoreMap())
+            val merged = GitHubSyncManager.mergeStore(baseStore, repo.readStoreMap(), baseStore)
+            assertFalse("examDate" in merged)
+
+            // resetProgressForExam clears examDate too
+            repo.setExamDate("CCDV-F", "2027-01-14")
+            repo.setLessonRead("CCDV-F", "1.1", true)
+            repo.resetProgressForExam("CCDV-F")
+            assertEquals("", repo.getProgress("CCDV-F").examDate)
+            assertTrue(repo.getProgress("CCDV-F").lessonsRead.isEmpty())
+
+            // wipeAllSyncedData clears all exams & files while preserving dailyGoal / codeLang
+            repo.saveSettings { it.copy(codeLang = "typescript", dailyGoal = 30) }
+            repo.setExamDate("CCAO-F", "2027-02-01")
+            repo.setLessonNote("CCAR-F", "1.1", "note")
+            repo.wipeAllSyncedData()
+            assertEquals("", repo.getProgress("CCAO-F").examDate)
+            assertTrue(repo.getProgress("CCAR-F").lessonNotes.isEmpty())
+            assertTrue(repo.readAllHistory().isEmpty())
+            assertTrue(repo.readAllAnswered().isEmpty())
+            assertTrue(repo.readAllCustomBank().isEmpty())
+            assertEquals("typescript", repo.getSettings().codeLang)
+            assertEquals(30, repo.getSettings().dailyGoal)
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
 }

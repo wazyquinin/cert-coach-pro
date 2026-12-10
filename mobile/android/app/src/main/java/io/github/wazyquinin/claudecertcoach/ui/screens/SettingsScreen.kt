@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -272,6 +274,12 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f),
                             )
                             Button(onClick = { vm.setExamDate(dateInput) }) { Text("Save") }
+                            if (dateInput.isNotBlank() || state.progress.examDate.isNotBlank()) {
+                                OutlinedButton(onClick = {
+                                    dateInput = ""
+                                    vm.setExamDate("")
+                                }) { Text("Clear") }
+                            }
                         }
                     }
                 }
@@ -281,6 +289,9 @@ fun SettingsScreen(
                 item {
                     val connected = state.syncMeta.token.isNotBlank()
                     val flow = state.deviceFlow
+                    var confirmCloudReset by remember { mutableStateOf(false) }
+                    var confirmLocalWipe by remember { mutableStateOf(false) }
+
                     AtelierCard {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("GitHub Gist Sync", style = MaterialTheme.typography.titleMedium, color = a.ink)
@@ -343,11 +354,52 @@ fun SettingsScreen(
                                 ) { Text(if (state.syncBusy) "Syncing..." else "Sync Now") }
                                 OutlinedButton(onClick = { vm.disconnectGitHub() }) { Text("Disconnect") }
                             }
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = { confirmCloudReset = true },
+                                enabled = !state.syncBusy,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Reset Cloud Gist & Local Data", color = a.danger)
+                            }
                         }
                     }
-                }
 
-                item {
+                    if (confirmCloudReset) {
+                        AlertDialog(
+                            onDismissRequest = { confirmCloudReset = false },
+                            title = { Text("Reset Cloud Gist & Local Data?") },
+                            text = { Text("This clears all study progress, notes, exam dates, history, and custom banks across all 5 exams locally and overwrites your remote GitHub sync gist cleanly so old v1/v2.0 data won't sync back.") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    confirmCloudReset = false
+                                    vm.resetCloudAndLocalData()
+                                }) { Text("Reset Cloud & Local", color = a.danger) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { confirmCloudReset = false }) { Text("Cancel") }
+                            },
+                        )
+                    }
+
+                    if (confirmLocalWipe) {
+                        AlertDialog(
+                            onDismissRequest = { confirmLocalWipe = false },
+                            title = { Text("Reset All Local Study Data?") },
+                            text = { Text("Clears all lessons, quizzes, notes, exam dates, history, and custom banks across all 5 exams on this device (and syncs deletions if connected to GitHub).") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    confirmLocalWipe = false
+                                    vm.wipeAllLocalData()
+                                }) { Text("Reset All", color = a.danger) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { confirmLocalWipe = false }) { Text("Cancel") }
+                            },
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
                     AtelierCard {
                         Text("Offline File Backup", style = MaterialTheme.typography.titleMedium, color = a.ink)
                         Spacer(Modifier.height(4.dp))
@@ -367,6 +419,13 @@ fun SettingsScreen(
                                 onClick = onImportBackup,
                                 modifier = Modifier.weight(1f),
                             ) { Text("Restore Backup") }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { confirmLocalWipe = true },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Reset All Local Data (All 5 Exams)", color = a.danger)
                         }
                     }
                 }

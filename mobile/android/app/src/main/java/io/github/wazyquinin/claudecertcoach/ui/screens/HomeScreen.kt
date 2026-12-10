@@ -19,16 +19,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import java.time.LocalDate
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,7 +61,7 @@ fun HomeScreen(
     onStartFullExam: () -> Unit,
     onResumeExam: () -> Unit,
     onDiscardExam: () -> Unit,
-    onOpenSettingsExam: () -> Unit,
+    onSetExamDate: (String) -> Unit,
     onPracticeTask: (String) -> Unit,
 ) {
     val a = LocalAtelier.current
@@ -65,6 +71,7 @@ fun HomeScreen(
         ?: state.curriculum.lessons.firstOrNull { it.id !in state.progress.lessonsRead }
         ?: state.curriculum.lessons.firstOrNull()
     val daysLeft = ExamEngine.daysUntilExam(state.progress.examDate)
+    var showExamDateDialog by remember { mutableStateOf(false) }
     val animPct by animateFloatAsState(
         targetValue = (r.overallPct / 100f).coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 550),
@@ -117,23 +124,36 @@ fun HomeScreen(
                         containerColor = a.accentSoft,
                         contentColor = a.accent,
                     )
-                    if (daysLeft != null) {
-                        AtelierBadge(
-                            text = when {
-                                daysLeft > 0 -> "$daysLeft d to exam"
-                                daysLeft == 0L -> "Exam day!"
-                                else -> "Exam passed"
-                            },
-                            containerColor = a.sageSoft,
-                            contentColor = a.sage,
+                    val badgeText = when {
+                        daysLeft == null -> "Set exam date"
+                        daysLeft > 0 -> "$daysLeft d to exam"
+                        daysLeft == 0L -> "Exam day!"
+                        else -> "Date passed · Update"
+                    }
+                    val badgeBg = when {
+                        daysLeft == null -> a.surfaceMuted
+                        daysLeft > 0 -> a.sageSoft
+                        daysLeft == 0L -> a.accentSoft
+                        else -> a.amberSoft
+                    }
+                    val badgeFg = when {
+                        daysLeft == null -> a.inkMuted
+                        daysLeft > 0 -> a.sage
+                        daysLeft == 0L -> a.accent
+                        else -> a.amber
+                    }
+                    Surface(
+                        onClick = { showExamDateDialog = true },
+                        color = badgeBg,
+                        shape = RoundedCornerShape(999.dp),
+                    ) {
+                        Text(
+                            text = badgeText,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = badgeFg,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         )
-                    } else {
-                        TextButton(
-                            onClick = onOpenSettingsExam,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        ) {
-                            Text("Set exam date", style = MaterialTheme.typography.labelMedium, color = a.inkMuted)
-                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -388,6 +408,67 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showExamDateDialog) {
+        var draftDate by remember(state.progress.examDate) {
+            mutableStateOf(state.progress.examDate)
+        }
+        AlertDialog(
+            onDismissRequest = { showExamDateDialog = false },
+            title = { Text("Target Exam Date (${exam.id})") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Enter YYYY-MM-DD or pick a quick preset. Clear it to remove the countdown.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = a.inkMuted,
+                    )
+                    OutlinedTextField(
+                        value = draftDate,
+                        onValueChange = { draftDate = it },
+                        placeholder = { Text("2027-01-15") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(14L to "+14d", 30L to "+30d", 60L to "+60d", 90L to "+90d").forEach { (days, label) ->
+                            Surface(
+                                onClick = { draftDate = LocalDate.now().plusDays(days).toString() },
+                                color = a.surfaceMuted,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, a.border),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 6.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(label, style = MaterialTheme.typography.labelMedium, color = a.ink)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSetExamDate(draftDate.trim())
+                    showExamDateDialog = false
+                }) { Text("Save", color = a.accent) }
+            },
+            dismissButton = {
+                Row {
+                    if (state.progress.examDate.isNotBlank() || draftDate.isNotBlank()) {
+                        TextButton(onClick = {
+                            onSetExamDate("")
+                            showExamDateDialog = false
+                        }) { Text("Clear Date", color = a.danger) }
+                    }
+                    TextButton(onClick = { showExamDateDialog = false }) { Text("Cancel") }
+                }
+            },
+        )
     }
 }
 

@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [2.2.1] - 2026-12-10
+
+### Added
+- **Cloud Gist & All-Data Reset Controls**: Added **Reset Cloud Gist & Local Data** (and **Reset All Local Data**) in Android **Settings → Sync & Backup** and **Reset cloud gist** in Desktop **Settings → Sync** so learners can cleanly wipe older synced gists instead of merging stale data back on reconnect.
+- **Inline Exam-Date Editor on Android Home**: Tapping the Home exam-date pill opens a dialog with `YYYY-MM-DD` input, `+14d` / `+30d` / `+60d` / `+90d` presets, **Save**, and **Clear Date**.
+
+### Fixed
+- **Past Exam-Date Badge**: Replaced the misleading green `"Exam passed"` badge in Android `HomeScreen` when a target date is in the past with an amber tappable `"Date passed · Update"` chip.
+- **Sync & Reset Compatibility**: Included `examDate` in per-exam resets on both Desktop and Android, deleted empty `examDate` keys instead of writing `""` so 3-way merge propagates date removals, and decoded Desktop `lastLesson` `{id, step}` objects cleanly in `StudyRepository.kt`.
+
+---
+
 ## [2.2.0] - 2026-12-10
 
 ### Added

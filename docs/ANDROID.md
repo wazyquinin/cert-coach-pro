@@ -15,7 +15,7 @@ Starting in **v2.2.0**, the Android companion (`io.github.wazyquinin.claudecertc
 | **Kotlin & Compiler Plugins** | `2.4.21` (`org.jetbrains.kotlin.plugin.compose`, `org.jetbrains.kotlin.plugin.serialization`) |
 | **Jetpack Compose BOM** | `2026.09.00` (Material 3, Foundation, Animation, UI) |
 | **Coroutines & Serialization** | `kotlinx-coroutines-android:1.11.0`, `kotlinx-serialization-json:1.13.0` |
-| **SDK Levels** | `compileSdk = 37`, `minSdk = 26`, `targetSdk = 36`, `versionCode = 4`, `versionName = "2.2.1"` |
+| **SDK Levels** | `compileSdk = 37`, `minSdk = 26`, `targetSdk = 36`, `versionCode = 5`, `versionName = "2.2.2"` |
 | **Java Target** | JDK 21 (`JavaVersion.VERSION_21`) |
 
 ---
@@ -51,9 +51,10 @@ mobile/android/app/src/main/java/io/github/wazyquinin/claudecertcoach/
 └── ui/
     ├── theme/AtelierTheme.kt        Light/Dark Atelier palettes, Sans/Serif typography & UI scale
     ├── components/
+    │   ├── AtelierDatePickerDialog.kt Native Material 3 DatePickerDialog with quick presets & Clear/Save
     │   ├── AtelierIcons.kt          Vector icons with zero material-icons-extended bloat
-    │   ├── MarkdownAndDiagrams.kt   Inline markdown, code blocks & hub/flow/compare diagram cards
-    │   └── AppChrome.kt             Top bar, Bottom navigation bar, ExamSwitcher, Typography & Search sheets
+    │   ├── MarkdownAndDiagrams.kt   Block Markdown, tables, fenced code blocks & hub/flow/compare diagrams
+    │   └── AppChrome.kt             Top bar brand mark, Bottom nav, ExamSwitcher, Typography & Search sheets
     └── screens/
         ├── HomeScreen.kt            Readiness gauge, streak/goal stats, priority tasks & recent sessions
         ├── LearnScreen.kt           Curriculum overview, 5-step lessons, Labs, Drill, Flashcards, Cram & Glossary
@@ -99,4 +100,4 @@ adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk
 If upgrading from a pre-v2.2.0 Capacitor APK signed with a different debug keystore:
 1. Open the old app → **Settings → Sync → Download backup** (or push to GitHub Gist).
 2. Uninstall the old app.
-3. Install `ClaudeCertCoachPro-2.2.1.apk` (`versionCode = 4`) and restore your backup or reconnect Gist Sync.
+3. Install `ClaudeCertCoachPro-2.2.2.apk` (`versionCode = 5`) and restore your backup or reconnect Gist Sync.

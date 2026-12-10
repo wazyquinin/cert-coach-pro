@@ -151,7 +151,7 @@ fun ExamSimScreen(
                                 onClick = { vm.examGoTo(sim.current - 1) },
                                 enabled = sim.current > 0,
                             ) {
-                                Text("<- Prev")
+                                Text("← Prev")
                             }
                             TextButton(onClick = { vm.examSetReview(true) }) {
                                 Text("Review & Submit", color = a.accent)
@@ -163,7 +163,7 @@ fun ExamSimScreen(
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = a.accent, contentColor = a.accentOn),
                             ) {
-                                Text(if (sim.current < sim.ids.lastIndex) "Next ->" else "Review ->")
+                                Text(if (sim.current < sim.ids.lastIndex) "Next →" else "Review →")
                             }
                         }
                     }
@@ -503,7 +503,7 @@ private fun ExamReportBody(
                     borderColor = if (report.passed) a.sage else a.danger,
                 ) {
                     AtelierBadge(
-                        text = if (report.passed) "PASSED (>= 720)" else "NEEDS MORE PREP (< 720)",
+                        text = if (report.passed) "PASSED (≥ 720)" else "NEEDS MORE PREP (< 720)",
                         containerColor = if (report.passed) a.sage else a.danger,
                         contentColor = a.accentOn,
                     )

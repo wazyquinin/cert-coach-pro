@@ -1,10 +1,13 @@
 package io.github.wazyquinin.claudecertcoach.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,16 +16,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -36,14 +38,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import io.github.wazyquinin.claudecertcoach.BuildConfig
+import io.github.wazyquinin.claudecertcoach.domain.ExamEngine
 import io.github.wazyquinin.claudecertcoach.ui.components.AtelierBadge
 import io.github.wazyquinin.claudecertcoach.ui.components.AtelierCard
+import io.github.wazyquinin.claudecertcoach.ui.components.AtelierDatePickerDialog
+import io.github.wazyquinin.claudecertcoach.ui.components.AtelierIcons
+import io.github.wazyquinin.claudecertcoach.ui.components.RichMarkdownText
 import io.github.wazyquinin.claudecertcoach.ui.theme.LocalAtelier
 import io.github.wazyquinin.claudecertcoach.viewmodel.CoachUiState
 import io.github.wazyquinin.claudecertcoach.viewmodel.CoachViewModel
@@ -65,7 +71,6 @@ fun SettingsScreen(
 ) {
     val a = LocalAtelier.current
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
     var section by rememberSaveable { mutableStateOf(SettingsSection.EXAM) }
 
     LazyColumn(
@@ -83,7 +88,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 SettingsSection.entries.forEach { sec ->
                     val on = section == sec
@@ -97,7 +102,7 @@ fun SettingsScreen(
                             text = sec.label,
                             style = MaterialTheme.typography.labelLarge,
                             color = if (on) a.accent else a.ink,
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                         )
                     }
                 }
@@ -108,7 +113,7 @@ fun SettingsScreen(
             SettingsSection.EXAM -> {
                 item {
                     Text(
-                        text = "Ordered easiest (Tier 1) -> toughest (Tier 5). Each keeps its own domains, lessons & progress.",
+                        text = "Ordered easiest (Tier 1) → toughest (Tier 5). Each keeps its own domains, lessons & progress.",
                         style = MaterialTheme.typography.bodySmall,
                         color = a.inkMuted,
                     )
@@ -186,12 +191,16 @@ fun SettingsScreen(
                                     border = BorderStroke(1.dp, if (on) a.accent else a.border),
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    Text(
-                                        lbl,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (on) a.accent else a.ink,
+                                    Box(
                                         modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
-                                    )
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            lbl,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = if (on) a.accent else a.ink,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -220,7 +229,12 @@ fun SettingsScreen(
                                     border = BorderStroke(1.dp, if (on) a.accent else a.border),
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    Text(lbl, style = MaterialTheme.typography.labelLarge, color = if (on) a.accent else a.ink, modifier = Modifier.padding(10.dp))
+                                    Box(
+                                        modifier = Modifier.padding(10.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(lbl, style = MaterialTheme.typography.labelLarge, color = if (on) a.accent else a.ink)
+                                    }
                                 }
                             }
                         }
@@ -228,9 +242,9 @@ fun SettingsScreen(
                 }
 
                 item {
-                    var dateInput by rememberSaveable(state.activeExam.id, state.progress.examDate) {
-                        mutableStateOf(state.progress.examDate)
-                    }
+                    var showDatePicker by remember { mutableStateOf(false) }
+                    val formattedDate = ExamEngine.formatExamDateDisplay(state.progress.examDate)
+                    val daysLeft = ExamEngine.daysUntilExam(state.progress.examDate)
                     AtelierCard {
                         Text("Code Examples & Study Goal", style = MaterialTheme.typography.titleMedium, color = a.ink)
                         Spacer(Modifier.height(8.dp))
@@ -262,25 +276,76 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Text("Target Exam Date (YYYY-MM-DD)", style = MaterialTheme.typography.labelLarge, color = a.ink)
+                        Spacer(Modifier.height(14.dp))
+                        Text("Target Exam Date (${state.activeExam.id})", style = MaterialTheme.typography.labelLarge, color = a.ink)
                         Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = dateInput,
-                                onValueChange = { dateInput = it },
-                                placeholder = { Text("2026-12-31") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Button(onClick = { vm.setExamDate(dateInput) }) { Text("Save") }
-                            if (dateInput.isNotBlank() || state.progress.examDate.isNotBlank()) {
-                                OutlinedButton(onClick = {
-                                    dateInput = ""
-                                    vm.setExamDate("")
-                                }) { Text("Clear") }
+                        Surface(
+                            onClick = { showDatePicker = true },
+                            color = a.surfaceMuted.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, a.border),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = AtelierIcons.Calendar,
+                                    contentDescription = "Choose target exam date",
+                                    tint = a.accent,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = formattedDate.ifBlank { "No target date set" },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = a.ink,
+                                    )
+                                    Text(
+                                        text = when {
+                                            daysLeft == null -> "Tap to pick your exam date from calendar"
+                                            daysLeft > 0 -> "$daysLeft ${if (daysLeft == 1L) "day" else "days"} away"
+                                            daysLeft == 0L -> "Exam day is today!"
+                                            else -> "Date passed · Tap to pick a new date"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (daysLeft != null && daysLeft < 0) a.amber else a.inkMuted,
+                                    )
+                                }
+                                TextButton(
+                                    onClick = { showDatePicker = true },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                ) {
+                                    Text(if (formattedDate.isBlank()) "Pick" else "Change", color = a.accent)
+                                }
+                                if (state.progress.examDate.isNotBlank()) {
+                                    TextButton(
+                                        onClick = { vm.setExamDate("") },
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                    ) {
+                                        Text("Clear", color = a.danger)
+                                    }
+                                }
                             }
                         }
+                    }
+
+                    if (showDatePicker) {
+                        AtelierDatePickerDialog(
+                            examId = state.activeExam.id,
+                            currentExamDate = state.progress.examDate,
+                            onConfirmDate = { iso ->
+                                vm.setExamDate(iso)
+                                showDatePicker = false
+                            },
+                            onClearDate = {
+                                vm.setExamDate("")
+                                showDatePicker = false
+                            },
+                            onDismiss = { showDatePicker = false },
+                        )
                     }
                 }
             }
@@ -302,7 +367,7 @@ fun SettingsScreen(
                             )
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text(
+                        RichMarkdownText(
                             text = "Three-way merge through one secret gist (`claude-cert-coach-sync.json`) on your GitHub account. Compatible with desktop.",
                             style = MaterialTheme.typography.bodySmall,
                             color = a.inkMuted,
@@ -330,7 +395,8 @@ fun SettingsScreen(
                                     Spacer(Modifier.height(8.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(onClick = {
-                                            clipboard.setText(AnnotatedString(flow.userCode))
+                                            val cm = context.getSystemService(ClipboardManager::class.java)
+                                            cm?.setPrimaryClip(ClipData.newPlainText("github_code", flow.userCode))
                                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(flow.verificationUri)))
                                         }) { Text("Copy & Open GitHub") }
                                         TextButton(onClick = { vm.cancelGitHubDeviceFlow() }) { Text("Cancel") }
@@ -403,7 +469,7 @@ fun SettingsScreen(
                     AtelierCard {
                         Text("Offline File Backup", style = MaterialTheme.typography.titleMedium, color = a.ink)
                         Spacer(Modifier.height(4.dp))
-                        Text(
+                        RichMarkdownText(
                             text = "Export or restore all progress, lesson notes, history, and custom banks as one portable `.json` backup.",
                             style = MaterialTheme.typography.bodySmall,
                             color = a.inkMuted,

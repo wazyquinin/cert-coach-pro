@@ -1,5 +1,6 @@
 package io.github.wazyquinin.claudecertcoach
 
+import androidx.compose.ui.graphics.Color
 import io.github.wazyquinin.claudecertcoach.data.StudyRepository
 import io.github.wazyquinin.claudecertcoach.domain.ExamEngine
 import io.github.wazyquinin.claudecertcoach.model.AnsweredRecord
@@ -7,6 +8,9 @@ import io.github.wazyquinin.claudecertcoach.model.ExamSimState
 import io.github.wazyquinin.claudecertcoach.model.PracticeMode
 import io.github.wazyquinin.claudecertcoach.model.PracticeSource
 import io.github.wazyquinin.claudecertcoach.sync.GitHubSyncManager
+import io.github.wazyquinin.claudecertcoach.ui.components.MarkdownBlock
+import io.github.wazyquinin.claudecertcoach.ui.components.parseInlineMarkdown
+import io.github.wazyquinin.claudecertcoach.ui.components.parseMarkdownBlocks
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -259,6 +263,109 @@ class NativeAppVerificationTest {
             assertTrue(repo.readAllCustomBank().isEmpty())
             assertEquals("typescript", repo.getSettings().codeLang)
             assertEquals(30, repo.getSettings().dailyGoal)
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun markdownBlocksTablesFencedCodeAndDateHelpersRenderCleanly() {
+        val (repo, tmpDir) = openRepo()
+        try {
+            // 1. Date UTC conversion & formatted display helpers
+            val sampleDate = java.time.LocalDate.of(2027, 1, 14)
+            val utcMillis = ExamEngine.localDateToUtcMillis(sampleDate)
+            assertEquals(sampleDate, ExamEngine.utcMillisToLocalDate(utcMillis))
+            assertEquals("Thu, Jan 14, 2027", ExamEngine.formatExamDateDisplay("2027-01-14"))
+            assertEquals("", ExamEngine.formatExamDateDisplay(""))
+
+            // 2. Markdown tables & fenced code blocks in CCAR-F curriculum
+            val ccarf = repo.getCurriculum("CCAR-F")
+            val lesson32 = ccarf.lessons.first { it.id == "3.2" }.study!!
+            val tableBlocks32 = lesson32.sections.flatMap { parseMarkdownBlocks(it.body) }
+                .filterIsInstance<MarkdownBlock.TableBlock>()
+            assertTrue("Expected native TableBlock in CCAR-F 3.2", tableBlocks32.isNotEmpty())
+            assertEquals(listOf("Where", "Who gets it"), tableBlocks32.first().headers)
+
+            val codeBlocks32 = lesson32.sections.flatMap { parseMarkdownBlocks(it.body) }
+                .filterIsInstance<MarkdownBlock.FencedCode>()
+            assertTrue("Expected FencedCode block in CCAR-F 3.2", codeBlocks32.isNotEmpty())
+            assertEquals("yaml", codeBlocks32.first().lang)
+
+            val lesson36 = ccarf.lessons.first { it.id == "3.6" }.study!!
+            val tableBlocks36 = lesson36.sections.flatMap { parseMarkdownBlocks(it.body) }
+                .filterIsInstance<MarkdownBlock.TableBlock>()
+            assertTrue("Expected native TableBlock in CCAR-F 3.6", tableBlocks36.isNotEmpty())
+            assertEquals(6, tableBlocks36.first().rows.size)
+
+            // 3. Nested bold+code, multiplication asterisk, and link rendering
+            val boldCode = parseInlineMarkdown(
+                "**Never put a real token in `.mcp.json`** ([docs](https://example.com))",
+                Color.LightGray,
+                Color.Red,
+            ).text
+            assertFalse("Double asterisks leaked: $boldCode", boldCode.contains("**"))
+            assertFalse("Backtick leaked: $boldCode", boldCode.contains('`'))
+            assertTrue("Link label missing: $boldCode", boldCode.contains("docs"))
+            assertFalse("Raw link URL leaked: $boldCode", boldCode.contains("https://"))
+
+            val mult = parseInlineMarkdown(
+                "Compare input, cache_write, cache_read & output * rates",
+                Color.LightGray,
+                Color.Red,
+            )
+            assertTrue("Multiplication '*' should remain intact", mult.text.contains("output * rates"))
+            assertTrue("Multiplication '*' should not create italics span", mult.spanStyles.isEmpty())
+
+            // 4. Exhaustive check across all 139 lessons & 864 questions
+            for (exam in repo.getExams()) {
+                val cur = repo.getCurriculum(exam.id)
+                for (l in cur.lessons) {
+                    val plainTitle = ExamEngine.taskDisplayName(exam, l)
+                    assertFalse("Backtick in task title ${exam.id}:${l.id}", plainTitle.contains('`'))
+
+                    for (field in listOf(l.summary, l.rule, l.examTip) + l.keyPoints) {
+                        val stripped = ExamEngine.stripMarkdownInline(field)
+                        if (!field.contains("**/") && !field.contains("/**")) {
+                            assertFalse("Raw ** left in stripMarkdownInline for ${exam.id}:${l.id}: $stripped", stripped.contains("**"))
+                        }
+                        val blocks = parseMarkdownBlocks(field)
+                        for (b in blocks) {
+                            if (b is MarkdownBlock.Paragraph) {
+                                val rendered = parseInlineMarkdown(b.text, Color.LightGray, Color.Red)
+                                val nonMono = buildString {
+                                    for (idx in rendered.text.indices) {
+                                        val insideMono = rendered.spanStyles.any {
+                                            it.item.fontFamily == androidx.compose.ui.text.font.FontFamily.Monospace &&
+                                                idx in it.start until it.end
+                                        }
+                                        if (!insideMono) append(rendered.text[idx])
+                                    }
+                                }
+                                assertFalse("Raw ** left outside code in ${exam.id}:${l.id}: $nonMono", nonMono.contains("**"))
+                                assertFalse("Stray backtick left outside code in ${exam.id}:${l.id}: $nonMono", nonMono.contains('`'))
+                            }
+                        }
+                    }
+
+                    l.study?.sections?.forEach { sec ->
+                        val blocks = parseMarkdownBlocks(sec.body)
+                        assertFalse(
+                            "Raw markdown table separator leaked as Paragraph in ${exam.id}:${l.id}",
+                            blocks.any { it is MarkdownBlock.Paragraph && it.text.contains("|---|") },
+                        )
+                    }
+                }
+                for (q in ExamEngine.synthesizeCurriculumQuestions(exam, cur)) {
+                    val clean = ExamEngine.stripMarkdownInline(q.question)
+                    if (!q.question.contains("**/") && !q.question.contains("/**")) {
+                        assertFalse("Raw ** in stripped question ${q.id}: $clean", clean.contains("**"))
+                    }
+                    if (!q.question.contains("````")) {
+                        assertFalse("Stray backtick in stripped question ${q.id}: $clean", clean.contains('`'))
+                    }
+                }
+            }
         } finally {
             tmpDir.deleteRecursively()
         }

@@ -19,13 +19,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,7 +32,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import java.time.LocalDate
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +44,7 @@ import io.github.wazyquinin.claudecertcoach.domain.ExamEngine
 import io.github.wazyquinin.claudecertcoach.model.PracticeMode
 import io.github.wazyquinin.claudecertcoach.ui.components.AtelierBadge
 import io.github.wazyquinin.claudecertcoach.ui.components.AtelierCard
+import io.github.wazyquinin.claudecertcoach.ui.components.AtelierDatePickerDialog
 import io.github.wazyquinin.claudecertcoach.ui.theme.LocalAtelier
 import io.github.wazyquinin.claudecertcoach.viewmodel.CoachUiState
 import io.github.wazyquinin.claudecertcoach.viewmodel.LearnSubView
@@ -124,9 +122,10 @@ fun HomeScreen(
                         containerColor = a.accentSoft,
                         contentColor = a.accent,
                     )
+                    val formattedShort = ExamEngine.formatExamDateDisplay(state.progress.examDate).substringBeforeLast(",")
                     val badgeText = when {
                         daysLeft == null -> "Set exam date"
-                        daysLeft > 0 -> "$daysLeft d to exam"
+                        daysLeft > 0 -> if (formattedShort.isNotBlank()) "$formattedShort · ${daysLeft}d" else "$daysLeft d to exam"
                         daysLeft == 0L -> "Exam day!"
                         else -> "Date passed · Update"
                     }
@@ -217,7 +216,7 @@ fun HomeScreen(
                         StatMiniRow("Lessons", "${r.lessonsDone}/${r.lessonsTotal}")
                         StatMiniRow("Labs simulated", "${r.labsDone}/${r.labsTotal}")
                         StatMiniRow("Today's goal", "${r.questionsAnsweredToday}/${r.dailyGoal} Qs")
-                        StatMiniRow("Streak", "${r.streakDays} day(s)")
+                        StatMiniRow("Streak", "${r.streakDays} ${if (r.streakDays == 1) "day" else "days"}")
                     }
                 }
             }
@@ -236,7 +235,7 @@ fun HomeScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     ActionTile(
                         title = if (nextLesson != null) "Lesson ${nextLesson.id}" else "Curriculum",
-                        subtitle = nextLesson?.title ?: "Browse lessons",
+                        subtitle = nextLesson?.let { ExamEngine.taskDisplayName(exam, it) } ?: "Browse lessons",
                         badge = "5-step guide",
                         accent = true,
                         modifier = Modifier.weight(1f),
@@ -284,7 +283,7 @@ fun HomeScreen(
                 ) {
                     Text("Domain readiness", style = MaterialTheme.typography.titleMedium, color = a.ink)
                     TextButton(onClick = { onOpenLearnSubView(LearnSubView.CRAM) }) {
-                        Text("Cram sheet ->", style = MaterialTheme.typography.labelLarge, color = a.accent)
+                        Text("Cram sheet →", style = MaterialTheme.typography.labelLarge, color = a.accent)
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -411,63 +410,18 @@ fun HomeScreen(
     }
 
     if (showExamDateDialog) {
-        var draftDate by remember(state.progress.examDate) {
-            mutableStateOf(state.progress.examDate)
-        }
-        AlertDialog(
-            onDismissRequest = { showExamDateDialog = false },
-            title = { Text("Target Exam Date (${exam.id})") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Enter YYYY-MM-DD or pick a quick preset. Clear it to remove the countdown.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = a.inkMuted,
-                    )
-                    OutlinedTextField(
-                        value = draftDate,
-                        onValueChange = { draftDate = it },
-                        placeholder = { Text("2027-01-15") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(14L to "+14d", 30L to "+30d", 60L to "+60d", 90L to "+90d").forEach { (days, label) ->
-                            Surface(
-                                onClick = { draftDate = LocalDate.now().plusDays(days).toString() },
-                                color = a.surfaceMuted,
-                                shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(1.dp, a.border),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(vertical = 6.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(label, style = MaterialTheme.typography.labelMedium, color = a.ink)
-                                }
-                            }
-                        }
-                    }
-                }
+        AtelierDatePickerDialog(
+            examId = exam.id,
+            currentExamDate = state.progress.examDate,
+            onConfirmDate = { iso ->
+                onSetExamDate(iso)
+                showExamDateDialog = false
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    onSetExamDate(draftDate.trim())
-                    showExamDateDialog = false
-                }) { Text("Save", color = a.accent) }
+            onClearDate = {
+                onSetExamDate("")
+                showExamDateDialog = false
             },
-            dismissButton = {
-                Row {
-                    if (state.progress.examDate.isNotBlank() || draftDate.isNotBlank()) {
-                        TextButton(onClick = {
-                            onSetExamDate("")
-                            showExamDateDialog = false
-                        }) { Text("Clear Date", color = a.danger) }
-                    }
-                    TextButton(onClick = { showExamDateDialog = false }) { Text("Cancel") }
-                }
-            },
+            onDismiss = { showExamDateDialog = false },
         )
     }
 }

@@ -132,7 +132,7 @@ fun PracticeSessionScreen(
                                     colors = ButtonDefaults.buttonColors(containerColor = a.accent, contentColor = a.accentOn),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text(if (session.index == session.items.lastIndex) "Finish Session ->" else "Next Question ->")
+                                    Text(if (session.index == session.items.lastIndex) "Finish Session →" else "Next Question →")
                                 }
                             }
                         }
@@ -296,7 +296,7 @@ fun PracticeSessionScreen(
                                     },
                                     contentPadding = PaddingValues(0.dp),
                                 ) {
-                                    Text("Open Lesson ${q.taskStatement} ->", color = a.accent)
+                                    Text("Open Lesson ${q.taskStatement} →", color = a.accent)
                                 }
                             }
                         }

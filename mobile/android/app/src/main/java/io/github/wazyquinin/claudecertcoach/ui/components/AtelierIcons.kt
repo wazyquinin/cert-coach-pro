@@ -257,6 +257,35 @@ object AtelierIcons {
         }
     }
 
+    val Calendar: ImageVector by lazy {
+        vector("AtelierCalendar") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(4f, 6f)
+                horizontalLineTo(20f)
+                verticalLineTo(20f)
+                horizontalLineTo(4f)
+                close()
+                moveTo(4f, 10f)
+                horizontalLineTo(20f)
+                moveTo(8f, 3f)
+                verticalLineTo(6.5f)
+                moveTo(16f, 3f)
+                verticalLineTo(6.5f)
+                moveTo(8.5f, 14.5f)
+                horizontalLineTo(9.5f)
+                moveTo(12f, 14.5f)
+                horizontalLineTo(13f)
+                moveTo(15.5f, 14.5f)
+                horizontalLineTo(16.5f)
+            }
+        }
+    }
+
     private inline fun vector(
         name: String,
         block: ImageVector.Builder.() -> Unit,

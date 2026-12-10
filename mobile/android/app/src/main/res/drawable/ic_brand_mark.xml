@@ -1,0 +1,54 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="36dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!-- Background rounded badge matching desktop Atelier mark -->
+    <path
+        android:fillColor="#2A211C"
+        android:pathData="M216,0 H808 A216,216 0 0,1 1024,216 V808 A216,216 0 0,1 808,1024 H216 A216,216 0 0,1 0,808 V216 A216,216 0 0,1 216,0 Z" />
+    <!-- Claude sunburst rays -->
+    <path
+        android:pathData="M512.0,594.0 L512.0,488.7 M535.0,600.2 L575.8,529.6 M551.8,617.0 L638.6,566.9 M558.0,640.0 L636.1,640.0 M551.8,663.0 L646.0,717.4 M535.0,679.8 L577.5,753.4 M512.0,686.0 L512.0,789.6 M489.0,679.8 L449.1,748.9 M472.2,663.0 L379.5,716.5 M466.0,640.0 L382.8,640.0 M472.2,617.0 L386.9,567.8 M489.0,600.2 L449.9,532.5"
+        android:strokeColor="#E5906D"
+        android:strokeWidth="52"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#E5906D"
+        android:pathData="M512,574 a66,66 0 1,0 0,132 a66,66 0 1,0 0,-132 z" />
+    <!-- Graduation cap -->
+    <path
+        android:fillColor="#FBF3E8"
+        android:pathData="M352,372 L352,468 Q512,548 672,468 L672,372 Z" />
+    <path
+        android:fillColor="#FBF3E8"
+        android:pathData="M512,176 L838,312 L512,448 L186,312 Z"
+        android:strokeColor="#FBF3E8"
+        android:strokeWidth="20"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M512,312 L770,360 L770,508"
+        android:strokeColor="#F4BE4F"
+        android:strokeWidth="22"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#F4BE4F"
+        android:pathData="M512,288 a24,24 0 1,0 0,48 a24,24 0 1,0 0,-48 z" />
+    <path
+        android:fillColor="#F4BE4F"
+        android:pathData="M746,500 L794,500 L806,580 L734,580 Z"
+        android:strokeColor="#F4BE4F"
+        android:strokeWidth="10"
+        android:strokeLineJoin="round" />
+    <!-- PRO badge -->
+    <path
+        android:fillColor="#F4BE4F"
+        android:pathData="M390,818 H634 A58,58 0 0,1 692,876 A58,58 0 0,1 634,934 H390 A58,58 0 0,1 332,876 A58,58 0 0,1 390,818 Z" />
+    <path
+        android:pathData="M414,906 V846 H438 A17,17 0 0,1 438,880 H414 M484,906 V846 H508 A17,17 0 0,1 508,880 H484 M502,880 L524,906 M584,846 A27,30 0 1,0 584,906 A27,30 0 1,0 584,846 Z"
+        android:strokeColor="#141413"
+        android:strokeWidth="17"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

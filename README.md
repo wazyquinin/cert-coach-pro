@@ -6,7 +6,7 @@
 
 **Offline-first desktop & native Android exam prep companion across all five official Claude certifications.**
 
-[![Version](https://img.shields.io/badge/version-2.2.1-C15F3C?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.2.2-C15F3C?style=for-the-badge)](CHANGELOG.md)
 [![Certifications](https://img.shields.io/badge/certifications-5_tracks-D97757?style=for-the-badge)](data/exams.json)
 [![Curriculum](https://img.shields.io/badge/curriculum-139_lessons_%C2%B7_864_items-3C6E58?style=for-the-badge)](docs/STUDY_GUIDE.md)
 [![License](https://img.shields.io/badge/license-MIT-5A5A52?style=for-the-badge)](LICENSE)
@@ -101,14 +101,14 @@ Rebuilt from the ground up with **Kotlin 2.4**, **Jetpack Compose**, and **Mater
 
 ## 🚀 Downloads and Quick Start
 
-### Option A: Prebuilt Releases (`v2.2.1`)
+### Option A: Prebuilt Releases (`v2.2.2`)
 
 Download ready-to-run installers from **[GitHub Releases](https://github.com/wazyquinin/claudecodecertificate/releases/latest)**:
 
 | Platform | Release Asset | Installation |
 |---|---|---|
-| ![Android](https://img.shields.io/badge/-Android-3DDC84?style=flat-square&logo=android&logoColor=white) **Android 8.0+** | `ClaudeCertCoachPro-2.2.1.apk` | Open on phone and allow *Install unknown apps*. *(Upgrading from pre-v2.2 WebView builds: export a backup in **Settings → Sync** first, uninstall the old APK, install `2.2.1`, and restore.)* |
-| ![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black) **Linux x64** | `ClaudeCertCoachPro-2.2.1-x86_64.AppImage` | `chmod +x ClaudeCertCoachPro-2.2.1-x86_64.AppImage && ./ClaudeCertCoachPro-2.2.1-x86_64.AppImage` |
+| ![Android](https://img.shields.io/badge/-Android-3DDC84?style=flat-square&logo=android&logoColor=white) **Android 8.0+** | `ClaudeCertCoachPro-2.2.2.apk` | Open on phone and allow *Install unknown apps*. *(Upgrading from pre-v2.2 WebView builds: export a backup in **Settings → Sync** first, uninstall the old APK, install `2.2.2`, and restore.)* |
+| ![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black) **Linux x64** | `ClaudeCertCoachPro-2.2.2-x86_64.AppImage` | `chmod +x ClaudeCertCoachPro-2.2.2-x86_64.AppImage && ./ClaudeCertCoachPro-2.2.2-x86_64.AppImage` |
 | ![Windows](https://img.shields.io/badge/-Windows-0078D4?style=flat-square&logo=windows&logoColor=white) / ![macOS](https://img.shields.io/badge/-macOS-000000?style=flat-square&logo=apple&logoColor=white) | Build from source | Use `npm run dist:win` or `npm run dist:mac` below. |
 
 ### Option B: Run Desktop From Source

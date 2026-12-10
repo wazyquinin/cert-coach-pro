@@ -32,8 +32,10 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
@@ -56,12 +58,69 @@ object ExamEngine {
         encodeDefaults = true
     }
 
+    private val DISPLAY_DATE_FMT = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.US)
+    private val MD_LINK_REGEX = Regex("!?\\[([^\\]]+)]\\([^)]+\\)")
+    private val MD_BOLD_REGEX = Regex("\\*\\*(.+?)\\*\\*")
+    private val MD_ITALIC_REGEX = Regex("(?<![\\w*])\\*([^\\s*][^*\\n]*?[^\\s*]|[^\\s*])\\*(?![\\w*])")
+
+    fun stripMarkdownInline(text: String): String {
+        if (text.isEmpty()) return ""
+        val out = StringBuilder(text.length)
+        var i = 0
+        val n = text.length
+        while (i < n) {
+            if (text[i] == '`') {
+                var openLen = 0
+                while (i + openLen < n && text[i + openLen] == '`') openLen++
+                val delimiter = "`".repeat(openLen)
+                val closeIdx = text.indexOf(delimiter, i + openLen)
+                if (closeIdx > i + openLen) {
+                    val inner = text.substring(i + openLen, closeIdx)
+                        .let { if (openLen >= 2) it.trim() else it }
+                    out.append(inner)
+                    i = closeIdx + openLen
+                } else if (openLen >= 3) {
+                    val lineEnd = text.indexOf('\n', i + openLen).let { if (it == -1) n else it }
+                    val singleEnd = text.indexOf('`', i + openLen).takeIf { it in (i + openLen + 1)..minOf(lineEnd, i + openLen + 24) }
+                    if (singleEnd != null) {
+                        out.append(text.substring(i + openLen, singleEnd).trim())
+                        i = singleEnd + 1
+                    } else {
+                        var j = i + openLen
+                        while (j < n && (text[j].isLetterOrDigit() || text[j] == '_' || text[j] == '-')) j++
+                        if (j > i + openLen) {
+                            out.append(text.substring(i + openLen, j))
+                            i = j
+                        } else {
+                            i += openLen
+                        }
+                    }
+                } else {
+                    i += openLen
+                }
+            } else {
+                // Consume maximal non-backtick chunk and strip markdown formatting only outside code spans
+                val nextTick = text.indexOf('`', i).let { if (it == -1) n else it }
+                val chunk = text.substring(i, nextTick)
+                    .replace(MD_LINK_REGEX, "$1")
+                    .replace(MD_BOLD_REGEX, "$1")
+                    .replace(MD_ITALIC_REGEX, "$1")
+                    .replace("**", "")
+                out.append(chunk)
+                i = nextTick
+            }
+        }
+        return out.toString()
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
     fun taskDisplayName(exam: ExamSpec, lesson: Lesson): String {
         val parts = lesson.id.split('.')
         val dIdx = parts.getOrNull(0)?.toIntOrNull()?.minus(1) ?: -1
         val tIdx = parts.getOrNull(1)?.toIntOrNull()?.minus(1) ?: -1
         val taskName = exam.domains.getOrNull(dIdx)?.tasks?.getOrNull(tIdx)?.name
-        return (taskName ?: lesson.title).replace("`", "")
+        return stripMarkdownInline(taskName ?: lesson.title)
     }
 
     fun synthesizeCurriculumQuestions(
@@ -548,7 +607,7 @@ object ExamEngine {
             ),
             ReadinessPillar(
                 label = "Timed mock exam",
-                detail = if (mockPassed) "Passing score (>= 720) reached" else "Score >= 720 on a full mock",
+                detail = if (mockPassed) "Passing score (≥ 720) reached" else "Score ≥ 720 on a full mock",
                 done = mockPassed,
                 progress = if (mockPassed) 1f else 0f,
             ),
@@ -616,7 +675,7 @@ object ExamEngine {
                     SearchHit(
                         kind = SearchHitKind.LESSON,
                         title = "${l.id} ${taskDisplayName(exam, l)}",
-                        subtitle = l.rule.ifBlank { l.summary }.take(120),
+                        subtitle = stripMarkdownInline(l.rule.ifBlank { l.summary }).take(120),
                         badge = "Lesson · D${l.domain}",
                         lessonId = l.id,
                         stepIndex = if (matchInTraps) 3 else 0,
@@ -632,8 +691,8 @@ object ExamEngine {
                 hits.add(
                     SearchHit(
                         kind = SearchHitKind.GLOSSARY,
-                        title = g.term,
-                        subtitle = (g.plain.ifBlank { g.def }).take(120),
+                        title = stripMarkdownInline(g.term),
+                        subtitle = stripMarkdownInline(g.plain.ifBlank { g.def }).take(120),
                         badge = if (g.task.isNotBlank()) "Glossary · ${g.task}" else "Glossary",
                         lessonId = g.task.takeIf { it.isNotBlank() },
                         stepIndex = 0,
@@ -648,8 +707,8 @@ object ExamEngine {
                 hits.add(
                     SearchHit(
                         kind = SearchHitKind.HANDS_ON,
-                        title = h.title,
-                        subtitle = h.objective.take(120),
+                        title = stripMarkdownInline(h.title),
+                        subtitle = stripMarkdownInline(h.objective).take(120),
                         badge = "Exercise",
                     )
                 )
@@ -663,8 +722,8 @@ object ExamEngine {
                 hits.add(
                     SearchHit(
                         kind = SearchHitKind.QUESTION,
-                        title = item.concept.ifBlank { item.taskStatement },
-                        subtitle = item.question.take(120),
+                        title = stripMarkdownInline(item.concept.ifBlank { item.taskStatement }),
+                        subtitle = stripMarkdownInline(item.question).take(120),
                         badge = "${item.taskStatement} · ${item.difficulty}",
                         questionId = item.id,
                     )
@@ -775,6 +834,17 @@ object ExamEngine {
     fun parseLocalDate(raw: String): LocalDate? {
         if (raw.length < 10) return null
         return runCatching { LocalDate.parse(raw.substring(0, 10)) }.getOrNull()
+    }
+
+    fun localDateToUtcMillis(date: LocalDate): Long =
+        date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+    fun utcMillisToLocalDate(millis: Long): LocalDate =
+        Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+
+    fun formatExamDateDisplay(raw: String): String {
+        val date = parseLocalDate(raw) ?: return ""
+        return date.format(DISPLAY_DATE_FMT)
     }
 
     fun daysUntilExam(examDate: String, today: LocalDate = LocalDate.now()): Long? {

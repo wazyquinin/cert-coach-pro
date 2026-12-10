@@ -60,6 +60,7 @@ import io.github.wazyquinin.claudecertcoach.model.Lesson
 import io.github.wazyquinin.claudecertcoach.ui.components.AtelierBadge
 import io.github.wazyquinin.claudecertcoach.ui.components.AtelierCard
 import io.github.wazyquinin.claudecertcoach.ui.components.CodeSnippetCard
+import io.github.wazyquinin.claudecertcoach.ui.components.InlineMarkdownText
 import io.github.wazyquinin.claudecertcoach.ui.components.LessonDiagramCard
 import io.github.wazyquinin.claudecertcoach.ui.components.RichMarkdownText
 import io.github.wazyquinin.claudecertcoach.ui.theme.LocalAtelier
@@ -207,6 +208,7 @@ private fun LearnOverviewBody(
 ) {
     val a = LocalAtelier.current
     var primerOpen by remember { mutableStateOf(false) }
+    var factsOpen by remember { mutableStateOf(false) }
     val exam = state.activeExam
 
     LazyColumn(
@@ -258,6 +260,52 @@ private fun LearnOverviewBody(
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(vertical = 3.dp),
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        state.curriculum.facts?.let { facts ->
+            val rows = listOfNotNull(
+                facts.format.takeIf { it.isNotBlank() }?.let { "Format" to it },
+                facts.delivery.takeIf { it.isNotBlank() }?.let { "Delivery" to it },
+                facts.passing.takeIf { it.isNotBlank() }?.let { "Passing score" to it },
+                facts.retake.takeIf { it.isNotBlank() }?.let { "Retake policy" to it },
+                facts.validity.takeIf { it.isNotBlank() }?.let { "Validity" to it },
+                facts.prerequisites.takeIf { it.isNotBlank() }?.let { "Prerequisites" to it },
+            )
+            if (rows.isNotEmpty()) {
+                item {
+                    AtelierCard(
+                        containerColor = a.surfaceMuted.copy(alpha = 0.45f),
+                        onClick = { factsOpen = !factsOpen },
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Official exam facts & policies",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = a.ink,
+                            )
+                            AtelierBadge(
+                                text = if (factsOpen) "Hide" else "${rows.size} policies",
+                                containerColor = a.surfaceMuted,
+                                contentColor = a.inkMuted,
+                            )
+                        }
+                        if (factsOpen) {
+                            Spacer(Modifier.height(10.dp))
+                            rows.forEach { (label, value) ->
+                                RichMarkdownText(
+                                    text = "**$label:** $value",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(vertical = 3.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -320,7 +368,7 @@ private fun LearnOverviewBody(
                                         color = a.ink,
                                     )
                                     if (l.summary.isNotBlank()) {
-                                        Text(
+                                        InlineMarkdownText(
                                             text = l.summary,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = a.inkMuted,
@@ -334,7 +382,7 @@ private fun LearnOverviewBody(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     if (isFlagged) {
-                                        AtelierBadge("Flag", a.amberSoft, a.amber)
+                                        AtelierBadge("⚑", a.amberSoft, a.amber)
                                     }
                                     if (qScore != null) {
                                         AtelierBadge("${qScore.score}/${qScore.total}", a.surface, a.inkMuted)
@@ -363,14 +411,14 @@ private fun LearnOverviewBody(
                         Spacer(Modifier.height(8.dp))
                         Text("IN SCOPE", style = MaterialTheme.typography.labelSmall, color = a.sage)
                         state.curriculum.inScope.forEach { s ->
-                            Text("• $s", style = MaterialTheme.typography.bodySmall, color = a.ink)
+                            RichMarkdownText("• $s", style = MaterialTheme.typography.bodySmall, color = a.ink)
                         }
                     }
                     if (state.curriculum.outScope.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
                         Text("OUT OF SCOPE", style = MaterialTheme.typography.labelSmall, color = a.inkMuted)
                         state.curriculum.outScope.forEach { s ->
-                            Text("• $s", style = MaterialTheme.typography.bodySmall, color = a.inkMuted)
+                            RichMarkdownText("• $s", style = MaterialTheme.typography.bodySmall, color = a.inkMuted)
                         }
                     }
                 }
@@ -485,7 +533,7 @@ private fun LessonReaderBody(
                             AtelierCard(containerColor = a.accentSoft.copy(alpha = 0.45f)) {
                                 Text("IN PLAIN WORDS", style = MaterialTheme.typography.labelSmall, color = a.accent)
                                 Spacer(Modifier.height(4.dp))
-                                RichMarkdownText(study!!.plain)
+                                RichMarkdownText(study.plain)
                             }
                         }
                     }
@@ -494,7 +542,7 @@ private fun LessonReaderBody(
                             AtelierCard {
                                 Text("MENTAL MODEL", style = MaterialTheme.typography.labelSmall, color = a.inkSoft)
                                 Spacer(Modifier.height(4.dp))
-                                RichMarkdownText(study!!.analogy)
+                                RichMarkdownText(study.analogy)
                             }
                         }
                     }
@@ -503,7 +551,7 @@ private fun LessonReaderBody(
                     }
                     items(study?.sections.orEmpty()) { sec ->
                         AtelierCard {
-                            Text(sec.h, style = MaterialTheme.typography.titleMedium, color = a.ink)
+                            InlineMarkdownText(sec.h, style = MaterialTheme.typography.titleMedium, color = a.ink)
                             Spacer(Modifier.height(6.dp))
                             RichMarkdownText(sec.body)
                         }
@@ -513,7 +561,7 @@ private fun LessonReaderBody(
                             AtelierCard {
                                 Text("MYTHS VS FACTS", style = MaterialTheme.typography.labelSmall, color = a.amber)
                                 Spacer(Modifier.height(8.dp))
-                                study!!.misconceptions.forEach { m ->
+                                study.misconceptions.forEach { m ->
                                     Surface(
                                         color = a.surfaceMuted.copy(alpha = 0.65f),
                                         shape = RoundedCornerShape(10.dp),
@@ -545,7 +593,7 @@ private fun LessonReaderBody(
                                 Text("REAL-WORLD SCENARIO", style = MaterialTheme.typography.labelSmall, color = a.sage)
                                 if (sc.title.isNotBlank()) {
                                     Spacer(Modifier.height(4.dp))
-                                    Text(sc.title, style = MaterialTheme.typography.titleMedium, color = a.ink)
+                                    InlineMarkdownText(sc.title, style = MaterialTheme.typography.titleMedium, color = a.ink)
                                 }
                                 Spacer(Modifier.height(6.dp))
                                 RichMarkdownText(sc.story)
@@ -577,7 +625,7 @@ private fun LessonReaderBody(
 
                             AtelierCard {
                                 if (ex.title.isNotBlank()) {
-                                    Text(ex.title, style = MaterialTheme.typography.titleMedium, color = a.ink)
+                                    InlineMarkdownText(ex.title, style = MaterialTheme.typography.titleMedium, color = a.ink)
                                     Spacer(Modifier.height(8.dp))
                                 }
                                 if (langs.size > 1) {
@@ -700,7 +748,7 @@ private fun LessonReaderBody(
                             AtelierCard {
                                 Text("Quick-Recall Checks", style = MaterialTheme.typography.titleMedium, color = a.ink)
                                 Spacer(Modifier.height(6.dp))
-                                study!!.checks.forEachIndexed { ci, chk ->
+                                study.checks.forEachIndexed { ci, chk ->
                                     var revealed by remember(lesson.id, ci) { mutableStateOf(false) }
                                     Surface(
                                         onClick = { revealed = !revealed },
@@ -775,7 +823,7 @@ private fun LessonReaderBody(
                 ) {
                     if (prevLesson != null) {
                         OutlinedButton(onClick = { vm.openLesson(prevLesson.id, 0) }) {
-                            Text("<- ${prevLesson.id}")
+                            Text("← ${prevLesson.id}")
                         }
                     } else {
                         Spacer(Modifier.width(1.dp))
@@ -786,14 +834,14 @@ private fun LessonReaderBody(
                                 onClick = { vm.setLessonStep(step + 1) },
                                 colors = ButtonDefaults.buttonColors(containerColor = a.accent, contentColor = a.accentOn),
                             ) {
-                                Text("Next: ${LESSON_STEPS[step + 1]} ->")
+                                Text("Next: ${LESSON_STEPS[step + 1]} →")
                             }
                         } else if (nextLesson != null) {
                             Button(
                                 onClick = { vm.openLesson(nextLesson.id, 0) },
                                 colors = ButtonDefaults.buttonColors(containerColor = a.accent, contentColor = a.accentOn),
                             ) {
-                                Text("Lesson ${nextLesson.id} ->")
+                                Text("Lesson ${nextLesson.id} →")
                             }
                         }
                     }
@@ -852,7 +900,7 @@ private fun LessonLabCard(
             Spacer(Modifier.height(6.dp))
         }
         if (lab.title.isNotBlank()) {
-            Text(lab.title, style = MaterialTheme.typography.titleMedium, color = a.ink)
+            InlineMarkdownText(lab.title, style = MaterialTheme.typography.titleMedium, color = a.ink)
             Spacer(Modifier.height(6.dp))
         }
         if (lab.context.isNotBlank()) {
@@ -927,19 +975,19 @@ private fun LessonLabCard(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
+                    InlineMarkdownText(
                         text = if (passed) "✓ ${chosen?.verdict?.ifBlank { "Optimal architecture" }}" else "✗ ${chosen?.verdict?.ifBlank { "Suboptimal path" }}",
                         style = MaterialTheme.typography.titleMedium,
                         color = if (passed) a.sage else a.danger,
                     )
                     if (!chosen?.result.isNullOrBlank()) {
                         Spacer(Modifier.height(4.dp))
-                        RichMarkdownText(chosen!!.result, style = MaterialTheme.typography.bodySmall)
+                        RichMarkdownText(chosen.result, style = MaterialTheme.typography.bodySmall)
                     }
                     if (!chosen?.trace.isNullOrEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         Text("EXECUTION TRACE", style = MaterialTheme.typography.labelSmall, color = a.inkSoft)
-                        chosen!!.trace.forEach { step ->
+                        chosen.trace.forEach { step ->
                             RichMarkdownText(
                                 text = "**${step.who}:** ${step.text}",
                                 style = MaterialTheme.typography.bodySmall,
@@ -949,7 +997,7 @@ private fun LessonLabCard(
                     }
                     if (!chosen?.why.isNullOrBlank()) {
                         Spacer(Modifier.height(6.dp))
-                        RichMarkdownText(chosen!!.why, style = MaterialTheme.typography.bodySmall)
+                        RichMarkdownText(chosen.why, style = MaterialTheme.typography.bodySmall)
                     }
                     if (lab.takeaway.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
@@ -1106,7 +1154,7 @@ private fun LessonQuizCard(
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(if (qIdx == quiz.lastIndex) "Finish Quiz" else "Next Question ->")
+                Text(if (qIdx == quiz.lastIndex) "Finish Quiz" else "Next Question →")
             }
         }
     }
@@ -1329,9 +1377,9 @@ private fun FlashcardsBody(state: CoachUiState, vm: CoachViewModel) {
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { vm.moveFlashcard(-1) }, enabled = fc.index > 0) { Text("<- Prev") }
+                        TextButton(onClick = { vm.moveFlashcard(-1) }, enabled = fc.index > 0) { Text("← Prev") }
                         TextButton(onClick = { vm.openLesson(card.task, 3) }) { Text("Open ${card.task}") }
-                        TextButton(onClick = { vm.moveFlashcard(1) }, enabled = fc.index < fc.queue.lastIndex) { Text("Next ->") }
+                        TextButton(onClick = { vm.moveFlashcard(1) }, enabled = fc.index < fc.queue.lastIndex) { Text("Next →") }
                     }
                 }
             }
@@ -1425,7 +1473,7 @@ private fun CramSheetBody(state: CoachUiState, vm: CoachViewModel) {
                         onClick = { vm.openLesson(lesson.id, 3) },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                     ) {
-                        Text("Revise ->", color = a.accent)
+                        Text("Revise →", color = a.accent)
                     }
                 }
                 if (lesson.rule.isNotBlank()) {
@@ -1462,10 +1510,10 @@ private fun HandsOnBody(state: CoachUiState, vm: CoachViewModel) {
         }
         items(state.curriculum.handsOn) { ex ->
             AtelierCard {
-                Text(ex.title, style = MaterialTheme.typography.titleMedium, color = a.ink)
+                InlineMarkdownText(ex.title, style = MaterialTheme.typography.titleMedium, color = a.ink)
                 if (ex.objective.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
-                    Text(ex.objective, style = MaterialTheme.typography.bodySmall, color = a.inkMuted)
+                    InlineMarkdownText(ex.objective, style = MaterialTheme.typography.bodySmall, color = a.inkMuted)
                 }
                 Spacer(Modifier.height(8.dp))
                 ex.steps.forEachIndexed { idx, stepText ->
@@ -1527,13 +1575,13 @@ private fun GlossaryBody(state: CoachUiState, vm: CoachViewModel) {
         items(filtered) { g ->
             AtelierCard(padding = PaddingValues(13.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(g.term, style = MaterialTheme.typography.titleMedium, color = a.accent)
+                    InlineMarkdownText(g.term, style = MaterialTheme.typography.titleMedium, color = a.accent, modifier = Modifier.weight(1f))
                     if (g.task.isNotBlank()) {
                         TextButton(
                             onClick = { vm.openLesson(g.task, 0) },
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                         ) {
-                            Text("Task ${g.task} ->", style = MaterialTheme.typography.labelMedium)
+                            Text("Task ${g.task} →", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -1557,11 +1605,13 @@ private fun LessonListSheet(
     val a = LocalAtelier.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var q by remember { mutableStateOf("") }
-    val lessons = remember(state.curriculum.lessons, q) {
+    val lessons = remember(state.curriculum.lessons, state.activeExam, q) {
         val needle = q.trim().lowercase()
         if (needle.isBlank()) state.curriculum.lessons
         else state.curriculum.lessons.filter {
-            it.id.lowercase().contains(needle) || it.title.lowercase().contains(needle)
+            it.id.lowercase().contains(needle) ||
+                it.title.lowercase().contains(needle) ||
+                ExamEngine.taskDisplayName(state.activeExam, it).lowercase().contains(needle)
         }
     }
     ModalBottomSheet(

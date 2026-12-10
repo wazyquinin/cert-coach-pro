@@ -39,9 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.wazyquinin.claudecertcoach.domain.ExamEngine
+import io.github.wazyquinin.claudecertcoach.model.PracticeMode
 import io.github.wazyquinin.claudecertcoach.model.PracticeSource
 import io.github.wazyquinin.claudecertcoach.ui.components.AtelierBadge
 import io.github.wazyquinin.claudecertcoach.ui.components.AtelierCard
+import io.github.wazyquinin.claudecertcoach.ui.components.InlineMarkdownText
 import io.github.wazyquinin.claudecertcoach.ui.components.RichMarkdownText
 import io.github.wazyquinin.claudecertcoach.ui.theme.LocalAtelier
 import io.github.wazyquinin.claudecertcoach.viewmodel.CoachUiState
@@ -151,6 +153,21 @@ fun BankScreen(
                     }
                 }
             }
+            if (pool.isNotEmpty()) {
+                val batchSize = minOf(10, pool.size)
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = {
+                        vm.startPractice(
+                            mode = PracticeMode.QUICK,
+                            customIds = pool.shuffled().take(batchSize).map { it.id },
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Practise Filtered ($batchSize Qs) →", color = a.accent)
+                }
+            }
         }
 
         if (pool.isEmpty()) {
@@ -184,14 +201,22 @@ fun BankScreen(
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = q.question,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = a.ink,
-                        maxLines = if (expanded) 20 else 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (expanded) {
+                        RichMarkdownText(
+                            text = q.question,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = a.ink,
+                        )
+                    } else {
+                        InlineMarkdownText(
+                            text = q.question,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = a.ink,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     if (expanded) {
                         Spacer(Modifier.height(10.dp))
                         ExamEngine.LETTERS.forEach { l ->
@@ -218,6 +243,16 @@ fun BankScreen(
                             RichMarkdownText(detail, style = MaterialTheme.typography.bodySmall, color = a.inkMuted)
                         }
                     }
+                }
+            }
+            if (pool.size > 150) {
+                item {
+                    Text(
+                        text = "Showing 150 of ${pool.size} matching questions — use search or domain pills above to narrow further.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = a.inkMuted,
+                        modifier = Modifier.padding(vertical = 6.dp),
+                    )
                 }
             }
         }

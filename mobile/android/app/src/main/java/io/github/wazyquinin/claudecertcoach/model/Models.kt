@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class StudyBundle(
-    val appVersion: String = "2.2.0",
+    val appVersion: String = "2.2.2",
     val exams: List<ExamSpec> = emptyList(),
     val curricula: Map<String, CurriculumData> = emptyMap(),
 )

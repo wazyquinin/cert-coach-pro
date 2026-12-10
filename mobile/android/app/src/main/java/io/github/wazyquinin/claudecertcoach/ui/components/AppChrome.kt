@@ -1,8 +1,7 @@
 package io.github.wazyquinin.claudecertcoach.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,11 +47,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.wazyquinin.claudecertcoach.R
 import io.github.wazyquinin.claudecertcoach.model.AppSettings
 import io.github.wazyquinin.claudecertcoach.model.ExamSpec
 import io.github.wazyquinin.claudecertcoach.model.SearchHit
@@ -95,20 +95,13 @@ fun AtelierTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Box(
+                    Image(
+                        painter = painterResource(R.drawable.ic_brand_mark),
+                        contentDescription = "Claude Cert Coach Pro",
                         modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF1F1916)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "CC",
-                            color = Color(0xFFF4BE4F),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                    }
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
                     Surface(
                         onClick = onOpenSearch,
                         color = a.surfaceMuted,
@@ -284,7 +277,7 @@ fun ExamSwitcherSheet(
                     color = a.ink,
                 )
                 AtelierBadge(
-                    text = "Easiest -> Toughest",
+                    text = "Easiest → Toughest",
                     containerColor = a.surfaceMuted,
                     contentColor = a.inkMuted,
                 )
@@ -292,7 +285,7 @@ fun ExamSwitcherSheet(
             Spacer(Modifier.height(12.dp))
 
             Text(
-                text = "FOUNDATIONS · TIERS 1-3",
+                text = "FOUNDATIONS · TIERS 1–3",
                 style = MaterialTheme.typography.labelSmall,
                 color = a.inkSoft,
             )
@@ -313,7 +306,7 @@ fun ExamSwitcherSheet(
             if (professional.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "PROFESSIONAL · TIERS 4-5",
+                    text = "PROFESSIONAL · TIERS 4–5",
                     style = MaterialTheme.typography.labelSmall,
                     color = a.inkSoft,
                 )

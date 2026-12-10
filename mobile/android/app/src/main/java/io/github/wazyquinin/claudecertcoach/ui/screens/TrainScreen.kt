@@ -194,7 +194,7 @@ fun TrainScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(mode.label, style = MaterialTheme.typography.titleMedium, color = a.ink)
                                 Text(
-                                    text = if (mode == PracticeMode.SAVED) "${state.progress.savedQs.size} saved question(s)" else mode.subtitle,
+                                    text = if (mode == PracticeMode.SAVED) "${state.progress.savedQs.size} saved ${if (state.progress.savedQs.size == 1) "question" else "questions"}" else mode.subtitle,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = a.inkMuted,
                                 )
@@ -234,7 +234,7 @@ fun TrainScreen(
                         Spacer(Modifier.height(2.dp))
                         Text("$domQs offline questions available", style = MaterialTheme.typography.bodySmall, color = a.inkMuted)
                     }
-                    Text("Drill ->", style = MaterialTheme.typography.labelLarge, color = a.accent)
+                    Text("Drill →", style = MaterialTheme.typography.labelLarge, color = a.accent)
                 }
             }
         }

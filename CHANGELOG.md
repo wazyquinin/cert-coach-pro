@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [2.2.2] - 2026-12-10
+
+### Added
+- **Native Material 3 Date Picker (`AtelierDatePickerDialog.kt`)**: Replaced the plain-text `YYYY-MM-DD` target exam date input in **Settings → Appearance** and **Home** with a native Material 3 `DatePickerDialog` (`DatePicker`), formatted human-readable dates (`Thu, Jan 14, 2027`), quick `+14d` / `+30d` / `+60d` / `+90d` presets, and one-tap **Clear** / **Save**.
+- **Full Block & Table Markdown Engine (`MarkdownAndDiagrams.kt`)**: Added native `MarkdownTableCard` rendering for curriculum comparison tables (`CCAR-F 3.2`, `3.6`), multi-line fenced `CodeSnippetCard` extraction inside lesson sections, hanging-indent bullet/numbered lists, nested inline code inside `**bold**` spans, safe multiplication `*` preservation, Markdown link label styling, and `InlineMarkdownText` across Bank previews, Glossary terms, Diagrams, Labs, and Settings.
+- **Native Top-Bar Vector Emblem & Curriculum / Bank Polish**: Added full-bleed vector Graduation Cap + Sunburst `PRO` drawable (`ic_brand_mark.xml`) in `AtelierTopBar`, a collapsible **Official exam facts & policies** card in **Learn**, a **Practise Filtered** quick-launch CTA in **Bank**, and Android `ClipboardManager` adoption replacing deprecated `LocalClipboardManager`.
+
+### Fixed
+- Eliminated stray plain-text backticks (`claude-cert-coach-sync.json`, `.json`, task titles, lab verdicts, diagrams, and search subtitles) via `ExamEngine.stripMarkdownInline` and `RichMarkdownText`/`InlineMarkdownText`.
+- Replaced remaining plain-text ASCII arrows and comparisons (`->`, `<-`, `>=`) across all Android Compose screens with typographic Unicode (`→`, `←`, `≥`).
+
+---
+
 ## [2.2.1] - 2026-12-10
 
 ### Added

@@ -4,96 +4,116 @@
 
 # Claude Cert Coach Pro
 
-**Study, practise and track your way to the Claude certification exams. Offline first, on desktop and Android.**
+**Offline-first desktop & native Android exam prep companion across all five official Claude certifications.**
 
-[![Version](https://img.shields.io/badge/version-2.1.0-C15F3C?style=for-the-badge)](package.json)
-[![Exams](https://img.shields.io/badge/exams-5_certifications-D97757?style=for-the-badge)](data/exams.json)
+[![Version](https://img.shields.io/badge/version-2.2.0-C15F3C?style=for-the-badge)](CHANGELOG.md)
+[![Certifications](https://img.shields.io/badge/certifications-5_tracks-D97757?style=for-the-badge)](data/exams.json)
+[![Curriculum](https://img.shields.io/badge/curriculum-139_lessons_%C2%B7_864_items-3C6E58?style=for-the-badge)](docs/STUDY_GUIDE.md)
 [![License](https://img.shields.io/badge/license-MIT-5A5A52?style=for-the-badge)](LICENSE)
 
-[![Electron](https://img.shields.io/badge/Electron-44-47848F?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org/)
-[![Capacitor](https://img.shields.io/badge/Capacitor-8-119EFF?style=flat-square&logo=capacitor&logoColor=white)](https://capacitorjs.com/)
-[![Claude API](https://img.shields.io/badge/Claude_API-optional-D97757?style=flat-square&logo=anthropic&logoColor=white)](https://docs.claude.com/)
+[![Electron](https://img.shields.io/badge/Desktop-Electron_44-47848F?style=flat-square&logo=electron&logoColor=white)](docs/ARCHITECTURE.md)
+[![Kotlin](https://img.shields.io/badge/Android-Kotlin_2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](docs/ANDROID.md)
+[![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack_Compose_M3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](docs/ANDROID.md)
+[![Claude API](https://img.shields.io/badge/Claude_API-Optional-D97757?style=flat-square&logo=anthropic&logoColor=white)](docs/ARCHITECTURE.md#prompt-caching--batch-api-economics)
+
 ![Windows](https://img.shields.io/badge/Windows-0078D4?style=flat-square&logo=windows&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)
 ![Android](https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white)
 
-[Download](https://github.com/wazyquinin/claudecodecertificate/releases/latest) · [Features](#-features) · [Quick start](#-quick-start) · [Installers](#-build-installers) · [Android](#-android-app) · [Sync](#-sync-between-devices) · [Docs](#-in-depth)
+[Downloads](#-downloads-and-quick-start) · [Certifications](#-supported-certifications) · [Features](#-key-capabilities) · [Android App](#-native-android-app) · [Sync](#-sync-between-devices) · [Docs](#-documentation)
 
 <br />
 
-<img src="docs/screenshots/home.png" width="860" alt="Home: readiness gauge, study path and recent sessions" />
+<img src="docs/screenshots/home.png" width="880" alt="Claude Cert Coach Pro v2.2 desktop Home dashboard showing readiness gauge, study path, domain progress, and recent sessions" />
 
 </div>
 
 ---
 
-## ✨ Features
+## 🎯 Supported Certifications
+
+All five Anthropic Claude certification tracks are ordered from **easiest (Tier 1)** to **toughest (Tier 5)** in the exam switcher and settings. Each certification maintains isolated progress, domain weights, lesson curricula, flashcards, question banks, and saved exam states.
+
+| Tier | Code | Certification | Audience Focus | Domains | Lessons | Quiz + Lab Items | Official Exam Format | Fee |
+|:---:|---|---|---|---|---:|---:|---|---:|
+| **Tier 1** | `CCAO-F` | **Associate – Foundations** | Business, ops, HR, PM & non-code productivity | 6 | 21 | 126 | 70 items (60 scored) · 120 min | `$99` |
+| **Tier 2** | `CCDV-F` | **Developer – Foundations** | Core APIs, tool use, SDKs & app workflows | 8 | 24 | 144 | 70 items (60 scored) · 120 min | `$125` |
+| **Tier 3** | `CCAR-F` | **Architect – Foundations** | Multi-agent orchestration, MCP & Claude Code | 5 | 30 | 210 | 60 items · 120 min | `$125` |
+| **Tier 4** | `CCDV-P` | **Developer – Professional** | Production reliability, evals, security & SRE | 8 | 25 | 150 | 70 items (60 scored) · 120 min | `$175` |
+| **Tier 5** | `CCAR-P` | **Architect – Professional** | Enterprise systems, governance & scale design | 7 | 39 | 234 | 70 items (60 scored) · 120 min | `$175` |
+| **Total** | **5 Exams** | **Full Catalog** | **Foundations through Enterprise Architecture** | **34** | **139** | **864** | **Passing scaled score: 720 / 1,000** | — |
+
+> **Side-by-side install with v1:** *Claude Cert Coach Pro* uses its own application name, bundle ID (`io.github.wazyquinin.claudecertcoach`), and data directory, so v2.2 installs cleanly alongside v1 without overwriting v1 progress.
+
+---
+
+## ✨ Key Capabilities
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
-### 🎯 Train
-Quick drills, baseline diagnostics, quizzes, and mock exams **100% offline out of the box** using 864 curriculum quiz & scenario lab items — or from your custom **question bank** (generated in bulk at 50% off with the Batch API or imported from a shared bank file) or live with Claude. Includes distractor strikethrough, adaptive level (1–5), spaced repetition, and a *recommended next session*.
+### 📖 139 Guided 5-Step Lessons
+One comprehensive lesson per official task statement across all 5 exams:
+1. **Learn** — Plain-English explanation, mental model, visual architecture diagrams (`hub`, `flow`, `compare`), deep dives, *Myths vs. Facts*, and a real-world story.
+2. **Example** — Annotated **Python, C#, and TypeScript** snippets (or workplace prompts for `CCAO-F`).
+3. **Playground** — **308 Scenario Labs** with option-by-option mock execution traces and architectural takeaways.
+4. **Revise** — Core decision rules, exam traps, quick-recall checks, confusion flags, and personal notes.
+5. **Quiz** — **556 Lesson Quiz** questions with instant scoring.
 
 </td>
 <td width="50%" valign="top">
 
-### 📖 Learn
-**139 guided lessons across all 5 certifications** (ordered easiest → toughest: `CCAO-F`, `CCDV-F`, `CCAR-F`, `CCDV-P`, `CCAR-P`), one per task statement. Each has five steps: Learn, Example (Python / C# / TypeScript for technical tracks; workplace workflows for `CCAO-F`), Playground, Revise and Quiz, plus a rule drill, active-recall flashcards, an exam cram sheet, hands-on exercises, a glossary and printable cheat sheets.
+### ⏱️ Timed Exam Simulator & Adaptive Train
+- **100% Offline Out of the Box:** Practise immediately with **864** built-in curriculum quiz & scenario lab items, or import custom shared banks (`data/default-bank.json` ships clean with 0 pre-seeded bank items).
+- **Official Timing & Splits:** 60 or 70 domain-weighted items in **120 minutes**, live pacing indicator (`On pace`, `ahead`, `behind`), distractor strikethrough, question flagging, clock-freezing pause mode, and palette review grid.
+- **Adaptive Training:** Quick drills (`5`), quizzes (`10`), weakest-area focus, mini mocks (`20`), and spaced-repetition **Rule Drill** + **Flashcards** + **48-Hour Cram Sheet**.
 
 </td>
 </tr>
 <tr>
-<td valign="top">
+<td width="50%" valign="top">
 
-### ⏱️ Exam simulation
-**60–70 questions in 120 minutes** matching each exam's official item count, scored/unscored structure and domain weights, with option strikethrough, real-time pacing, clock-freezing pause mode, flags, palette/review filtering, and one-click missed-item remediation.
-
-</td>
-<td valign="top">
-
-### 📊 Progress
-A 4-pillar exam readiness checklist (lessons, labs, flashcards & traps, timed pace), weighted domain readiness gauge, weakest task statements, streaks, charts, and task heatmap.
+### 📱 100% Native Kotlin & Jetpack Compose Android
+Rebuilt from the ground up with **Kotlin 2.4**, **Jetpack Compose**, and **Material 3** — no WebView wrapper. Runs completely offline with full feature parity across all 5 exams, interactive diagrams, labs, flashcards, cram share sheet, timed exam simulation, and Storage Access Framework JSON import/export.
 
 </td>
-</tr>
-<tr>
-<td valign="top">
+<td width="50%" valign="top">
 
-### 🔄 Sync
-Keeps progress, answers, notes and generated content the same on your **computer and phone**, through a private gist on your own GitHub account.
-
-</td>
-<td valign="top">
-
-### ✨ Live with Claude *(optional)*
-Add an API key for fresh questions, bank generation with the **Batch API** (50% cheaper), *Ask Claude about this*, generated lessons and the certification fit evaluator.
+### 🔄 Cross-Device Sync & Optional Claude API
+- **Private GitHub Gist Sync:** Keeps completed lessons, quiz/lab scores, drill boxes, flashcards, notes, history, and custom banks synchronized between desktop and Android via three-way merge in a single secret gist.
+- **Optional Desktop Claude API:** Add an Anthropic API key for **50%-cheaper Batch API** question generation, live *Ask Claude about this*, on-demand lesson generation, and certification fit evaluation.
 
 </td>
 </tr>
 </table>
 
-> **Runs next to v1.** Pro has its own name, app ID and data folder, so it installs alongside the original *Claude Cert Coach* without touching its data.
-
-**Exams (ordered easiest → toughest):** All 5 certifications include full 5-step interactive curricula, interactive scenario labs, rule drills, glossaries, hands-on exercises and printable cheat sheets: Associate – Foundations (`CCAO-F`, Tier 1 · 21 lessons), Developer – Foundations (`CCDV-F`, Tier 2 · 24 lessons), Architect – Foundations (`CCAR-F`, Tier 3 · 30 lessons), Developer – Professional (`CCDV-P`, Tier 4 · 25 lessons), and Architect – Professional (`CCAR-P`, Tier 5 · 39 lessons). Each exam keeps its own progress. Switch between them from the top bar or **Settings → Exam**.
-
 <div align="center">
-<img src="docs/screenshots/learn.png" width="49%" alt="Learn: a guided lesson" />
-<img src="docs/screenshots/progress-dark.png" width="49%" alt="Progress in dark mode" />
-<img src="docs/screenshots/bank-dark.png" width="49%" alt="Bank browser in dark mode" />
-<img src="docs/screenshots/phone-home.png" width="24%" alt="Android: Home" />
-<img src="docs/screenshots/phone-learn.png" width="24%" alt="Android: Learn drawer" />
+<img src="docs/screenshots/learn.png" width="49%" alt="Desktop Learn workspace showing 5-step guided lesson and sidebar" />
+<img src="docs/screenshots/progress-dark.png" width="49%" alt="Desktop Progress screen in Dark Atelier theme with 4-pillar readiness checklist" />
+<img src="docs/screenshots/bank-dark.png" width="49%" alt="Desktop Bank browser in Dark Atelier theme" />
+<img src="docs/screenshots/phone-home.png" width="24%" alt="Native Kotlin Android Home screen with readiness gauge and domain progress" />
+<img src="docs/screenshots/phone-learn.png" width="24%" alt="Native Kotlin Android Learn 5-step lesson screen" />
 </div>
 
 ---
 
-## 🚀 Quick start
+## 🚀 Downloads and Quick Start
 
-> **Prebuilt downloads:** Grab the latest Android APK (`ClaudeCertCoachPro-2.1.0.apk`) or Linux AppImage (`ClaudeCertCoachPro-2.1.0-x86_64.AppImage`) from [GitHub Releases](https://github.com/wazyquinin/claudecodecertificate/releases/latest). To run or build from source instead, follow the steps below.
+### Option A: Prebuilt Releases (`v2.2.0`)
 
-> **Requires** [Node.js](https://nodejs.org/) 18 or newer.
+Download ready-to-run installers from **[GitHub Releases](https://github.com/wazyquinin/claudecodecertificate/releases/latest)**:
+
+| Platform | Release Asset | Installation |
+|---|---|---|
+| ![Android](https://img.shields.io/badge/-Android-3DDC84?style=flat-square&logo=android&logoColor=white) **Android 8.0+** | `ClaudeCertCoachPro-2.2.0.apk` | Open on phone and allow *Install unknown apps*. *(Upgrading from pre-v2.2 WebView builds: export a backup in **Settings → Sync** first, uninstall the old APK, install `2.2.0`, and restore.)* |
+| ![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black) **Linux x64** | `ClaudeCertCoachPro-2.2.0-x86_64.AppImage` | `chmod +x ClaudeCertCoachPro-2.2.0-x86_64.AppImage && ./ClaudeCertCoachPro-2.2.0-x86_64.AppImage` |
+| ![Windows](https://img.shields.io/badge/-Windows-0078D4?style=flat-square&logo=windows&logoColor=white) / ![macOS](https://img.shields.io/badge/-macOS-000000?style=flat-square&logo=apple&logoColor=white) | Build from source | Use `npm run dist:win` or `npm run dist:mac` below. |
+
+### Option B: Run Desktop From Source
+
+> **Requires:** [Node.js](https://nodejs.org/) 18 or newer.
 
 ```bash
 git clone https://github.com/wazyquinin/claudecodecertificate.git
@@ -102,261 +122,133 @@ npm install
 npm start
 ```
 
-The app works **fully offline with no API key**. To use the live features, open **Settings → Claude connection**, paste your Anthropic API key, click **Load models**, pick a model and click **Save**.
+Everything works offline with zero API configuration. To enable optional live Claude features on desktop, open **Settings → Claude connection**, paste your Anthropic API key, click **Load models**, pick a model, and click **Save**:
 
-| Model  | Use for |
-|--------|---------|
-| **Opus**   | Recommended. It follows the long exam rule set most reliably and writes the hardest fair distractors. |
-| **Sonnet** | Faster and cheaper. Good for daily drills. |
-| **Haiku**  | Not recommended for question generation. |
+| Model Tier | Recommended Usage |
+|---|---|
+| **Opus** | Best accuracy on complex multi-domain exam blueprints and nuanced distractors. |
+| **Sonnet** | Balanced speed and cost for daily drills and lesson follow-ups. |
+| **Haiku** | Not recommended for full exam-style item generation. |
 
 ---
 
-## 📦 Build installers
+## 📦 Build Desktop Installers
 
-The installers are built with [electron-builder](https://www.electron.build/) and written to `dist/`. Build each one **on its own OS**.
+Desktop installers are packaged with [electron-builder](https://www.electron.build/) into `dist/`. Build each target on its native OS:
 
-| Platform | Command | Output |
+| Platform | Command | Output Artifact |
 |---|---|---|
-| ![Windows](https://img.shields.io/badge/-Windows-0078D4?style=flat-square&logo=windows&logoColor=white) | `npm run dist:win` | `dist/Claude Cert Coach Pro Setup 2.1.0.exe` (NSIS installer) |
-| ![macOS](https://img.shields.io/badge/-macOS-000000?style=flat-square&logo=apple&logoColor=white) | `npm run dist:mac` | `dist/Claude Cert Coach Pro-2.1.0.dmg` |
-| ![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black) | `npm run dist -- --linux AppImage` | `dist/Claude Cert Coach Pro-2.1.0.AppImage` |
-| ![Android](https://img.shields.io/badge/-Android-3DDC84?style=flat-square&logo=android&logoColor=white) | see [Android app](#-android-app) | `mobile/android/app/build/outputs/apk/debug/app-debug.apk` |
-
-```bash
-npm install          # once
-npm run dist -- --linux AppImage   # or: npm run dist:win / npm run dist:mac
-```
-
-- Every installer bundles `src/`, `prompts/` and `data/`, so it ships with the built-in question bank and lessons.
-- **Linux:** make the AppImage executable, then run it: `chmod +x "dist/Claude Cert Coach Pro-2.1.0.AppImage"`.
-- **Windows and macOS** builds are not code-signed. Windows SmartScreen shows *More info → Run anyway*. On macOS, right-click the app → **Open** the first time.
-
-<details>
-<summary><b>App icon</b></summary>
-
-The icon source is `build/icon.svg`. To change it, edit `scripts/icon-svg.js` and regenerate:
-
-```bash
-node scripts/icon-svg.js build/icon.svg
-npx electron scripts/icon-render.js "$PWD/build/icon.svg" "$PWD/build"
-```
-
-This writes `build/icon.png` (1024 px) and `build/icon.ico` (16–256 px), which electron-builder uses for the installers. Next:
-- Copy `build/icon.svg` to `src/assets/icon.svg` (the top-bar icon).
-- Save a 256 px PNG as `src/assets/icon.png` (the window icon).
-
-Run the commands from a normal terminal. In VS Code's terminal, clear `ELECTRON_RUN_AS_NODE` first.
-
-</details>
+| Windows (NSIS) | `npm run dist:win` | `dist/Claude Cert Coach Pro Setup 2.2.0.exe` |
+| macOS (DMG) | `npm run dist:mac` | `dist/Claude Cert Coach Pro-2.2.0.dmg` |
+| Linux (AppImage) | `npm run dist -- --linux AppImage` | `dist/Claude Cert Coach Pro-2.2.0.AppImage` |
 
 ---
 
-## 📱 Android app
+## 📱 Native Android App
 
-The Android app is the same app packaged with [Capacitor](https://capacitorjs.com/). It works **offline only**: all 5 certifications, all 139 guided lessons, Scenario Labs, Rule drill, Flashcards, Exam cram sheet, Exam simulation, Bank import/export, Backup/restore, theme/scale controls, Progress, and GitHub Sync all work, while live Claude API generation stays on the desktop.
+The Android companion ([`mobile/android/`](mobile/android/)) is a **100% native Kotlin 2.4 & Jetpack Compose (Material 3)** application compiled directly against the shared `data/` curriculum without any WebView wrapper. See **[docs/ANDROID.md](docs/ANDROID.md)** for full engineering details.
 
 **Requirements:**
-- JDK 21 (Newer JDKs, such as 25, don't work with the Android Gradle plugin).
-- The Android SDK, with `ANDROID_HOME` set (usually `~/Android/Sdk`).
+- **JDK 21** (AGP 9.5 requires Java 17–21; newer JDKs such as 25 are unsupported).
+- **Node.js 18+** (executed automatically during Gradle `preBuild` via `mobile/bundle-data.cjs` to bundle `data/` into `assets/ccc_bundle.json`).
+- **Android SDK** (`compileSdk 37`, `minSdk 26`, `targetSdk 36`).
 
 ```bash
-cd mobile
-npm ci
-JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=$HOME/Android/Sdk npm run build
+cd mobile/android
+JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=$HOME/Android/Sdk ./gradlew testDebugUnitTest assembleDebug
 ```
 
-`npm run build` does three things:
-1. `build-web.cjs` copies the desktop UI into `mobile/www`, bundles all 5 certifications, exams, and 139 lessons with per-exam metadata, converts dark theme tokens, and adds the phone layout (`mobile.css`), offline `window.api` (`mobile-api.js`), lesson drawer, and Android back-gesture navigation (`mobile-learn.js`).
-2. `cap sync android` copies `mobile/www` into `mobile/android/app/src/main/assets/public`.
-3. `gradlew assembleDebug` builds `mobile/android/app/build/outputs/apk/debug/app-debug.apk`.
-
-**Install:** copy the APK to the phone (USB, a cloud drive, or `tailscale file cp`) and open it. Allow *Install unknown apps* for your file manager when Android asks. Installing a newer APK over the old one keeps your data.
-
-> The APK is debug-signed, which is fine for sideloading to yourself and your team. A Play Store release would need a release keystore.
+Outputs:
+- APK: `mobile/android/app/build/outputs/apk/debug/app-debug.apk`
+- Unit Test Report: `mobile/android/app/build/test-results/testDebugUnitTest/`
 
 ---
 
-## 🔄 Sync between devices
+## 🔄 Sync Between Devices
 
-Sync keeps the desktop app and the Android app in step through **one secret gist on your own GitHub account**.
+Desktop Electron and Native Android share an identical **three-way merge protocol** through one secret gist (`claude-cert-coach-sync.json`) on your own GitHub account:
 
 ```mermaid
 flowchart LR
-    A["🖥️ Desktop app"] <-- "three-way merge" --> G[("🔒 Secret gist<br/>claude-cert-coach-sync.json")]
-    P["📱 Android app"] <-- "three-way merge" --> G
-    style G fill:#D97757,stroke:#B9532F,color:#fff
-    style A fill:#F0EEE6,stroke:#B9532F,color:#141413
-    style P fill:#F0EEE6,stroke:#B9532F,color:#141413
+    D["Shared data/<br/>(5 Exams · 139 Lessons)"] --> E["Desktop Electron App<br/>(src/)"]
+    D --> A["Native Kotlin Android<br/>(mobile/)"]
+    E <-- "3-way merge<br/>claude-cert-coach-sync.json" --> G[("Secret GitHub Gist<br/>gist OAuth scope only")]
+    A <-- "3-way merge<br/>claude-cert-coach-sync.json" --> G
+    style D fill:#F3F1EA,stroke:#66645E,color:#181816
+    style G fill:#C15F3C,stroke:#8E3F23,color:#FFFFFF
+    style E fill:#FAF9F5,stroke:#C15F3C,color:#181816
+    style A fill:#FAF9F5,stroke:#C15F3C,color:#181816
 ```
 
-**Connect:**
-1. Go to **Settings → Sync → Connect GitHub**.
-2. The app shows a code, copies it, and opens `github.com/login/device`.
-3. Paste the code and approve. Do the same on each device.
+1. Open **Settings → Sync** and choose **Connect GitHub Account**.
+2. Copy the displayed 8-character Device Flow code and authorize it at `github.com/login/device`.
+3. Repeat on your second device using the same GitHub account.
 
-| Synced ✅ | Never synced ❌ |
+| Synced Across Devices | Kept Strictly Local Per Device |
 |---|---|
-| Session history and every answered question | Your Anthropic API key |
-| Questions and lessons generated with your key | Settings (model, theme, prices) |
-| Lessons read, flags, notes, quiz and lab scores | An unfinished exam or session |
-| Rule-drill cards, hands-on ticks, exam date, daily goal | Cost tracking |
-
-- **When:** on start, when you return to the app, when you leave it, every minute, and when you tap **Sync now**.
-- **How changes merge:** each device compares its data with the last synced copy, so deletions carry over too. For example, *Reset history* on one device clears it on the other. If the same item changed on both devices, the newer one wins.
-- **Applying changes:** when a sync brings in changes, the app reloads and stays on the screen you were on. It waits while you're in a session, an exam, a quiz or typing.
-- **Security:** the token has the `gist` scope only. On desktop it's stored encrypted with the OS keychain; on Android it stays in the app's own storage. It is never written to the gist.
-- **Teams:** each person signs in with their own GitHub account and gets their own private gist, so nobody sees anyone else's data. To share generated questions, use **Bank → Export** and **Import**.
+| Lessons read, step checkpoints, quiz & lab scores | Anthropic API key (`safeStorage` OS keychain on desktop) |
+| Flashcards, spaced-repetition drill boxes & hands-on checks | GitHub OAuth token |
+| Lesson flags, personal notes, saved questions & exam date | UI preferences (theme, UI scale, font, code language) |
+| Practice history, answered log & custom question banks | In-progress paused exam timers & API spend counters |
 
 ---
 
-## 📚 In depth
+## 📚 Documentation
 
-<details>
-<summary><b>🎯 Train: sessions, adaptive level and readiness</b></summary>
-
-<br />
-
-Build a session in three steps:
-1. **Type:** Quick drill 5, Quiz 10, Mock exam 20 or Exam simulation.
-2. **What to train:** all domains, one domain, one scenario, your weak areas or review mistakes.
-3. **Difficulty:** Adaptive, Mixed, Exam-level, Expert or Diabolical.
-
-**Right or wrong, instantly.** After each answer the app shows ✓ / ✗, the correct letter and the time you took, read straight from the answer key, then the explanation.
-
-**Adaptive level (1–5).** You start at Level 1 (real exam difficulty). The app checks your last 8 answers: 6 or more correct moves you up, 3 or fewer moves you down. The levels are Foundation, Developing, Proficient, Advanced and Master.
-
-**Exam readiness gauge (0–100%).** For each domain it combines:
-- your accuracy on the last 30 questions
-- coverage: about 40 answers, split in exam proportions.
-
-Domains are weighted like the exam, and the tick at 80% marks the exam-ready zone. It is a practice estimate, not a predicted exam score.
-
-**Recommended next session.** One click trains whatever is holding your readiness back: a domain with too few answers, your weak task statements, your lowest domain, or a mock exam once you're in the exam-ready zone.
-
-**Spaced repetition.** A missed bank question comes back **1, 3 and 7 days later** until you've answered it correctly at three reviews in a row.
-
-**Resume.** An unfinished session is saved after every turn. If you close the app, a banner offers to resume or discard it.
-
-</details>
-
-<details>
-<summary><b>⏱️ Exam simulation</b></summary>
-
-<br />
-
-**60–70 questions in 120 minutes** in the active exam's official item count and domain weights (for `CCAR-F`: 60 questions across 4 random scenarios in the 16 / 11 / 12 / 12 / 9 split; for the other four exams: 70 items, 60 scored). Questions show only their scenario, as on the exam.
-
-- Move freely between questions, change answers, **cross out distractors** (right-click or <kbd>Shift+A–D</kbd>), **flag** for review, and **pause** (<kbd>P</kbd>) to freeze the timer.
-- Keyboard: <kbd>A</kbd>–<kbd>D</kbd> to answer, <kbd>Shift+A</kbd>–<kbd>D</kbd> cross out, <kbd>F</kbd> flag, <kbd>R</kbd> review, <kbd>P</kbd> pause, <kbd>←</kbd> <kbd>→</kbd> move.
-- **Review & submit** filters unanswered and flagged questions, highlighting unanswered items (which count as wrong).
-- Live pacing indicator compares your progress against the official time budget (`On pace` / `ahead` / `behind`).
-- **Results:** percent per domain, time used, filtered review (`All`, `Missed & skipped`, `Flagged`), 1-click **Drill missed**, and lesson links for every missed task statement.
-- No scaled score is invented. The real exam reports 100–1,000 with a pass mark of 720.
-
-</details>
-
-<details>
-<summary><b>📖 Learn tab</b></summary>
-
-<br />
-
-**139 lessons across all 5 certifications** (ordered easiest → toughest: `CCAO-F`: 21, `CCDV-F`: 24, `CCAR-F`: 30, `CCDV-P`: 25, `CCAR-P`: 39) — one per official task statement — plus a quick reference (one decision rule per task statement), a searchable glossary and official exam policies/scope.
-
-**Each lesson has five steps:**
-1. **📖 Learn:** plain words with an analogy, official guide outline, a diagram, a deep dive, *Myth vs fact* cards and a real-world story.
-2. **💻 Example:** an annotated example in Python, C# or TypeScript (or workplace prompt/workflow examples for `CCAO-F`).
-3. **🧪 Playground:** 2–3 exam-style scenario labs per lesson, with animated mock runs of each option.
-4. **📝 Revise:** the decision rule, key points, common traps, an exam tip and quick-recall cards.
-5. **🎯 Quiz:** 4 questions. 3 of 4 right marks the lesson read.
-
-**More study tools:**
-- **Study path:** *Next on your path* follows each exam's recommended domain order.
-- **Mastery meter:** Basics → Exam-level → Expert → Diabolical. Get 75% right to unlock the next level.
-- **⚡ Rule drill & 🃏 Active-recall flashcards:** spaced-repetition rule-drill traps plus self-test flashcards across decision rules, quick recall, and glossary terms.
-- **🎯 Exam cram sheet:** a 48-hour final review grouping your flagged lessons, personal notes, weak traps, exam-day policies, and every decision rule.
-- **📅 Exam date and daily plan:** a per-exam countdown and today's tasks.
-- **🖨️ Printable study pack:** choose a compact 1-page rules sheet or the full cram pack including your personal notes and exam tips.
-- **🔎 Search everything (`Ctrl+K`) & Quick exam switcher:** jump instantly to any lesson, rule, glossary term, question, or study action from the top bar.
-- **🛠️ Hands-on exercises:** each guide's practical projects as checklists.
-
-`CCAR-F` content lives in `data/learn.json`, `data/exam.json` and `data/study/d1–d5.json`; the other four curricula live in `data/curricula/<examId>/` (`meta.json` + `d*.json`). After editing study files, run `node scripts/check-study.js` to validate all 139 lessons.
-
-</details>
-
-<details>
-<summary><b>🗃️ Offline question bank</b></summary>
-
-<br />
-
-- **Default bank:** `data/default-bank.json` starts empty (0 pre-banked questions). Out-of-the-box offline practice uses the **Curriculum pool** (quizzes & scenario labs across all 139 lessons), or you can generate your own bank with your API key or import one shared by a teammate.
-- **Generate more with your key:** use the Batch API, which is 50% cheaper and usually returns within an hour. Choose 10–100 questions, a focus and a difficulty mix. The app checks running batches every minute and imports the results automatically.
-- **Browse:** the **Bank** tab searches curriculum and custom questions, filters by source/domain/difficulty/result, lets you ★ Save questions for targeted review, and launches focused sessions.
-- **Share & Backup:** **Export** writes a shareable bank file (`Import` supports single-exam and multi-exam exports). **Settings → Your data → Backup & restore** exports or restores a single portable JSON backup of all progress, notes, flashcards, saved questions, and banks across all 5 exams. To fold generated questions into the built-in bank, run `node scripts/build-default-bank.js`.
-- **Question style:** `src/bank-style.js` enforces the guide's item style:
-  - a second-person stem with no invented company names
-  - Select TWO stated in the stem when it applies
-  - options of similar length, so the key doesn't stand out.
-
-  To check a bank file, run `node scripts/audit-bank.js <file>`.
-
-</details>
-
-<details>
-<summary><b>💸 Cost and caching (live features)</b></summary>
-
-<br />
-
-- **Prompt caching:** the system prompt and any attached guides are cached for 1 hour, and the conversation so far is cached for 5 minutes. Earlier turns are billed at the cache-read rate.
-- **One API call per question:** your answer and your next choice go to Claude in a single request.
-- **Cost estimate:** the chat header shows the session's estimated cost, and each Progress entry shows what that session cost. Prices are prefilled per model; you can edit them in Settings.
-- **Quality vs. cost:** in **Settings → Advanced** you set the effort level. Medium is the default.
-- **Randomized sessions:** each session shuffles answer positions, the scenario order and the task-statement order, and uses a variety seed.
-
-</details>
-
-<details>
-<summary><b>🧩 Editing the prompts</b></summary>
-
-<br />
-
-The system prompts are in `prompts/`. Edit them, then restart the app. The app appends an *App integration* section to each prompt (see `src/main.js`).
-
-Keep user-facing text in `ask_user_input_v0.message`. On Claude Opus 5.5 and Sonnet 5.5, text written between tool calls comes back as thinking blocks, not visible text.
-
-</details>
+| Document | Audience | Contents |
+|---|---|---|
+| **[Architecture & Internals](docs/ARCHITECTURE.md)** | Engineers & Reviewers | Electron IPC boundaries, Native Android MVVM/Compose architecture, prompt caching, Batch API & security invariants |
+| **[Learner & Exam Study Guide](docs/STUDY_GUIDE.md)** | Exam Candidates | Choosing among all 5 certifications, 5-stage study plan, adaptive difficulty, readiness scoring & keyboard shortcuts |
+| **[Native Android Engineering](docs/ANDROID.md)** | Android Developers | Kotlin/Compose stack, `bundle-data.cjs` build integration, unit test suite, `adb` sideloading & SAF file schemas |
+| **[Sync & Data Reference](docs/SYNC_AND_DATA.md)** | Power Users & Integrators | Storage paths, `SYNC_STORE` key specs, 3-way merge rules, and portable JSON schemas for banks & backups |
+| **[Contributing & Content Guide](docs/CONTRIBUTING.md)** | Contributors | Adding curriculum lessons/diagrams, enforcing `src/bank-style.js` rules, running audits & release checklists |
+| **[Changelog](CHANGELOG.md)** | Everyone | Release history across `v2.2.0`, `v2.1.0`, and `v2.0.0` |
 
 ---
 
-## 🔐 Where data lives
+## 🔐 Where Data Lives
 
-| | Location |
-|---|---|
-| Windows | `%APPDATA%\Claude Cert Coach Pro` |
-| macOS | `~/Library/Application Support/Claude Cert Coach Pro` |
-| Linux | `~/.config/Claude Cert Coach Pro` |
-| Android | App storage (removed when you uninstall) |
-
-- The API key is encrypted with the OS keychain when one is available.
-- The key is sent only to `api.anthropic.com`, from the main process, so the UI never sees it.
-- The GitHub sync token is stored the same way.
+| Platform | Location | Sensitive Credentials |
+|---|---|---|
+| **Windows** | `%APPDATA%\Claude Cert Coach Pro` | Encrypted via Windows DPAPI (`safeStorage`) |
+| **macOS** | `~/Library/Application Support/Claude Cert Coach Pro` | Encrypted via macOS Keychain (`safeStorage`) |
+| **Linux** | `~/.config/Claude Cert Coach Pro` | Encrypted via OS Secret Service (`safeStorage`) |
+| **Android** | Internal app `filesDir` (`io.github.wazyquinin.claudecertcoach`) | Private sandboxed app storage |
 
 ---
 
-## 🗂️ Project structure
+## 🗂️ Project Structure
 
 ```text
-src/main.js              Electron main: settings, key storage, Claude API calls, bank batches, sync transport
-src/preload.js           Safe IPC bridge (window.api)
-src/renderer/            UI: app.js (core), bank.js (offline bank), learn.js (Learn), exam.js (exam simulation),
-                         insights.js (charts), browse.js (bank browser), sync.js (GitHub gist sync)
-src/bank-style.js        Question-style rules shared by generation, scripts and the Android app
-data/                    Exams, built-in bank, lessons and study material
-prompts/                 System prompts
-mobile/                  Android app: build-web.cjs, mobile-api.js (offline window.api), phone CSS and Capacitor project
-build/                   Installer icons (SVG, PNG, ICO)
-scripts/                 Icon generator, bank builder and audit, study checks
-docs/screenshots/        README images
+src/
+├── main.js                          Electron main process: IPC, OS keychain, Anthropic SDK, Batch API, GitHub sync
+├── preload.js                       Context-isolated bridge exposing window.api
+├── bank-style.js                    Official item-style rules shared with audit scripts
+├── assets/                          Window & topbar brand icons
+└── renderer/                        Atelier Desktop UI (app.js, learn.js, bank.js, exam.js, insights.js, browse.js, sync.js)
+data/
+├── exams.json                       Metadata, domain weights, and tasks for all 5 certifications
+├── learn.json & exam.json           CCAR-F guided lessons, glossary, primer & policies
+├── study/d1..d5.json                CCAR-F deep study content, diagrams, Scenario Labs & quizzes
+├── curricula/<ID>/                  CCAO-F, CCDV-F, CCDV-P, CCAR-P meta.json & per-domain lesson packs
+└── default-bank.json                Clean custom bank template (0 pre-seeded items)
+mobile/
+├── bundle-data.cjs                  Generates native app asset bundle (ccc_bundle.json) from data/
+└── android/                         100% Native Kotlin 2.4 + Jetpack Compose (Material 3) Gradle project
+    └── app/src/
+        ├── main/java/io/github/wazyquinin/claudecertcoach/
+        │   ├── model/Models.kt              Kotlinx.serialization models for exams, curricula & sync
+        │   ├── domain/ExamEngine.kt         Apportionment, scoring, adaptive batches, drill, search & validation
+        │   ├── data/StudyRepository.kt      Desktop-compatible persistence, JSON banks & backups
+        │   ├── sync/GitHubSyncManager.kt    Native HttpsURLConnection Device Flow & 3-way Gist merge
+        │   ├── viewmodel/CoachViewModel.kt  Reactive state & coroutine exam clock
+        │   ├── ui/theme & ui/components/    Atelier color system, markdown/diagram renderers & chrome
+        │   ├── ui/screens/                  Home, Learn, Train, Practice, ExamSim, Bank, Progress, Settings
+        │   └── MainActivity.kt              SplashScreen, edge-to-edge host, SAF launchers & BackHandler
+        └── test/java/.../NativeAppVerificationTest.kt   JVM unit tests over full bundled curriculum
+prompts/                             Exam agent system prompts & certification blueprints (CCAO-F..CCAR-P)
+scripts/                             Validation & build tooling (check-study.js, audit-bank.js, icon scripts)
+docs/                                Engineering & user guides + docs/screenshots/
 ```
 
 ---
@@ -365,6 +257,6 @@ docs/screenshots/        README images
 
 Made by **Wasim Latheef Ahamed** · [MIT License](LICENSE)
 
-<sub>Not affiliated with Anthropic. Practice questions are deliberately harder than the real exam.</sub>
+<sub>Not affiliated with or endorsed by Anthropic. Practice scenarios and items are original educational material calibrated to the public exam guides.</sub>
 
 </div>

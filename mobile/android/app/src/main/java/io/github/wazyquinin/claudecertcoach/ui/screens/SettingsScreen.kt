@@ -1,0 +1,376 @@
+package io.github.wazyquinin.claudecertcoach.ui.screens
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import io.github.wazyquinin.claudecertcoach.BuildConfig
+import io.github.wazyquinin.claudecertcoach.ui.components.AtelierBadge
+import io.github.wazyquinin.claudecertcoach.ui.components.AtelierCard
+import io.github.wazyquinin.claudecertcoach.ui.theme.LocalAtelier
+import io.github.wazyquinin.claudecertcoach.viewmodel.CoachUiState
+import io.github.wazyquinin.claudecertcoach.viewmodel.CoachViewModel
+import kotlin.math.roundToInt
+
+private enum class SettingsSection(val label: String) {
+    EXAM("Exam"),
+    GUIDE("Which exam?"),
+    APPEARANCE("Appearance"),
+    SYNC("Sync & Backup"),
+}
+
+@Composable
+fun SettingsScreen(
+    state: CoachUiState,
+    vm: CoachViewModel,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
+) {
+    val a = LocalAtelier.current
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var section by rememberSaveable { mutableStateOf(SettingsSection.EXAM) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Text("Settings", style = MaterialTheme.typography.headlineSmall, color = a.ink)
+            Text(
+                text = "Native Kotlin companion v${BuildConfig.VERSION_NAME} · 100% offline · 5 exams, 139 lessons & exam simulator included.",
+                style = MaterialTheme.typography.bodySmall,
+                color = a.inkMuted,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SettingsSection.entries.forEach { sec ->
+                    val on = section == sec
+                    Surface(
+                        onClick = { section = sec },
+                        color = if (on) a.accentSoft else a.surface,
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, if (on) a.accent else a.border),
+                    ) {
+                        Text(
+                            text = sec.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (on) a.accent else a.ink,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        when (section) {
+            SettingsSection.EXAM -> {
+                item {
+                    Text(
+                        text = "Ordered easiest (Tier 1) -> toughest (Tier 5). Each keeps its own domains, lessons & progress.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = a.inkMuted,
+                    )
+                }
+                items(state.exams) { ex ->
+                    val active = ex.id == state.activeExam.id
+                    val count = state.lessonCounts[ex.id] ?: 0
+                    AtelierCard(
+                        containerColor = if (active) a.accentSoft.copy(alpha = 0.4f) else a.surface,
+                        borderColor = if (active) a.accent else a.border,
+                        onClick = { vm.switchExam(ex.id) },
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AtelierBadge(ex.toughness.ifBlank { "Tier ${ex.tier}" }, a.surfaceMuted, a.inkMuted)
+                            AtelierBadge(ex.id, if (active) a.accent else a.surfaceMuted, if (active) a.accentOn else a.ink)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(ex.name, style = MaterialTheme.typography.titleMedium, color = a.ink)
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "${ex.items} questions${ex.scoredItems?.let { " ($it scored)" } ?: ""} · ${ex.minutes} min · $count lessons · $${ex.fee}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = a.inkMuted,
+                        )
+                        if (ex.guideUrl.startsWith("https://")) {
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ex.guideUrl)))
+                                },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            ) {
+                                Text("Exam Guide ↗")
+                            }
+                        }
+                    }
+                }
+            }
+
+            SettingsSection.GUIDE -> {
+                items(state.exams) { ex ->
+                    AtelierCard {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${ex.id} · ${ex.name}", style = MaterialTheme.typography.titleMedium, color = a.ink)
+                            AtelierBadge("Tier ${ex.tier}", a.accentSoft, a.accent)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(ex.audience.ifBlank { ex.format }, style = MaterialTheme.typography.bodySmall, color = a.inkMuted)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Format: ${ex.domains.size} domains · ${state.lessonCounts[ex.id] ?: 0} task statements · Pass 720/1000",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = a.sage,
+                        )
+                    }
+                }
+            }
+
+            SettingsSection.APPEARANCE -> {
+                item {
+                    AtelierCard {
+                        Text("Theme", style = MaterialTheme.typography.titleMedium, color = a.ink)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            listOf("light" to "Light", "dark" to "Dark", "system" to "System").forEach { (k, lbl) ->
+                                val on = state.settings.theme == k
+                                Surface(
+                                    onClick = { vm.updateTheme(k) },
+                                    color = if (on) a.accentSoft else a.surfaceMuted,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, if (on) a.accent else a.border),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(
+                                        lbl,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (on) a.accent else a.ink,
+                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("UI Scale", style = MaterialTheme.typography.titleMedium, color = a.ink)
+                            Text("${(state.settings.uiScale * 100).roundToInt()}%", color = a.accent, style = MaterialTheme.typography.labelLarge)
+                        }
+                        Slider(
+                            value = state.settings.uiScale,
+                            onValueChange = { vm.updateUiScale(it) },
+                            valueRange = 0.90f..1.20f,
+                            steps = 5,
+                            colors = SliderDefaults.colors(thumbColor = a.accent, activeTrackColor = a.accent),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text("Font Style", style = MaterialTheme.typography.titleMedium, color = a.ink)
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            listOf(false to "Clean Sans", true to "Editorial Serif").forEach { (serif, lbl) ->
+                                val on = state.settings.fontSerif == serif
+                                Surface(
+                                    onClick = { vm.setFontSerif(serif) },
+                                    color = if (on) a.accentSoft else a.surfaceMuted,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, if (on) a.accent else a.border),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(lbl, style = MaterialTheme.typography.labelLarge, color = if (on) a.accent else a.ink, modifier = Modifier.padding(10.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    var dateInput by rememberSaveable(state.activeExam.id, state.progress.examDate) {
+                        mutableStateOf(state.progress.examDate)
+                    }
+                    AtelierCard {
+                        Text("Code Examples & Study Goal", style = MaterialTheme.typography.titleMedium, color = a.ink)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("python" to "Python", "csharp" to "C#", "typescript" to "TypeScript").forEach { (k, lbl) ->
+                                val on = state.settings.codeLang == k
+                                Surface(
+                                    onClick = { vm.setCodeLang(k) },
+                                    color = if (on) a.accentSoft else a.surfaceMuted,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, if (on) a.accent else a.border),
+                                ) {
+                                    Text(lbl, style = MaterialTheme.typography.labelLarge, color = if (on) a.accent else a.ink, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text("Daily Question Goal (${state.settings.dailyGoal} Qs)", style = MaterialTheme.typography.labelLarge, color = a.ink)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                            listOf(10, 20, 30, 50).forEach { g ->
+                                val on = state.settings.dailyGoal == g
+                                Surface(
+                                    onClick = { vm.setDailyGoal(g) },
+                                    color = if (on) a.accentSoft else a.surfaceMuted,
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, if (on) a.accent else a.border),
+                                ) {
+                                    Text("$g", style = MaterialTheme.typography.labelLarge, color = if (on) a.accent else a.ink, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text("Target Exam Date (YYYY-MM-DD)", style = MaterialTheme.typography.labelLarge, color = a.ink)
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = dateInput,
+                                onValueChange = { dateInput = it },
+                                placeholder = { Text("2026-12-31") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Button(onClick = { vm.setExamDate(dateInput) }) { Text("Save") }
+                        }
+                    }
+                }
+            }
+
+            SettingsSection.SYNC -> {
+                item {
+                    val connected = state.syncMeta.token.isNotBlank()
+                    val flow = state.deviceFlow
+                    AtelierCard {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("GitHub Gist Sync", style = MaterialTheme.typography.titleMedium, color = a.ink)
+                            AtelierBadge(
+                                text = if (connected) "@${state.syncMeta.login.ifBlank { "connected" }}" else "Not connected",
+                                containerColor = if (connected) a.sageSoft else a.surfaceMuted,
+                                contentColor = if (connected) a.sage else a.inkMuted,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Three-way merge through one secret gist (`claude-cert-coach-sync.json`) on your GitHub account. Compatible with desktop.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = a.inkMuted,
+                        )
+                        if (state.syncMeta.lastSync.isNotBlank()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text("Last sync: ${state.syncMeta.lastSync.take(19).replace('T', ' ')}", style = MaterialTheme.typography.labelMedium, color = a.sage)
+                        }
+                        if (state.syncMessage.isNotBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(state.syncMessage, style = MaterialTheme.typography.bodySmall, color = a.accent)
+                        }
+                        Spacer(Modifier.height(10.dp))
+
+                        if (flow != null) {
+                            Surface(
+                                color = a.surfaceMuted,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text("Enter this code on GitHub:", style = MaterialTheme.typography.labelMedium, color = a.inkMuted)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(flow.userCode, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace, color = a.accent)
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = {
+                                            clipboard.setText(AnnotatedString(flow.userCode))
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(flow.verificationUri)))
+                                        }) { Text("Copy & Open GitHub") }
+                                        TextButton(onClick = { vm.cancelGitHubDeviceFlow() }) { Text("Cancel") }
+                                    }
+                                }
+                            }
+                        } else if (!connected) {
+                            Button(
+                                onClick = { vm.startGitHubDeviceFlow() },
+                                enabled = !state.syncBusy,
+                                colors = ButtonDefaults.buttonColors(containerColor = a.accent, contentColor = a.accentOn),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("Connect GitHub Account") }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { vm.syncNow() },
+                                    enabled = !state.syncBusy,
+                                    colors = ButtonDefaults.buttonColors(containerColor = a.accent, contentColor = a.accentOn),
+                                    modifier = Modifier.weight(1f),
+                                ) { Text(if (state.syncBusy) "Syncing..." else "Sync Now") }
+                                OutlinedButton(onClick = { vm.disconnectGitHub() }) { Text("Disconnect") }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    AtelierCard {
+                        Text("Offline File Backup", style = MaterialTheme.typography.titleMedium, color = a.ink)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Export or restore all progress, lesson notes, history, and custom banks as one portable `.json` backup.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = a.inkMuted,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = onExportBackup,
+                                colors = ButtonDefaults.buttonColors(containerColor = a.accent, contentColor = a.accentOn),
+                                modifier = Modifier.weight(1f),
+                            ) { Text("Download Backup") }
+                            OutlinedButton(
+                                onClick = onImportBackup,
+                                modifier = Modifier.weight(1f),
+                            ) { Text("Restore Backup") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

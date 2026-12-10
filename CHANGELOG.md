@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes to **Claude Cert Coach Pro** are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [2.2.0] - 2026-12-10
+
+### Added
+- **100% Native Kotlin & Jetpack Compose Android App** (`mobile/android/`): Rewrote the mobile companion cleanly from scratch with Kotlin `2.4.21`, Jetpack Compose BOM `2026.09.00`, Material 3, `kotlinx.serialization`, and Kotlin Coroutines (`versionCode = 3`, `minSdk = 26`, `compileSdk = 37`). Zero WebView or Capacitor runtime dependency.
+- **Native Curriculum Diagrams & Scenario Labs**: Built native Compose renderers for `hub`, `flow`, and `compare` diagrams, horizontal multi-language code viewers (`Python` / `C#` / `TypeScript`) with one-tap copy, interactive Scenario Labs with execution traces, and lesson quizzes.
+- **Native Exam & Practice Simulators**: Added full `120`-minute timed exam simulation with domain-weighted item selection, pause curtain, question flagging, palette grid filter, `100–1000` scaled scoring (`720` passing mark), and one-tap remediation.
+- **Native GitHub Device Flow Sync & SAF Backups**: Built `GitHubSyncManager.kt` over `HttpsURLConnection` with full three-way gist merge (`claude-cert-coach-sync.json`) and Android Storage Access Framework JSON import/export for question banks and portable backups.
+- **JVM Verification Suite**: Added `NativeAppVerificationTest.kt` verifying all 5 exams, 139 lessons, 864 synthesized quiz/lab items, domain apportionment, scoring, backups, and 3-way merge behavior.
+- **Engineering & Learner Documentation Suite**: Added `docs/ARCHITECTURE.md`, `docs/STUDY_GUIDE.md`, `docs/ANDROID.md`, `docs/SYNC_AND_DATA.md`, `docs/CONTRIBUTING.md`, `CHANGELOG.md`, and refreshed desktop & native Android screenshots in `docs/screenshots/`.
+
+### Changed
+- Replaced `mobile/build-web.cjs` + Capacitor wrapper with [`mobile/bundle-data.cjs`](mobile/bundle-data.cjs) integrated directly into Gradle's `preBuild` (`generateStudyBundle` task).
+- Updated root `package.json`, `package-lock.json`, and `README.md` to version `2.2.0`.
+
+---
+
+## [2.1.0] - 2026-12-10
+
+### Added
+- **Full Multi-Certification Support (`CCAO-F` through `CCAR-P`)**: Expanded from `CCAR-F` alone to all **5 official Claude certifications** ordered from easiest (Tier 1) to toughest (Tier 5), with **139 guided 5-step lessons** (`21 + 24 + 30 + 25 + 39`) and **864 built-in offline quiz & Scenario Lab items**.
+- **Study Toolkit Expansion**: Added active-recall **Flashcards** (rules, quick recall, glossary), **Rule Drill** spaced repetition, **48-Hour Exam Cram Sheet**, printable 1-page / full study packs, global `Ctrl+K` search modal, UI scaling (`90%–120%`), Sans/Serif typography toggle, and isolated per-exam progress storage.
+- **Zero-Jump Motion & Adaptive Android Launcher**: Polished tab/exam switching transitions (`stage-enter`, preserved scroll/gutter stability) and updated the Pro graduation-cap adaptive launcher icon.
+
+### Changed
+- Cleared pre-banked copyrighted/sample bank items from `data/default-bank.json` (`0` pre-seeded bank items), routing out-of-the-box offline practice through the curriculum quiz & Scenario Lab pool plus user-generated or imported banks.
+
+---
+
+## [2.0.0] - 2026-11-03
+
+### Added
+- Initial release of **Claude Cert Coach Pro** (`claude-cert-coach`, separate app ID so it runs alongside v1).
+- Desktop Electron app with Anthropic Atelier UI, offline bank mode, optional Claude API & Batch API generation, full `CCAR-F` 5-step Learn curriculum, timed exam simulator, Progress charts, and GitHub Secret Gist cross-device sync.
+- Initial Android offline companion packaged with Capacitor.

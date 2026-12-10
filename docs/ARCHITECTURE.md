@@ -68,7 +68,7 @@ Whenever any lesson or metadata file changes:
 ### Process Isolation & IPC Bridge
 - **`src/main.js`**: Runs in Node.js with `contextIsolation: true` and `nodeIntegration: false`. Manages window creation, `nativeTheme` + `webContents.setZoomFactor` scaling, atomic JSON persistence in `app.getPath('userData')`, encrypted credential storage via Electron's `safeStorage`, Anthropic API streaming, Message Batches polling, and HTTPS GitHub API transport.
 - **`src/preload.js`**: Exposes a strictly typed surface on `window.api` using `ipcRenderer.invoke` / scoped event listeners. No raw `fs`, `path`, or `Buffer` primitives leak to the renderer.
-- **`src/renderer/`**: Zero-bundler modular Vanilla JS (`app.js`, `learn.js`, `bank.js`, `exam.js`, `browse.js`, `insights.js`, `guide.js`, `sync.js`) styled with design-token CSS in `styles.css` (`Anthropic Atelier` light & dark palettes). All model/markdown output is parsed with `marked` and sanitized with `DOMPurify` prior to DOM insertion.
+- **`src/renderer/`**: Zero-bundler modular Vanilla JS (`app.js`, `learn.js`, `bank.js`, `exam.js`, `browse.js`, `insights.js`, `guide.js`, `sync.js`, `listen.js`) styled with design-token CSS in `styles.css` (`Anthropic Atelier` light & dark palettes). All model/markdown output is parsed with `marked` and sanitized with `DOMPurify` prior to DOM insertion.
 
 ### Prompt Caching & Batch API Economics
 When an optional Anthropic API key is configured on desktop:

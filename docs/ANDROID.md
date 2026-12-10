@@ -63,7 +63,7 @@ mobile/android/app/src/main/java/io/github/wazyquinin/claudecertcoach/
         ├── LearnScreen.kt           Curriculum overview, 5-step lessons, Labs, Drill, Flashcards, Cram & Glossary
         ├── TrainScreen.kt           Source & difficulty selectors, drill launchers & domain drills
         ├── PracticeSessionScreen.kt Distractor strikethrough, Select TWO, bookmarking & rationale cards
-        ├── ExamSimScreen.kt         Live countdown, pause curtain, palette grid, report & remediation
+        ├── ExamSimScreen.kt         Pearson VUE check-in, scenario brief, whiteboard, contrast schemes & pilot report
         ├── BankScreen.kt            SAF JSON import/export, offline browser & custom bank clearing
         ├── ProgressScreen.kt        4-pillar checklist, task heatmap, domain mastery & session log
         └── SettingsScreen.kt        Tier-ordered exams, track guide, display settings, Sync & file backups

@@ -52,7 +52,7 @@
             <p class="lead">
               <b>Cert Coach Pro</b> is an open-source, offline-first study workbench covering every task statement from
               <b>Associate Foundations (Tier 1)</b> through <b>Architect Professional (Tier 5)</b> — combining 139 guided 5-step lessons,
-              308 Scenario Labs, 556 quizzes, 120-minute timed exam simulations, and conversational <b>Listen Mode</b>.
+              308 Scenario Labs, 556 quizzes, 120-minute Pearson VUE-style mock exam simulations, and conversational <b>Listen Mode</b>.
             </p>
             <div class="os-pills">
               <a class="os-pill" href="#install-win">Windows 10/11 (.exe)</a>
@@ -270,7 +270,7 @@ NODE_OPTIONS="--dns-result-order=ipv4first" npm run dist -- --linux AppImage</co
               <ol class="step-list">
                 <li>Download <code>CertCoachPro-2.4.0.apk</code> on your Android phone (API 26+ / Android 8.0 or higher).</li>
                 <li>Open the APK and allow <b>Install unknown apps</b> for your browser/file manager.</li>
-                <li>Upgrades cleanly in place over <code>v2.2.x</code> (preserving package ID <code>io.github.wazyquinin.claudecertcoach</code> and all local study progress).</li>
+                <li>Upgrades cleanly in place over <code>v2.2.x</code> / <code>v2.3.x</code> (preserving package ID <code>io.github.wazyquinin.claudecertcoach</code> and all local study progress).</li>
               </ol>
             </div>
 
@@ -469,7 +469,7 @@ sha256sum CertCoachPro-2.4.0-x86_64.AppImage CertCoachPro-2.4.0.apk</code></pre>
           <article class="stage-card">
             <span class="stage-num">5</span>
             <h3>Timed Sims &amp; Cram Sheet</h3>
-            <p>Hit <code>&ge; 720/1000</code> in full 120-minute Exam Simulations, then listen to or print your custom <b>48-Hour Cram Sheet</b>.</p>
+            <p>Hit <code>&ge; 720/1000</code> in full 120-minute Pearson VUE Mock Exams, then listen to or print your custom <b>48-Hour Cram Sheet</b>.</p>
           </article>
         </div>
       </div>
@@ -562,6 +562,7 @@ sha256sum CertCoachPro-2.4.0-x86_64.AppImage CertCoachPro-2.4.0.apk</code></pre>
           <div class="kbd-item"><span>Shortcuts Overlay</span><kbd>?</kbd></div>
           <div class="kbd-item"><span>Pick Option A–D</span><span><kbd>A</kbd> – <kbd>D</kbd></span></div>
           <div class="kbd-item"><span>Cross Out Distractor</span><kbd>Shift + A–D</kbd></div>
+          <div class="kbd-item"><span>Whiteboard / Highlight / Nav</span><span><kbd>W</kbd> <kbd>H</kbd> <kbd>N</kbd></span></div>
           <div class="kbd-item"><span>Flag / Pause / Review</span><span><kbd>F</kbd> <kbd>P</kbd> <kbd>R</kbd></span></div>
           <div class="kbd-item"><span>Lesson Step Prev / Next</span><span><kbd>[</kbd> <kbd>]</kbd></span></div>
           <div class="kbd-item"><span>Flip Drill / Flashcard</span><kbd>Space</kbd></div>
@@ -607,6 +608,7 @@ sha256sum CertCoachPro-2.4.0-x86_64.AppImage CertCoachPro-2.4.0.apk</code></pre>
           <h2>Inspect the interface across light &amp; dark Atelier themes</h2>
         </div>
         <div class="shot-grid">
+          <figure class="shot-wide"><img src="./screenshots/exam-pearson.png" alt="Pearson VUE / OnVUE Split-Pane Mock Exam Simulator" loading="lazy" /><figcaption>Desktop &amp; Web (v2.4.0) · Pearson VUE / OnVUE Split-Pane Case-Study Mock Exam Mode</figcaption></figure>
           <figure><img src="./screenshots/learn.png" alt="Desktop Learn 5-step workspace" loading="lazy" /><figcaption>Desktop · 5-Step Guided Lesson &amp; Diagrams</figcaption></figure>
           <figure><img src="./screenshots/progress-dark.png" alt="Desktop Dark Progress Dashboard" loading="lazy" /><figcaption>Desktop (Dark) · 4-Pillar Readiness &amp; Analytics</figcaption></figure>
           <figure><img src="./screenshots/bank-dark.png" alt="Desktop Bank Browser" loading="lazy" /><figcaption>Desktop (Dark) · Offline Question Bank Browser</figcaption></figure>
@@ -644,7 +646,7 @@ sha256sum CertCoachPro-2.4.0-x86_64.AppImage CertCoachPro-2.4.0.apk</code></pre>
             <p>Desktop and Native Android authenticate via GitHub Device Flow OAuth requesting only the minimal <code>gist</code> scope, storing everything inside one private secret Gist (<code>claude-cert-coach-sync.json</code>) using three-way merge. On Desktop, secrets are stored via your OS keychain (DPAPI / Keychain / Secret Service). Browser users on static GitHub Pages can export/import full portable <code>.json</code> backups directly.</p>
           </details>
           <details class="faq-item">
-            <summary>Will upgrading from Claude Cert Coach Pro v2.2.x keep my progress?</summary>
+            <summary>Will upgrading from earlier v2.2.x / v2.3.x versions keep my progress?</summary>
             <p>Yes. Android preserves package ID <code>io.github.wazyquinin.claudecertcoach</code> so APKs upgrade cleanly in place, Desktop automatically migrates existing files from legacy <code>Claude Cert Coach Pro</code> / <code>claude-cert-coach</code> userData directories, and Gist sync retains the same schema.</p>
           </details>
           <details class="faq-item">

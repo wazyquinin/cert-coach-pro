@@ -4,13 +4,14 @@
 
 (() => {
   const PREFIX = 'ccp_web_file:';
+  const WEB_APP_VERSION = '2.4.0';
   const LETTERS = ['A', 'B', 'C', 'D'];
   let bundlePromise = null;
   let cachedBundle = null;
 
   function loadBundle() {
     if (!bundlePromise) {
-      bundlePromise = fetch('./data/ccc_bundle.json')
+      bundlePromise = fetch(`./data/ccc_bundle.json?v=${encodeURIComponent(WEB_APP_VERSION)}`)
         .then((r) => {
           if (!r.ok) throw new Error(`Failed to load study bundle (HTTP ${r.status})`);
           return r.json();
@@ -126,7 +127,7 @@
       const b = await loadBundle();
       const ex = await activeExam();
       return {
-        appVersion: b.appVersion || '2.4.0',
+        appVersion: b.appVersion || WEB_APP_VERSION,
         builtInCount: 0,
         guide: ex.version ? `${ex.id} Exam Guide v${ex.version}${ex.effective ? ` (${ex.effective})` : ''}` : null,
       };

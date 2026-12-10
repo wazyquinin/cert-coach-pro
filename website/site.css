@@ -307,6 +307,7 @@ kbd {
 /* Screenshots */
 .shot-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
 .shot-grid figure { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.shot-grid figure.shot-wide { grid-column: 1 / -1; }
 .shot-grid img { width: 100%; display: block; }
 .shot-grid figcaption { padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .phone-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 16px; }

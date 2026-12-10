@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="src/assets/icon.svg" width="112" alt="Claude Cert Coach Pro logo" />
+<img src="src/assets/icon.svg" width="112" alt="Cert Coach Pro logo" />
 
 # Cert Coach Pro
 
@@ -68,10 +68,10 @@ One comprehensive lesson per official task statement across all 5 exams:
 </td>
 <td width="50%" valign="top">
 
-### ⏱️ Timed Exam Simulator & Adaptive Train
+### ⏱️ Pearson VUE / OnVUE Mock Exam & Adaptive Train
 - **100% Offline Out of the Box:** Practise immediately with **864** built-in curriculum quiz & scenario lab items, or import custom shared banks (`data/default-bank.json` ships clean with 0 pre-seeded bank items).
-- **Official Timing & Splits:** 60 or 70 domain-weighted items in **120 minutes**, live pacing indicator (`On pace`, `ahead`, `behind`), distractor strikethrough, question flagging, clock-freezing pause mode, and palette review grid.
-- **Adaptive Training:** Quick drills (`5`), quizzes (`10`), weakest-area focus, mini mocks (`20`), and spaced-repetition **Rule Drill** + **Flashcards** + **48-Hour Cram Sheet**.
+- **Authentic Pearson VUE / OnVUE Exam Mode (`v2.4.0`):** Chrome-less full-screen locked shell, Pre-Exam Candidate Check-In gate before the **120-minute** timer starts, contiguous Case-Study / Split-Pane Scenario Briefs, Radio (`○`) vs. Checkbox (`☐`) controls with `Incomplete (1/2)` warnings, Digital Whiteboard (`W`), Stem Text Highlighter (`H`), distractor strikethrough (`Shift+A–D`), Hide Timer toggle, Pause Curtain, and 3 Contrast Schemes (`Standard Light`, `White on Black`, `Yellow on Black`).
+- **Psychometric Scoring & Adaptive Training:** 70-item tracks sample `60 scored + 10 unscored pretest` items (`CCAR-F` scores all `60`), producing a **`100–1,000` Candidate Score Report** (`720` pass gauge). Includes adaptive quick drills (`5`), quizzes (`10`), weakest-area focus, mini mocks (`20`), Leitner **Rule Drill**, **Flashcards**, and **48-Hour Cram Sheet**.
 
 </td>
 </tr>
@@ -94,11 +94,13 @@ Rebuilt from the ground up with **Kotlin 2.4**, **Jetpack Compose**, and **Mater
 </table>
 
 <div align="center">
-<img src="docs/screenshots/learn.png" width="49%" alt="Desktop Learn workspace showing 5-step guided lesson and sidebar" />
+<img src="docs/screenshots/exam-pearson.png" width="99%" alt="Cert Coach Pro v2.4.0 Pearson VUE / OnVUE split-pane Mock Exam Simulator" />
+<img src="docs/screenshots/learn.png" width="49%" alt="Desktop Learn workspace showing 5-step guided lesson, Listen Mode, and sidebar" />
 <img src="docs/screenshots/progress-dark.png" width="49%" alt="Desktop Progress screen in Dark Atelier theme with 4-pillar readiness checklist" />
 <img src="docs/screenshots/bank-dark.png" width="49%" alt="Desktop Bank browser in Dark Atelier theme" />
 <img src="docs/screenshots/phone-home.png" width="24%" alt="Native Kotlin Android Home screen with readiness gauge and domain progress" />
 <img src="docs/screenshots/phone-learn.png" width="24%" alt="Native Kotlin Android Learn 5-step lesson screen" />
+<img src="docs/screenshots/phone-listen.png" width="24%" alt="Native Kotlin Android Offline Listen Mode active with docked mini bar" />
 </div>
 
 ---
@@ -115,7 +117,7 @@ Rebuilt from the ground up with **Kotlin 2.4**, **Jetpack Compose**, and **Mater
 | ![Windows](https://img.shields.io/badge/-Windows-0078D4?style=flat-square&logo=windows&logoColor=white) **Windows 10/11 (x64)** | `CertCoachPro-Setup-2.4.0-x64.exe` | Run the NSIS installer (if SmartScreen prompts, choose **More info → Run anyway**). |
 | ![macOS](https://img.shields.io/badge/-macOS-000000?style=flat-square&logo=apple&logoColor=white) **macOS (M1–M4 / Intel)** | `CertCoachPro-2.4.0-mac-arm64.dmg`<br/>`CertCoachPro-2.4.0-mac-x64.dmg` | Drag **Cert Coach Pro.app** to **Applications**; run `xattr -cr "/Applications/Cert Coach Pro.app"` or confirm via **Privacy & Security → Open Anyway**. |
 | ![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black) **Linux x64** | `CertCoachPro-2.4.0-x86_64.AppImage` | `chmod +x CertCoachPro-2.4.0-x86_64.AppImage && ./CertCoachPro-2.4.0-x86_64.AppImage` |
-| ![Android](https://img.shields.io/badge/-Android-3DDC84?style=flat-square&logo=android&logoColor=white) **Android 8.0+** | `CertCoachPro-2.4.0.apk` | Open on phone and allow *Install unknown apps*. Upgrades cleanly in place over `v2.2.x` (`io.github.wazyquinin.claudecertcoach`). |
+| ![Android](https://img.shields.io/badge/-Android-3DDC84?style=flat-square&logo=android&logoColor=white) **Android 8.0+** | `CertCoachPro-2.4.0.apk` | Open on phone and allow *Install unknown apps*. Upgrades cleanly in place over `v2.2.x` / `v2.3.x` (`io.github.wazyquinin.claudecertcoach`). |
 
 ### Option B: Run Desktop From Source
 
@@ -208,7 +210,7 @@ flowchart LR
 | **[Native Android Engineering](docs/ANDROID.md)** | Android Developers | Kotlin/Compose stack, `bundle-data.cjs` build integration, unit test suite, `adb` sideloading & SAF file schemas |
 | **[Sync & Data Reference](docs/SYNC_AND_DATA.md)** | Power Users & Integrators | Storage paths, `SYNC_STORE` key specs, 3-way merge rules, and portable JSON schemas for banks & backups |
 | **[Contributing & Content Guide](docs/CONTRIBUTING.md)** | Contributors | Adding curriculum lessons/diagrams, enforcing `src/bank-style.js` rules, running audits & release checklists |
-| **[Changelog](CHANGELOG.md)** | Everyone | Release history across `v2.4.0`, `v2.3.1`, `v2.3.0`, `v2.2.x`, `v2.1.0`, and `v2.0.0` |
+| **[Changelog](CHANGELOG.md)** | Everyone | Release history across `v2.4.0`, `v2.3.2`, `v2.3.1`, `v2.3.0`, `v2.2.x`, `v2.1.0`, and `v2.0.0` |
 
 ---
 
@@ -232,7 +234,7 @@ src/
 ├── tts-engine.js                    Offline Piper ONNX neural voice manager & OS speech fallback
 ├── bank-style.js                    Official item-style rules shared with audit scripts
 ├── assets/                          Window & topbar brand icons
-└── renderer/                        Atelier Desktop UI (+ listen.js Audio Tutor player)
+└── renderer/                        Atelier Desktop UI (exam.js Pearson VUE simulator + listen.js Audio Tutor)
 website/                             GitHub Pages landing page (index.html, site.css) + browser adapter (web-api.js)
 data/
 ├── exams.json                       Metadata, domain weights, and tasks for all 5 certifications

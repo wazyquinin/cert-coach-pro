@@ -12,6 +12,9 @@ const { promisify } = require('util');
 const os = require('os');
 
 const execFileAsync = promisify(execFile);
+const APP_VERSION = (() => {
+  try { return require('../package.json').version || '2.4.0'; } catch { return '2.4.0'; }
+})();
 
 const PIPER_VER = '2023.11.14-2';
 const VOICE_NAME = 'Lessac Medium (Offline Neural)';
@@ -51,7 +54,7 @@ function pcm16MonoToWav(pcmBuf, sampleRate = 22050) {
 function downloadFile(url, destPath, onProgress, redirects = 0) {
   return new Promise((resolve, reject) => {
     if (redirects > 6) return reject(new Error('Too many HTTP redirects.'));
-    const req = https.get(url, { headers: { 'User-Agent': 'CertCoachPro/2.3.0' } }, (res) => {
+    const req = https.get(url, { headers: { 'User-Agent': `CertCoachPro/${APP_VERSION}` } }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         const nextUrl = new URL(res.headers.location, url).toString();
         res.resume();

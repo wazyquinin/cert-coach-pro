@@ -117,7 +117,7 @@ if (totalLessons !== 139) {
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 const bundle = {
-  appVersion: pkg.version || '2.2.0',
+  appVersion: pkg.version || '2.4.0',
   exams,
   curricula,
 };

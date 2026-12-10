@@ -2845,7 +2845,7 @@ window.addEventListener('DOMContentLoaded', async function init() {
   syncQuickThemeBtn();
   applyCert(CERTS.find((e) => e.id === settings.exam) || CERTS[0]);
   updateBadge();
-  if (appInfoCache && $('#appVer')) $('#appVer').textContent = `v${appInfoCache.appVersion.split('.').slice(0, 2).join('.')}`;
+  if (appInfoCache && $('#appVer')) $('#appVer').textContent = `v${appInfoCache.appVersion}`;
   await preloadExamData();
   show('home', { initial: true });
   document.documentElement.classList.remove('app-booting');

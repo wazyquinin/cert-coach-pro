@@ -1,0 +1,835 @@
+[
+  {
+    "id": "6.1",
+    "domain": 6,
+    "title": "Use-Case Appropriateness",
+    "summary": "Before adopting Claude for a new business process, professionals must evaluate task suitability, Delegation limits, trust in third-party Skills and connectors, and compliance with the Anthropic Usage Policy. Every proposed use case should be classified as appropriate, appropriate with safeguards, or inappropriate with a documented rationale.",
+    "keyPoints": [
+      "Classify every proposed workflow into one of three clear buckets: `Appropriate`, `Appropriate with safeguards`, or `Inappropriate (with documented rationale)`.",
+      "Apply AI Fluency `Delegation` criteria—reversibility, stakes, need for human judgment or empathy, and accountability—to stop over-delegation of consequential decisions.",
+      "Treat unvetted third-party `Skills` and `connectors` as external software dependencies: inspect what data they read, where they send information, and who maintains them before trusting them in workplace workflows.",
+      "Screen proposals against the `Anthropic Usage Policy` and high-risk domain restrictions (such as automated medical/legal determinations, deceptive impersonation, or high-stakes employment/credit decisions without qualified human control).",
+      "Document a clear rationale whenever rejecting or adding safeguards to a use case so business stakeholders understand the boundary and safe path forward."
+    ],
+    "traps": [
+      {
+        "wrong": "Treating use-case evaluation as a binary 'allowed or banned' check instead of recognizing workflows that become appropriate only when explicit safeguards are added.",
+        "why": "Many high-value workflows (such as drafting customer notices or summarizing clinical feedback) are safe when gated by de-identification, restricted scope, and mandatory human sign-off."
+      },
+      {
+        "wrong": "Installing an unverified community Skill or third-party connector directly into a company Project because a colleague found it helpful online.",
+        "why": "Third-party Skills and connectors can request broad access to Gmail, Drive, or external endpoints, introducing supply-chain, data-exfiltration, and instruction-override risks."
+      },
+      {
+        "wrong": "Delegating irreversible, high-stakes human judgments—such as automatically rejecting job applicants or issuing binding disciplinary notices—directly to Claude.",
+        "why": "High-stakes employment, legal, medical, and financial decisions carry severe accountability, fairness, and Usage Policy constraints that require human decision-makers."
+      },
+      {
+        "wrong": "Rejecting a proposal with a vague 'AI isn't allowed for HR/Finance' instead of documenting the exact risk and safe alternative.",
+        "why": "Undocumented refusals frustrate teams and push staff toward shadow AI; documented rationales clarify why automated execution fails and what assistive workflow is permitted."
+      }
+    ],
+    "rule": "Evaluate every proposed use case against task suitability, Delegation limits, third-party Skill/connector trust, and the Anthropic Usage Policy—then classify it as appropriate, appropriate with safeguards, or inappropriate with rationale.",
+    "scenarios": [
+      "Hiring Screening Governance Review",
+      "Third-Party Connector Vetting",
+      "High-Stakes Advisory Intake Triage"
+    ],
+    "examTip": "On the exam, look carefully at whether a risky workflow can be rescued with safeguards (de-identification + mandatory human review for drafting/prep) versus whether the core goal itself violates Delegation limits or Usage Policy (fully autonomous high-stakes decisions, deceptive impersonation, or unvetted external Skills).",
+    "study": {
+      "plain": "Not every task Claude can technically perform is a task Claude should be trusted to run. Before turning a business idea into a live workflow, you check four things: is Claude the right tool for the job, are the stakes safe for AI involvement, can we trust any connected Skills or external apps, and does it respect safety and usage rules?",
+      "analogy": "Think of hiring a capable temporary assistant: you might let them draft meeting agendas right away (appropriate), let them organize customer notes only after removing account numbers and with a manager checking the summary (appropriate with safeguards), and never let them sign binding contracts or install unapproved software on company laptops (inappropriate).",
+      "diagram": {
+        "type": "flow",
+        "title": "Use-Case Appropriateness Triage",
+        "steps": [
+          {
+            "label": "1. Task & Policy Check",
+            "note": "Does it fit Claude's strengths and Anthropic Usage Policy?",
+            "kind": "step"
+          },
+          {
+            "label": "2. Delegation Limits",
+            "note": "Check stakes, reversibility, empathy, human accountability",
+            "kind": "step"
+          },
+          {
+            "label": "3. Third-Party Trust",
+            "note": "Vet any external Skills or connectors for scope & risk",
+            "kind": "tool"
+          },
+          {
+            "label": "4. Classify Outcome",
+            "note": "Appropriate | Safeguards Required | Inappropriate + Rationale",
+            "kind": "good"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "The three-tier classification framework",
+          "body": "**Good governance replaces blunt yes/no bans with structured classification: Appropriate, Appropriate with safeguards, or Inappropriate.**\n\nWhen reviewing a proposed Claude workflow, start by separating the *goal* from the *safeguards*:\n\n- **Appropriate:** Low-stakes, easily reversible, non-sensitive tasks well suited to language synthesis or structured drafting—such as brainstorming webinar titles, summarizing public industry articles, or formatting internal meeting notes.\n- **Appropriate with safeguards:** Valuable workflows involving higher stakes, judgment, or business data where risk is controlled by explicit guardrails—such as drafting vendor comparison tables using de-identified inputs and mandatory analyst verification before procurement decisions.\n- **Inappropriate (with documented rationale):** Uses that violate the Anthropic Usage Policy, create unacceptable deception or harm, or hand irreversible high-stakes accountability directly to AI—such as fully autonomous loan/hiring rejections, impersonating a licensed physician or attorney to external clients, or processing restricted secrets through unapproved tools."
+        },
+        {
+          "h": "Evaluating Delegation limits and human accountability",
+          "body": "**Delegation requires examining reversibility, stakes, human empathy, and who remains accountable when an output is wrong.**\n\nWithin Anthropic's 4D AI Fluency framework, **Delegation** asks what belongs to humans versus Claude:\n\n- **Reversibility:** Can an error be caught and fixed cheaply (an internal first draft) or does it trigger immediate external harm (sending mass termination notices)?\n- **Stakes & Accountability:** When legal, financial, medical, or career outcomes are on the line, a named human professional must retain decision authority and verify every factual basis.\n- **Human judgment & empathy:** Sensitive employee coaching, grief or crisis communication, and nuanced conflict resolution require authentic human accountability—Claude may help structure talking points behind the scenes, never replace the responsible human."
+        },
+        {
+          "h": "Trusting third-party Skills and connectors safely",
+          "body": "**Third-party Skills and connectors expand Claude's reach, so they must be vetted for provenance, permissions, and behavioral integrity.**\n\nIn `claude.ai`, Skills encapsulate reusable instructions and workflows, while connectors bridge external tools like Google Drive, Gmail, or third-party business apps. Using an unvetted third-party Skill or connector introduces real operational risk:\n\n- **Overbroad permissions:** A connector granted full inbox or Drive access exposes far more information than the workflow requires.\n- **Unverified Skill instructions:** An unknown third-party Skill could contain sloppy logic, hidden formatting assumptions, or unsafe instructions that conflict with company compliance rules.\n- **Organizational vetting rule:** Before enabling a third-party Skill or connector in team workflows, verify its publisher/source, review exactly what data and actions it accesses, scope permissions to the minimum required, and obtain IT/governance approval."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If Claude gives a polite, accurate-looking answer to a prompt, the use case is automatically appropriate for production.",
+          "fact": "Technical capability does not equal governance suitability—automated high-stakes decisions, unvetted connectors, or Usage Policy violations remain inappropriate even if Claude sounds fluent."
+        },
+        {
+          "myth": "Skills downloaded or copied from external community forums are harmless text templates that need no security review.",
+          "fact": "Third-party Skills shape Claude's behavior and tool usage; using unvetted Skills in business workflows risks unexpected outputs, compliance gaps, or unsafe data handling."
+        },
+        {
+          "myth": "Any workflow involving HR, Legal, or Finance must be rejected outright as inappropriate.",
+          "fact": "Many HR, Legal, and Finance tasks (like summarizing public regulations or organizing anonymized feedback) are appropriate with safeguards such as de-identification and expert human review."
+        }
+      ],
+      "scenario": {
+        "title": "The 'helpful' third-party invoice Skill",
+        "story": "An accounts-payable specialist wanted to speed up weekly vendor reconciliation. After finding a popular third-party Skill on an online blog called `Auto-Invoice-Matcher`—along with a request to connect her work Gmail and full company Google Drive—she asked her operations manager to approve adding it to the Finance Project.\n\nInstead of blindly saying yes or issuing a blanket 'no AI in Finance' refusal, the operations manager evaluated the proposal across four checks. First, reconciling invoice amounts with human approval was suitable in principle. Second, Delegation required a human controller to verify exact totals and approve every payment. Third, the third-party Skill came from an unverified personal blog and asked for broad Drive and Gmail permissions across unrelated finance folders. Fourth, company policy prohibited connecting unapproved third-party Skills to live financial data.\n\nThe manager documented the classification: **Inappropriate as proposed** due to the unvetted third-party Skill and overbroad connector access—while offering an **Appropriate with safeguards** alternative using only an internally reviewed Skill on redacted invoice exports with mandatory controller sign-off."
+      },
+      "example": {
+        "title": "Worked example: formal use-case appropriateness assessment card",
+        "lang": "markdown",
+        "code": "# Use-Case Evaluation: Candidate Resume Shortlisting Assistant\n\n## Proposed Workflow\nConnect recruiting inbox via Gmail connector and let Claude automatically send rejection emails to candidates scoring below 70/100.\n\n## Assessment\n- **Task Suitability:** Claude can compare structured job criteria against resume text, but automated scoring risks unfair bias and missed context.\n- **Delegation Limits:** Hiring rejections are high-stakes, consequential employment decisions affecting real people; fully autonomous rejection violates human accountability and Usage Policy safeguards.\n- **Third-Party Trust:** No external Skills involved; Gmail send-access carries high irreversibility risk.\n\n## Classification: INAPPROPRIATE (as proposed)\n**Documented Rationale:** Automated, unreviewed candidate rejection delegates high-stakes employment decisions to AI and creates unacceptable fairness and compliance risks.\n\n## Approved Alternative (APPROPRIATE WITH SAFEGUARDS)\n- Allow Claude ONLY to organize candidate qualifications into a standardized comparison table for recruiters.\n- Restrict connectors so Claude cannot send external candidate emails.\n- Mandate human recruiter review of all applicants before any advance/reject decision.",
+        "notes": [
+          "The evaluation explicitly distinguishes between the unsafe autonomous proposal and a safe assistive redesign.",
+          "Delegation criteria (high stakes, irreversibility, fairness accountability) drive the rejection of autonomous emailing.",
+          "Documented rationale explains *why* the original proposal fails and defines the exact human-in-the-loop safeguards."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Healthcare Clinic Patient Engagement",
+          "title": "Classifying a proposed symptom-advice assistant",
+          "context": "A regional clinic proposes putting a Claude-powered Project on its public website portal so patients can type their symptoms and receive automated medication dosage adjustments and diagnostic rulings overnight without waiting for a nurse.",
+          "question": "How should the clinic's AI governance lead classify this proposal?",
+          "options": [
+            {
+              "text": "Appropriate—patients get faster overnight answers and Claude's Project instructions can tell it to be cautious.",
+              "trace": [
+                { "who": "user", "text": "Patient enters chest tightness and blood-pressure medication names at 11 PM." },
+                { "who": "claude", "text": "Provides automated dosage adjustment advice without clinical exam or oversight." },
+                { "who": "system", "text": "Severe patient safety harm, medical liability, and Usage Policy violation." }
+              ],
+              "result": "bad",
+              "verdict": "Unacceptable medical safety and accountability risk.",
+              "why": "Automated clinical diagnosis and medication dosing cannot be safely delegated to an AI assistant without licensed clinical oversight."
+            },
+            {
+              "text": "Appropriate with safeguards—keep automated dosage advice enabled, but add a small disclaimer at the bottom telling patients to call 911 if symptoms worsen.",
+              "trace": [
+                { "who": "user", "text": "Patient follows an incorrect AI dosage suggestion thinking the clinic endorsed it." },
+                { "who": "system", "text": "Fine-print disclaimers do not cure unsafe autonomous clinical decision-making." }
+              ],
+              "result": "bad",
+              "verdict": "Disclaimers do not make autonomous dosing safe.",
+              "why": "Adding a warning banner does not make autonomous medical diagnosis or dosage changes appropriate."
+            },
+            {
+              "text": "Appropriate—limit it to a high-tier model with extended thinking so diagnostic accuracy improves.",
+              "trace": [
+                { "who": "app", "text": "Routes patient symptoms to highest-capability model." },
+                { "who": "system", "text": "Model capability cannot substitute for licensed clinical judgment, physical assessment, or Usage Policy boundaries." }
+              ],
+              "result": "bad",
+              "verdict": "Higher model capability does not eliminate clinical accountability.",
+              "why": "Even top-tier models lack physical exam context and cannot assume medical decision-making authority."
+            },
+            {
+              "text": "Inappropriate with documented rationale—automated clinical diagnosis and dosage advice exceed Delegation limits and Usage Policy safeguards; redirect to a safeguarded non-clinical workflow (e.g., drafting plain-language appointment prep checklists reviewed by staff).",
+              "trace": [
+                { "who": "app", "text": "Governance lead classifies automated symptom dosing as Inappropriate with documented safety & policy rationale." },
+                { "who": "system", "text": "Redirects clinic team to safe assistive uses: clinician-reviewed FAQ drafting and pre-visit logistics checklists." }
+              ],
+              "result": "good",
+              "verdict": "Correctly rejects unsafe delegation with documented rationale.",
+              "why": "Autonomous medical dosing is inappropriate due to extreme stakes, irreversibility, and Usage Policy constraints; documenting rationale steers the team toward safe staff-reviewed workflows."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Classify autonomous high-stakes medical, legal, or employment decisions as inappropriate and document safe human-reviewed alternatives."
+        },
+        {
+          "scenario": "Sales Operations Automation Proposal",
+          "title": "Evaluating a proposal with third-party connectors and customer drafts",
+          "context": "A sales operations lead proposes using Claude to draft personalized quarterly business review (QBR) recap emails for account managers. The proposal uses an internally vetted company Skill, requires account managers to review and send every email manually, and asks to attach an unverified third-party 'CRM-Booster' connector found on an online forum that requests full read/write access to all company CRM records and Gmail.",
+          "question": "How should this use case be classified?",
+          "options": [
+            {
+              "text": "Appropriate as proposed—since account managers review the final emails, the unverified third-party connector poses no real risk.",
+              "trace": [
+                { "who": "app", "text": "Enables unverified third-party CRM-Booster connector with full read/write permissions." },
+                { "who": "tool", "text": "Third-party connector gains broad access to sensitive customer contracts and inboxes." },
+                { "who": "system", "text": "Human email review does not protect against an unvetted connector accessing or modifying CRM data." }
+              ],
+              "result": "bad",
+              "verdict": "Overlooks third-party connector security exposure.",
+              "why": "Human review of email drafts does not mitigate the risk of granting an unverified third-party connector broad read/write CRM and Gmail access."
+            },
+            {
+              "text": "Appropriate with safeguards—QBR drafting with mandatory human review is suitable, provided the unverified third-party connector is replaced with an IT-vetted, read-scoped data source (or curated CRM export).",
+              "trace": [
+                { "who": "app", "text": "Governance review approves QBR drafting with human sign-off, blocking the unvetted connector." },
+                { "who": "user", "text": "Account manager uses an approved read-only export + vetted internal QBR Skill." },
+                { "who": "claude", "text": "Drafts structured QBR recap for the manager to verify and send manually." },
+                { "who": "system", "text": "High productivity gain with controlled data boundaries and human accountability." }
+              ],
+              "result": "good",
+              "verdict": "Separates sound workflow goal from unsafe third-party tool.",
+              "why": "Drafting QBR recaps with human sign-off is appropriate with safeguards once the unvetted third-party connector is replaced by an approved, least-privilege data path."
+            },
+            {
+              "text": "Inappropriate in all forms—Claude should never assist with customer-facing QBR communications.",
+              "trace": [
+                { "who": "system", "text": "Bans human-reviewed QBR drafting altogether." },
+                { "who": "user", "text": "Account managers spend hours formatting recaps manually or turn to unapproved personal AI tools." }
+              ],
+              "result": "bad",
+              "verdict": "Overly broad ban blocks a safe safeguarded workflow.",
+              "why": "Drafting QBR summaries that a human reviews before sending is well within Delegation limits once the connector risk is removed."
+            },
+            {
+              "text": "Appropriate with safeguards—keep the unverified third-party connector enabled, but run the chats in incognito mode.",
+              "trace": [
+                { "who": "user", "text": "Runs QBR workflow in incognito chat with the unverified connector active." },
+                { "who": "system", "text": "Incognito only hides local chat history/memory; the third-party connector still has full CRM read/write access." }
+              ],
+              "result": "bad",
+              "verdict": "Incognito mode does not sandbox third-party connectors.",
+              "why": "Incognito mode affects conversation history and memory only—it does not restrict what an external connector can read or modify."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "When a helpful drafting workflow includes an unvetted third-party Skill or connector, classify it as appropriate only with safeguards that replace or vet the third-party dependency."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What are the three formal classifications for a proposed Claude use case?",
+          "a": "Appropriate, Appropriate with safeguards, or Inappropriate (with documented rationale)."
+        },
+        {
+          "q": "Which Delegation factors determine whether human judgment must remain in control?",
+          "a": "Reversibility of errors, consequence/stakes, need for human empathy or nuanced judgment, and legal/professional accountability."
+        },
+        {
+          "q": "Why must third-party Skills and connectors be vetted before workplace use?",
+          "a": "Unvetted Skills can inject unreliable or unsafe instructions, and third-party connectors can expose broad Drive, inbox, or CRM data beyond least-privilege needs."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A nonprofit wants Claude to summarize grant-application interviews into structured internal scoring notes so grant officers can compare applicants faster, with officers making all funding decisions. What is the best classification?",
+          "options": [
+            "Inappropriate, because grant funding decisions involve fairness considerations.",
+            "Appropriate with safeguards—require applicant anonymization or policy-compliant data handling and mandatory officer review of source notes before funding decisions.",
+            "Appropriate with zero safeguards, since internal scoring notes are never shared externally.",
+            "Appropriate only if a third-party community grant-ranking Skill is installed."
+          ],
+          "answer": 1,
+          "why": "Using Claude to structure notes while humans retain funding accountability is appropriate with safeguards like data protection and mandatory verification against source interviews."
+        },
+        {
+          "q": "A department manager wants to add a free third-party connector discovered on social media that promises to sync confidential employee calendars and Slack messages into Claude automatically. Which risk is most critical to evaluate first?",
+          "options": [
+            "Whether Claude's response tone will sound slightly more formal.",
+            "Trust, provenance, and permission scope—what data the third-party connector accesses, transmits, and whether IT/security has approved it.",
+            "Whether the manager prefers bullet points or numbered lists.",
+            "Whether Project instructions exceed 100 words."
+          ],
+          "answer": 1,
+          "why": "Third-party connectors must be vetted for security trust, data access scope, and organizational approval before connecting workplace systems."
+        },
+        {
+          "q": "Which proposed use case should be classified as Inappropriate with documented rationale rather than merely adding a review checklist?",
+          "options": [
+            "Drafting internal training quiz questions from a published product manual.",
+            "Summarizing publicly filed competitor annual reports with human citation checks.",
+            "Using Claude to impersonate a licensed financial advisor in unmonitored live chats with retail customers.",
+            "Converting messy weekly warehouse counts into a clean table checked by the shift supervisor."
+          ],
+          "answer": 2,
+          "why": "Impersonating a licensed professional to give unmonitored external financial advice violates Delegation boundaries, accountability standards, and Usage Policy safeguards."
+        },
+        {
+          "q": "Why should an AI governance reviewer document a clear rationale whenever classifying a use case as Inappropriate?",
+          "options": [
+            "To explain the exact policy, Delegation, or third-party trust boundary violated—and guide teams toward safe alternative workflows instead of ad-hoc workarounds.",
+            "Because claude.ai locks Projects unless a rationale PDF is uploaded.",
+            "To prove that AI cannot be used anywhere in the company.",
+            "So employees can reuse the exact same rationale for unrelated software purchases."
+          ],
+          "answer": 0,
+          "why": "A documented rationale builds shared understanding of risk boundaries and directs teams toward compliant, safeguarded workflows."
+        }
+      ]
+    }
+  },
+  {
+    "id": "6.2",
+    "domain": 6,
+    "title": "Data Protection in Practice",
+    "summary": "Protecting sensitive, confidential, or regulated information in Claude starts before you ever hit Send. Effective practitioners classify data sensitivity first, redact or anonymize identifying details—including hidden identifiers inside free-text notes—before uploading files for chat or code-executed analysis, align tool choices with commercial vs. consumer tier policies, and use memory and incognito controls intentionally.",
+    "keyPoints": [
+      "Classify information (Public, Internal, Confidential, Regulated/Restricted) *before* pasting text or uploading files into `claude.ai`.",
+      "Always redact or anonymize sensitive identifiers *before* upload—never upload raw confidential spreadsheets expecting Claude to anonymize them afterward.",
+      "Screen unstructured free-text fields (support notes, survey comments, call transcripts, email bodies) where names, account IDs, addresses, or health details often hide.",
+      "Remember that `code-executed analysis` processes whatever file you upload: de-identify datasets locally first so regulated or personally identifiable fields never enter the session.",
+      "Understand the difference between `commercial/enterprise plans` (organizational governance, admin controls, commercial data-handling commitments) and `consumer accounts`, and remember that `incognito chats` only control history/memory retention—they do not sanitize or authorize restricted uploads."
+    ],
+    "traps": [
+      {
+        "wrong": "Uploading an unredacted confidential spreadsheet inside an incognito chat and assuming 'incognito means completely safe for restricted data.'",
+        "why": "Incognito mode prevents saving the conversation to history and memory, but it does NOT remove sensitive data from what you disclosed or bypass organizational tier/upload rules."
+      },
+      {
+        "wrong": "Uploading raw customer or patient files and prompting Claude: 'First anonymize columns A–C, then analyze the trends.'",
+        "why": "Asking Claude to anonymize *after* upload means the unredacted sensitive data was already transmitted and stored in the session context."
+      },
+      {
+        "wrong": "Deleting only the `Name` and `Email` columns from a spreadsheet while leaving free-text comments or unique combination fields (exact birthdate + zip code + job title) unscreened.",
+        "why": "Free-text fields frequently contain names, phone numbers, or specific incidents, and indirect identifiers can re-identify individuals."
+      },
+      {
+        "wrong": "Pasting internal company financial forecasts or customer data into a personal consumer claude.ai account because the company hasn't finished rolling out team seats.",
+        "why": "Consumer accounts sit outside organizational admin governance, access controls, and commercial data-protection agreements."
+      }
+    ],
+    "rule": "Classify sensitivity before sharing, de-identify both structured columns and free-text fields *before* upload, use approved commercial tiers, and treat incognito/memory controls as retention hygiene—not data sanitization.",
+    "scenarios": [
+      "Pre-Upload Survey & Log De-Identification",
+      "Commercial vs. Consumer Account Governance",
+      "Memory & Incognito Hygiene for Confidential Reviews"
+    ],
+    "examTip": "Watch for two classic exam distractors on data protection: (1) 'use an incognito chat' offered as permission to upload confidential/regulated data, and (2) 'ask Claude to anonymize the file after uploading it.' Both fail because protection must happen *before* disclosure and within an approved tier.",
+    "study": {
+      "plain": "Once you paste text or upload a spreadsheet into a chat, you have already shared it. Good data protection means checking how sensitive your information is *before* it leaves your computer, scrubbing names and hidden clues out of both columns and comment boxes, using your company's approved Claude workspace, and using memory or incognito settings to keep sessions tidy.",
+      "analogy": "Think of mailing a document for external review: blacking out account numbers *before* putting the page in the envelope protects privacy; mailing the unredacted page inside a plain unmarked envelope (incognito) or writing 'please black out the names when you open this' still exposes the raw data in transit.",
+      "diagram": {
+        "type": "flow",
+        "title": "Five-step pre-upload data protection sequence",
+        "steps": [
+          {
+            "label": "1. Classify Data",
+            "note": "Public / Internal / Confidential / Regulated?",
+            "kind": "step"
+          },
+          {
+            "label": "2. Verify Approved Tier",
+            "note": "Work data stays in authorized commercial workspace",
+            "kind": "tool"
+          },
+          {
+            "label": "3. De-Identify Locally",
+            "note": "Remove direct IDs, quasi-IDs & screen free-text notes",
+            "kind": "good"
+          },
+          {
+            "label": "4. Set Memory/Incognito",
+            "note": "Use incognito or Project isolation for retention hygiene",
+            "kind": "step"
+          },
+          {
+            "label": "5. Upload & Analyze",
+            "note": "Run chat or code-executed analysis safely",
+            "kind": "good"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Classification, redaction, and hidden free-text identifiers",
+          "body": "**True de-identification happens locally before upload and must inspect unstructured free-text fields, not just ID columns.**\n\nBefore bringing any business file into `claude.ai`, check its data classification under organizational policy:\n\n- **Public / Approved Internal:** Safe for standard approved company Claude workspaces without special redaction.\n- **Confidential (customer lists, pricing deals, internal strategy):** Requires policy-approved workspace, least-privilege Project isolation, and removal of unnecessary client identifiers.\n- **Regulated / Restricted (PII, payment details, protected health info, government-restricted secrets):** Must be de-identified—or withheld completely if policy prohibits AI upload.\n\nWhen de-identifying spreadsheets for chat or code-executed analysis, dropping `Full Name` and `SSN` is only half the job. **Free-text fields**—such as customer support notes, survey feedback, or call transcripts—regularly mention \"Spoke with Maria Lopez at 555-0192\" or rare combinations (exact hire date + tiny branch office) that still identify someone. Screen and scrub free-text columns before uploading."
+        },
+        {
+          "h": "Upload judgment for code-executed analysis",
+          "body": "**Code-executed analysis gives exact calculations on uploaded files, which makes pre-upload sanitization non-negotiable.**\n\nBusiness analysts frequently upload CSV or Excel files into `claude.ai` so Claude can run exact calculations, charts, or trend checks via code execution. Because the full file is uploaded into the session environment for processing, you cannot rely on telling Claude \"ignore column B\" or \"anonymize this file first.\"\n\nFollow a strict local preparation workflow:\n\n1. Duplicate the export locally.\n2. Drop direct identifiers (names, emails, account numbers, street addresses) and replace keys with non-reversible pseudonym codes (`CUST-001`) if grouping is needed.\n3. Review or omit free-text comment columns unless screened for embedded PII.\n4. Upload *only* the cleaned dataset for code-executed analysis."
+        },
+        {
+          "h": "Commercial vs. consumer tiers, memory, and incognito controls",
+          "body": "**Commercial accounts provide organizational governance, while memory and incognito controls manage retention—not upload authorization.**\n\nOrganizations adopt commercial/enterprise Claude plans specifically because they provide centralized administration, access controls, auditability, and commercial data-protection terms—whereas personal consumer accounts lack company oversight and should never receive proprietary or customer data.\n\nEven inside an approved commercial workspace, understand what **incognito chats** and **memory controls** actually do:\n\n- **Incognito chats** keep a conversation out of your saved chat history and prevent it from reading or updating saved memories. That makes incognito great for one-off sensitive reviews where you do not want preferences or facts lingering in memory.\n- **What incognito does NOT do:** It does not redact PII you paste in, does not authorize uploading restricted data prohibited by policy, and does not isolate third-party connectors if you invoke them.\n- Pair **pre-upload de-identification** with appropriate **memory/incognito settings** and **commercial workspace boundaries**."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Incognito mode encrypts or strips sensitive fields automatically, making it safe to upload unredacted regulated records.",
+          "fact": "Incognito chats only prevent saving conversation history and memory; any unredacted data you paste or upload is still disclosed to the session."
+        },
+        {
+          "myth": "Asking Claude to 'anonymize this uploaded CSV before analyzing it' meets pre-upload de-identification rules.",
+          "fact": "Uploading the raw file discloses the sensitive data first; policy compliance requires redacting or pseudonymizing locally before upload."
+        },
+        {
+          "myth": "Deleting the `Name` column makes a customer or patient dataset anonymous.",
+          "fact": "Phone numbers, email addresses, account IDs, rare attribute combinations, and free-text notes frequently re-identify individuals unless screened."
+        }
+      ],
+      "scenario": {
+        "title": "The hidden names inside the clinic survey export",
+        "story": "A patient-experience analyst at a regional dental group wanted to use Claude's code-executed analysis to tally wait-time complaints across 1,400 post-visit survey responses. Knowing company policy banned uploading patient PII, she deleted the `Patient_Name`, `Email`, and `Phone` columns from the CSV and prepared to upload it in an incognito chat.\n\nDuring a quick spot-check before uploading, her manager noticed the `Open_Comments` column. Dozens of comments included sentences like: 'Dr. Kim was great, please call me back at 312-555-0148 regarding my daughter Sofia Martinez's billing.' Even worse, another column listed exact appointment timestamps down to the minute alongside birth year.\n\nInstead of uploading the raw comment column or asking Claude to scrub it after upload, the analyst excluded `Open_Comments` from the initial upload, rounded appointment timestamps to week-level buckets locally, ran exact numeric wait-time analysis via code execution, and manually screened a small sample of redacted comments separately. She kept full insight value with zero patient PII exposure."
+      },
+      "example": {
+        "title": "Worked example: pre-upload sanitization checklist for a support escalation export",
+        "lang": "markdown",
+        "code": "# Local Pre-Upload Prep: Q3 Support Escalation Analysis\n\n## Policy Classification\n- Raw Export: CONFIDENTIAL / CUSTOMER PII -> Prohibited from raw AI upload.\n- Target Workspace: Company Commercial Claude Plan (NOT personal consumer account).\n\n## Local Sanitization Steps (Completed BEFORE Upload)\n1. Remove columns: `Customer_Name`, `Email`, `Phone`, `Billing_Address`, `Last4_Card`.\n2. Pseudonymize `Account_ID` -> sequential code `ACCT-0001..ACCT-0850` (keep lookup key offline).\n3. Generalize `Created_Timestamp` -> `Week_Number` (e.g., `2026-W34`).\n4. Screen `Agent_Notes` free-text column -> strip names/callbacks or drop column for quantitative pass.\n\n## Session Controls in claude.ai\n- Open an **Incognito chat** (or isolated Support Analytics Project with memory scoped/off) so ticket quirks never enter long-term memory.\n- Upload ONLY `Q3_Escalations_Deidentified.csv` for code-executed trend analysis.",
+        "notes": [
+          "All PII removal and pseudonymization happens on the analyst's machine prior to upload.",
+          "Both structured columns and free-text notes are addressed explicitly.",
+          "Commercial workspace + incognito/memory settings complement—rather than replace—local de-identification."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Customer Support Quality Audit",
+          "title": "Handling a support transcript export for code-executed analysis",
+          "context": "A customer support operations lead wants to use Claude's code-executed analysis to calculate repeat-contact rates and categorize refund reasons from 600 closed tickets. The export contains customer names, emails, street addresses, order numbers, exact dollar totals, and a free-text `Resolution_Notes` column. Company policy forbids uploading customer PII to AI tools and prohibits using personal consumer accounts for work data.",
+          "question": "Which workflow complies with data-protection practice?",
+          "options": [
+            {
+              "text": "Log into the company's commercial Claude workspace, locally remove names/emails/addresses, replace order IDs with dummy codes, screen `Resolution_Notes` to scrub embedded names or phone numbers, and upload the cleaned CSV in an incognito chat.",
+              "trace": [
+                { "who": "user", "text": "Locally strips direct PII, pseudonymizes order IDs, and scrubs free-text notes before opening Claude." },
+                { "who": "app", "text": "Session runs inside approved commercial workspace using incognito mode for memory hygiene." },
+                { "who": "tool", "text": "Code-executed analysis computes exact repeat-contact rates on clean `ACCT-###` rows." },
+                { "who": "system", "text": "Zero customer PII disclosed; full analytical accuracy achieved." }
+              ],
+              "result": "good",
+              "verdict": "Pre-upload de-identification + commercial tier + incognito hygiene.",
+              "why": "Scrubbing both structured PII and free-text notes locally before upload inside an approved commercial account satisfies policy, while incognito prevents residual memory retention."
+            },
+            {
+              "text": "Upload the full CSV to an incognito chat in the commercial workspace and instruct Claude: 'Ignore customer names and delete PII before calculating repeat-contact rates.'",
+              "trace": [
+                { "who": "user", "text": "Uploads unredacted CSV containing 600 customer emails and addresses." },
+                { "who": "app", "text": "Incognito disables history/memory, but raw PII file is already uploaded to the session." },
+                { "who": "system", "text": "Policy violation: unredacted customer PII was transmitted prior to any protection." }
+              ],
+              "result": "bad",
+              "verdict": "Uploading raw PII first violates policy despite incognito.",
+              "why": "Incognito does not sanitize uploads, and asking Claude to ignore or scrub PII after upload means sensitive data was already disclosed."
+            },
+            {
+              "text": "Delete only the `Customer_Name` and `Email` columns locally, leave `Billing_Address` and unscreened `Resolution_Notes` intact, and upload to a shared Support Project.",
+              "trace": [
+                { "who": "user", "text": "Drops two columns but keeps street addresses and raw agent notes." },
+                { "who": "claude", "text": "Reads street addresses and notes containing 'Called Mrs. Alvarez at 415-555-0133.'" },
+                { "who": "system", "text": "Indirect and free-text PII still exposed in the shared Project." }
+              ],
+              "result": "bad",
+              "verdict": "Partial column removal leaves addresses and free-text PII exposed.",
+              "why": "Street addresses and unscreened free-text resolution notes still identify customers and violate PII policy."
+            },
+            {
+              "text": "Remove all PII locally, then upload the cleaned CSV to a personal consumer claude.ai account because it is faster to access from home.",
+              "trace": [
+                { "who": "user", "text": "Uses personal consumer account for company refund analytics." },
+                { "who": "system", "text": "Breaks organizational governance by moving internal company business data outside the approved commercial plan." }
+              ],
+              "result": "bad",
+              "verdict": "Consumer account bypasses commercial governance.",
+              "why": "Even anonymized internal company data belongs in the organization's approved commercial workspace, not a personal consumer account."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Always de-identify both columns and free-text fields locally before upload, and run work analysis only inside an approved commercial workspace."
+        },
+        {
+          "scenario": "Executive Compensation & M&A Prep",
+          "title": "Managing memory and workspace isolation for sensitive internal drafting",
+          "context": "A finance director holds a commercial Claude seat and needs help editing a confidential internal memo about a potential acquisition (code-named Project Cedar). All proprietary figures have been replaced with placeholder ranges per policy, so the text itself is cleared for drafting in the approved commercial tier. However, the director normally uses Claude with memory enabled for routine weekly team updates.",
+          "question": "Which session control best prevents acquisition terminology or hints from leaking into future routine chats?",
+          "options": [
+            {
+              "text": "Draft the memo in a regular chat with account memory turned on so Claude remembers the formatting for next week's routine team update.",
+              "trace": [
+                { "who": "user", "text": "Drafts confidential Project Cedar memo in standard chat with memory active." },
+                { "who": "app", "text": "Saves facts about 'Project Cedar acquisition planning' into general account memory." },
+                { "who": "claude", "text": "Days later, references Project Cedar context during an unrelated team meeting prep chat." },
+                { "who": "system", "text": "Confidential context leaked across unrelated chats via memory." }
+              ],
+              "result": "bad",
+              "verdict": "Standard memory carries confidential context into later chats.",
+              "why": "Leaving general memory active allows sensitive project details to surface in unrelated future conversations."
+            },
+            {
+              "text": "Use an incognito chat inside the commercial workspace (or a strictly restricted, isolated Project with memory disabled/scoped) so Project Cedar details are never written to general memory or chat history.",
+              "trace": [
+                { "who": "user", "text": "Opens an incognito chat in the commercial workspace to refine the placeholder-sanitized memo." },
+                { "who": "app", "text": "Session does not read or update general account memory and is excluded from saved chat history." },
+                { "who": "claude", "text": "Helps polish structure and executive clarity." },
+                { "who": "system", "text": "Zero residual Project Cedar facts enter routine weekly update chats." }
+              ],
+              "result": "good",
+              "verdict": "Incognito/isolated controls stop memory bleed cleanly.",
+              "why": "When content is cleared for the commercial tier, incognito chats (or access-restricted isolated Projects) prevent confidential details from persisting into unrelated memory."
+            },
+            {
+              "text": "Put the memo in a shared 'All-Finance' Project so everyone on the team can benefit from the formatting.",
+              "trace": [
+                { "who": "user", "text": "Uploads Project Cedar memo into a department-wide Project." },
+                { "who": "system", "text": "Exposes confidential acquisition work to colleagues who are not cleared for the deal." }
+              ],
+              "result": "bad",
+              "verdict": "Shared departmental Project breaks need-to-know access.",
+              "why": "Need-to-know confidential initiatives must never be placed inside broad shared Projects."
+            },
+            {
+              "text": "Draft in a standard chat and promise to manually search and delete any memories at the end of the quarter.",
+              "trace": [
+                { "who": "user", "text": "Forgets to prune memory for six weeks while sharing screen in a team meeting." },
+                { "who": "claude", "text": "Surfaces a saved memory note mentioning Project Cedar during a routine prompt." },
+                { "who": "system", "text": "Delayed manual cleanup failed to prevent accidental exposure." }
+              ],
+              "result": "bad",
+              "verdict": "Delayed cleanup leaves an active exposure window.",
+              "why": "Waiting until quarter-end leaves confidential context sitting in memory during weeks of everyday work."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Use incognito chats (or strictly access-scoped workspaces) when working on need-to-know topics cleared for commercial Claude so sensitive details never enter general memory."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why isn't an incognito chat enough by itself to permit uploading raw confidential PII?",
+          "a": "Incognito controls history and memory retention, not data sanitization or policy authorization—raw sensitive data pasted or uploaded is still disclosed in the session."
+        },
+        {
+          "q": "Why must free-text columns be checked before uploading a spreadsheet for code-executed analysis?",
+          "a": "Free-text fields (comments, support notes, transcripts) often contain embedded names, phone numbers, account references, or identifying details even after ID columns are deleted."
+        },
+        {
+          "q": "What is the key difference between commercial/enterprise Claude tiers and consumer accounts for workplace data?",
+          "a": "Commercial tiers provide organizational governance, admin access controls, and enterprise data-protection commitments, whereas personal consumer accounts sit outside company oversight."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A retail operations analyst wants to run code-executed analysis on a store-incident spreadsheet containing employee names, badge numbers, shift times, and free-text incident descriptions. Policy prohibits uploading employee PII. What should the analyst do?",
+          "options": [
+            "Delete the name and badge columns locally, scan and redact any identifying names or specifics inside the free-text descriptions (or omit free-text), and upload only the de-identified file inside the company's commercial workspace.",
+            "Upload the spreadsheet as-is inside an incognito chat so nothing is saved to history.",
+            "Upload the full file to a private Project and instruct Claude to anonymize the badge numbers before running calculations.",
+            "Use a personal consumer account at home with memory turned off."
+          ],
+          "answer": 0,
+          "why": "De-identification must happen locally before upload and cover both structured identifiers and free-text fields inside an authorized commercial workspace."
+        },
+        {
+          "q": "An employee says: 'I asked Claude in a regular chat to redact all client names from our raw contract PDF before summarizing it, so we complied with our no-PII-upload rule.' Why is this reasoning flawed?",
+          "options": [
+            "Claude cannot read PDF documents.",
+            "Client names were already uploaded and exposed to the session before Claude could redact them.",
+            "Summarization requires turning on a Google Drive connector.",
+            "Redaction only works if the file is uploaded as a spreadsheet."
+          ],
+          "answer": 1,
+          "why": "Post-upload redaction fails the basic rule of data protection: sensitive data must be redacted before it is uploaded."
+        },
+        {
+          "q": "Which scenario demonstrates the *correct* purpose of an incognito chat in claude.ai?",
+          "options": [
+            "Uploading unredacted medical records because incognito automatically strips regulated health data.",
+            "Bypassing an organization's ban on consumer AI accounts.",
+            "Drafting a one-off sensitive restructuring outline (already sanitized of PII) in an approved commercial account so none of the context enters chat history or saved memory.",
+            "Sharing a permanent team SOP so all colleagues can collaborate on it over six months."
+          ],
+          "answer": 2,
+          "why": "Incognito prevents history and memory retention for one-off sensitive sessions using already-compliant inputs inside an approved workspace."
+        },
+        {
+          "q": "Why do corporate AI policies prohibit pasting proprietary source materials into personal consumer Claude accounts even when no customer PII is present?",
+          "options": [
+            "Consumer accounts do not support Artifacts or Projects.",
+            "Consumer accounts cannot execute arithmetic calculations.",
+            "Personal accounts automatically publish prompts to public search engines.",
+            "Consumer accounts sit outside organizational admin governance, access control, auditability, and commercial data-handling agreements."
+          ],
+          "answer": 3,
+          "why": "Work data requires commercial/enterprise governance, access boundaries, and contractual data protections that personal consumer accounts lack."
+        }
+      ]
+    }
+  },
+  {
+    "id": "6.3",
+    "domain": 6,
+    "title": "Policy, Ethics, and Diligence",
+    "summary": "Responsible AI adoption depends on recognizing policy violations, ethical risks—such as bias and undisclosed AI use—and Diligence lapses before they cause organizational harm. Crucially, governance leads must distinguish a policy gap (missing rules or approved tooling) from a training gap (staff misunderstanding existing rules) so the corrective action actually fixes the root problem.",
+    "keyPoints": [
+      "Audit observed AI usage for `compliance gaps` (unapproved accounts/tools, missing data controls), `ethical risks` (demographic bias, misleading transparency/undisclosed AI authorship), and `Diligence lapses` (publishing unverified citations, numbers, or claims).",
+      "Apply the 4D AI Fluency pillar of `Diligence`: users remain accountable for verifying accuracy, checking bias, disclosing AI assistance appropriately, and protecting data.",
+      "Distinguish a `policy gap` (the organization never defined a rule, classification standard, or approved tier for a real workflow need) from a `training gap` (clear policy exists, but employees misunderstand concepts like incognito vs. redaction or skip verification).",
+      "Match the fix to the diagnosis: close a `policy gap` by writing clear standards and provisioning approved tools; close a `training gap` by delivering targeted training, checklists, and workflow nudges.",
+      "Address bias and transparency failures proactively—never pass off unreviewed AI-generated analysis as verified human research when policy or client expectations require disclosure."
+    ],
+    "traps": [
+      {
+        "wrong": "Rolling out another mandatory compliance slide deck when employees are using personal consumer accounts simply because the company provides no commercial workspace or clear policy.",
+        "why": "Training cannot fix a policy and tooling gap—when staff lack clear rules and an approved commercial tool, you must publish policy and provision approved access first."
+      },
+      {
+        "wrong": "Rewriting the entire corporate AI policy every time an employee misunderstands a specific feature like incognito mode or citation checking.",
+        "why": "When the policy already clearly requires pre-upload redaction and source verification, staff mistakes represent a training gap—fix it with practical job aids and training, not endless policy rewrites."
+      },
+      {
+        "wrong": "Treating transparency failures (telling a client 'our team manually audited all 200 citations' when nobody checked Claude's links) as minor formatting slips.",
+        "why": "Misrepresenting unverified AI work as human-verified effort is both an ethical transparency failure and a severe Diligence lapse."
+      },
+      {
+        "wrong": "Assuming Claude outputs are automatically neutral and free from bias because the prompt sounded professional.",
+        "why": "Biased training patterns or skewed prompt framing can produce inequitable wording in job descriptions, performance reviews, or customer outreach unless humans review for fairness."
+      }
+    ],
+    "rule": "Audit usage for compliance, ethics (bias and transparency), and Diligence lapses—then close policy gaps with clear rules/approved tooling and training gaps with practical education and verification habits.",
+    "scenarios": [
+      "Consulting Deliverable Transparency Audit",
+      "Shadow AI Policy vs. Training Diagnosis",
+      "Bias & Diligence Review in Talent Workflows"
+    ],
+    "examTip": "Exam scenarios in 6.3 frequently test whether a situation is a **policy gap** ('no guideline exists / staff lack approved accounts or clear rules for a new capability') or a **training gap** ('policy clearly forbids X, yet staff misapplied incognito or skipped verification'). Match your corrective action to the exact gap type!",
+    "study": {
+      "plain": "Having an AI policy on paper only works if people know what it means in daily practice—and if the policy actually covers the tools teams are trying to use. When something goes wrong, good leaders ask two sharp questions: did we fail to give people clear rules and safe tools (a policy gap), or did people misunderstand the rules we already gave them (a training gap)?",
+      "analogy": "Think of workplace road safety: if employees drive personal cars on a muddy shortcut because the company never built a paved driveway or posted a speed sign, that is a policy and infrastructure gap; if clear 15 mph signs and a paved lane exist but drivers misunderstand what a flashing amber light means, that is a training gap.",
+      "diagram": {
+        "type": "compare",
+        "title": "Diagnosing Policy Gaps vs. Training Gaps",
+        "left": {
+          "title": "Policy / Provisioning Gap",
+          "tone": "bad",
+          "items": [
+            "Rules silent on new features (Skills, connectors)",
+            "No guidance on client AI disclosure",
+            "Staff lack approved commercial tier",
+            "Fix: Update policy + provision approved tools"
+          ]
+        },
+        "right": {
+          "title": "Training / Practice Gap",
+          "tone": "good",
+          "items": [
+            "Clear rules exist, but staff misread them",
+            "Staff confuse incognito with de-identification",
+            "Staff skip citation checks under deadline pressure",
+            "Fix: Role-based training, checklists & coaching"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "Diligence, transparency, and bias in workplace use",
+          "body": "**AI Fluency's Diligence competency holds the human user accountable for verification, fairness, and honest transparency.**\n\nWithin Anthropic's 4D AI Fluency framework (**Delegation**, **Description**, **Discernment**, **Diligence**), **Diligence** governs how responsibly we operate AI in real organizations:\n\n- **Verification diligence:** Checking numbers, quotes, legal/policy citations, and logic against authoritative sources before internal action or external delivery.\n- **Transparency & honesty:** Being truthful about AI's role when required by organizational policy, client agreements, academic standards, or regulated communications—never claiming manual verification or human-only authorship that did not occur.\n- **Bias awareness:** Reviewing AI-generated job postings, candidate evaluations, performance summaries, and customer segmentations for exclusionary language, stereotypes, or skewed assumptions."
+        },
+        {
+          "h": "Policy gap versus training gap: diagnosing the root cause",
+          "body": "**Corrective actions fail when organizations apply training to a policy gap or rewrite policy to fix a training gap.**\n\nWhen reviewing observed usage patterns across a department, ask whether clear rules and approved tooling actually existed:\n\n- **Policy gap (rules or approved tooling missing):** Example—analysts paste sales notes into personal consumer accounts because leadership has neither published an AI usage policy nor purchased commercial seats; or a Project lead installs an unvetted third-party Skill because policy never addressed third-party Skills or connectors. **Corrective action:** Establish explicit policy standards, client disclosure rules, and approved commercial workspaces/vetting processes.\n- **Training gap (rules exist, execution fails):** Example—company policy clearly mandates pre-upload redaction and independent citation checks, yet staff upload raw spreadsheets in incognito mode thinking incognito scrubs PII, or ship Claude-generated briefs without opening source PDFs. **Corrective action:** Deliver practical hands-on workshops, pre-flight checklists, and manager review habits addressing those exact misconceptions."
+        },
+        {
+          "h": "Closing observed gaps constructively",
+          "body": "**Effective governance closes compliance and Diligence gaps through targeted design changes, not punitive guesswork.**\n\nPunishing individual staff when policy was silent drives shadow AI deeper underground. Conversely, publishing another 20-page PDF policy will not help an overworked marketer remember to check footnotes. Match each finding to practical remediation:\n\n1. **Update policy & tooling** where governance is silent, ambiguous, or missing commercial seats.\n2. **Embed verification checklists** into team Project instructions and deliverable sign-off steps (Discernment + Diligence).\n3. **Run scenario-based training** targeting real misconceptions (incognito boundaries, free-text PII, biased wording, citation hallucination)."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Every employee mistake with Claude should be solved by writing stricter language into the corporate AI policy.",
+          "fact": "If clear rules already exist and staff misapply features like incognito or skip checks, the root issue is a training and workflow-habit gap—not missing policy text."
+        },
+        {
+          "myth": "If a client contract doesn't explicitly mention AI by name, presenting unreviewed AI research as 'manually verified by our senior analysts' is acceptable.",
+          "fact": "Claiming human verification that never happened violates transparency ethics, professional integrity, and Diligence standards."
+        },
+        {
+          "myth": "Checking outputs only for spelling and tone satisfies ethical and Diligence obligations.",
+          "fact": "Diligence requires verifying factual claims and citations, screening for demographic or framing bias, protecting sensitive data, and respecting disclosure rules."
+        }
+      ],
+      "scenario": {
+        "title": "Two incidents in one quarter—and two very different fixes",
+        "story": "During a Q3 internal audit at a mid-sized consulting firm, the compliance lead uncovered two issues on the same day. First, six junior consultants were using personal consumer `claude.ai` accounts to summarize client workshop notes; when interviewed, they noted the firm had never bought team seats or issued any rule covering client workshop notes. Second, in the Marketing department—which *did* have commercial seats and a clear one-page policy requiring independent verification of every statistic—two managers published a blog whitepaper containing two fabricated industry percentages generated by Claude.\n\nRather than issuing one generic company-wide reprimand, the compliance lead separated the root causes. The consulting issue was a **policy and provisioning gap**: the firm lacked clear rules for client notes and hadn't provided an approved commercial tier. The marketing issue was a **training and Diligence gap**: rules existed, but staff didn't recognize confident-sounding citation hallucinations and skipped source checks under deadline pressure.\n\nShe closed the first gap by provisioning commercial Claude seats with isolated client Projects and publishing a clear client-data/disclosure policy. She closed the second gap with a 30-minute Marketing verification workshop and a mandatory 'Source Link Checked' sign-off box on every external brief."
+      },
+      "example": {
+        "title": "Worked example: governance audit matrix (gap classification & corrective action)",
+        "lang": "markdown",
+        "code": "# Quarterly AI Governance Audit Findings\n\n## Finding 1: Undisclosed AI authorship on external regulatory comments\n- **Observed Pattern:** Policy says nothing about disclosing AI assistance on public regulatory submissions; two teams submitted AI-drafted comments labeled as direct legal analysis.\n- **Gap Type:** Policy Gap (plus Transparency Risk)\n- **Corrective Action:** Publish explicit external-disclosure and mandatory legal-review policy before public submissions.\n\n## Finding 2: Raw customer complaints uploaded in incognito mode\n- **Observed Pattern:** Written policy explicitly forbids uploading unredacted customer PII, yet 4 reps used incognito chats believing incognito masked names.\n- **Gap Type:** Training Gap (Data Protection)\n- **Corrective Action:** Run short practical training clarifying what incognito does/does not do + distribute 3-step pre-upload redaction checklist.\n\n## Finding 3: Gender-skewed phrasing in Claude-drafted engineering job posts\n- **Observed Pattern:** Recruiter published Claude drafts without bias review; existing policy covers equal-opportunity standards but lacks an AI review step.\n- **Gap Type:** Ethical Risk (Bias) + Diligence Lapse\n- **Corrective Action:** Add bias-review checkpoint to Recruiting Project instructions and train recruiters on inclusive review standards.",
+        "notes": [
+          "Finding 1 identifies missing rules (policy gap) and closes it with new policy standards.",
+          "Finding 2 recognizes existing policy was misunderstood (training gap) and closes it with targeted education on incognito limits.",
+          "Finding 3 pairs an operational Project checkpoint with recruiter review training to stop bias and Diligence lapses."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Enterprise Adoption Governance Review",
+          "title": "Diagnosing shadow AI and third-party Skill usage across departments",
+          "context": "An audit finds that 14 analysts in Operations are pasting internal supplier quotes into free personal Claude accounts and installing unverified third-party Skills. The company's employee handbook mentions nothing about generative AI, provides no commercial Claude access, and offers no guidance on third-party Skills or supplier confidentiality.",
+          "question": "What kind of gap is this, and which corrective action closes it?",
+          "options": [
+            {
+              "text": "It is purely a training gap—issue formal disciplinary warnings to the 14 analysts and schedule a quiz on general workplace ethics.",
+              "trace": [
+                { "who": "system", "text": "Punishes analysts despite zero published AI rules and zero approved commercial workspace." },
+                { "who": "user", "text": "Analysts still lack clear rules and safe tools, driving usage underground." }
+              ],
+              "result": "bad",
+              "verdict": "Punishing staff ignores missing policy and tooling.",
+              "why": "When no AI policy or commercial workspace exists, blaming staff fails to provide clear boundaries or an approved alternative."
+            },
+            {
+              "text": "It is a compliance gap caused by a policy and provisioning gap—publish a clear AI governance policy (covering approved tiers, data classification, and Skill vetting) and provision managed commercial Claude workspaces.",
+              "trace": [
+                { "who": "app", "text": "Leadership publishes clear AI policy defining supplier data rules and Skill-vetting approval." },
+                { "who": "system", "text": "IT provisions commercial Claude workspaces with pre-vetted Skills for Operations." },
+                { "who": "user", "text": "Analysts migrate supplier workflows cleanly into isolated commercial Projects." }
+              ],
+              "result": "good",
+              "verdict": "Fixes missing rules and missing approved tooling together.",
+              "why": "Silent rules and missing commercial access define a policy/provisioning gap; publishing clear standards and providing approved workspaces closes it."
+            },
+            {
+              "text": "It is harmless experimentation—allow personal consumer accounts as long as analysts turn on incognito mode.",
+              "trace": [
+                { "who": "user", "text": "Continues pasting confidential supplier quotes into personal consumer accounts via incognito." },
+                { "who": "system", "text": "Company data remains outside commercial governance and unvetted Skills stay unchecked." }
+              ],
+              "result": "bad",
+              "verdict": "Incognito on consumer accounts leaves governance broken.",
+              "why": "Consumer accounts lack enterprise data-handling protections and admin oversight, and incognito does not vet third-party Skills."
+            },
+            {
+              "text": "It is solely a Diligence gap—tell analysts to double-check supplier math before copying answers out of their personal accounts.",
+              "trace": [
+                { "who": "user", "text": "Checks math accurately, yet continues feeding internal quotes into unapproved personal accounts and unvetted Skills." },
+                { "who": "system", "text": "Data governance and third-party Skill risks remain completely unresolved." }
+              ],
+              "result": "bad",
+              "verdict": "Verification alone does not fix unapproved accounts or Skills.",
+              "why": "Checking math addresses output accuracy, not the absence of commercial workspaces, data rules, and Skill governance."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "When staff lack written rules and approved commercial workspaces, close the policy and provisioning gap first rather than blaming individual training."
+        },
+        {
+          "scenario": "Communications & HR Compliance Check",
+          "title": "Closing a Diligence and transparency breakdown under an existing policy",
+          "context": "A consulting firm already has a clear, well-communicated AI policy: staff must use commercial Claude Projects, verify every external claim against source documents, screen outputs for bias, and disclose AI assistance in client methodology notes when asked. Despite this policy, a senior associate sends a client report containing two fabricated policy citations and tells the partner, 'Claude sounded completely sure and added footnotes, so I didn't open the source PDFs.'",
+          "question": "How should the partner classify and address this breakdown?",
+          "options": [
+            {
+              "text": "Policy gap—rewrite the AI policy to add a brand-new rule forbidding fabricated footnotes.",
+              "trace": [
+                { "who": "system", "text": "Policy already required verifying every external claim against source documents." },
+                { "who": "user", "text": "Rewriting existing policy text does not change the associate's rushed review habits." }
+              ],
+              "result": "bad",
+              "verdict": "Redundant policy rewrite misses the real behavioral gap.",
+              "why": "The policy already existed and covered source verification; rewriting it ignores why the associate trusted confident footnotes without checking."
+            },
+            {
+              "text": "Technical model defect—open an IT ticket demanding a switch to a different model so footnotes are always real.",
+              "trace": [
+                { "who": "app", "text": "Switches model tier without changing review practices." },
+                { "who": "system", "text": "No AI model eliminates human verification accountability for client deliverables." }
+              ],
+              "result": "bad",
+              "verdict": "Model choice never removes human verification responsibility.",
+              "why": "Relying on a model to verify itself abdicates human Diligence and accountability on external client work."
+            },
+            {
+              "text": "Diligence lapse and training gap—correct and verify the client report against source PDFs immediately (disclosing/remediating if already sent), and coach the team with a mandatory citation-verification checklist showing why confident footnotes can still be fabricated.",
+              "trace": [
+                { "who": "user", "text": "Partner halts/corrects the report by checking every citation directly against source PDFs." },
+                { "who": "app", "text": "Team adds a 'Source Verified' checkpoint to Project instructions and completes hallucination-spot-check training." },
+                { "who": "system", "text": "Closes the exact Diligence and training gap without needless policy churn." }
+              ],
+              "result": "good",
+              "verdict": "Remediates deliverable and closes the training/Diligence gap.",
+              "why": "Because clear verification policy already existed, trusting confident footnotes reflects a Diligence lapse and training gap—requiring immediate source checking and practical verification coaching."
+            },
+            {
+              "text": "Acceptable efficiency—since clients rarely read footnotes closely, leave the report as-is and remind the associate quietly next quarter.",
+              "trace": [
+                { "who": "system", "text": "Client relies on fabricated regulatory citations; severe reputational, ethical, and contractual risk." }
+              ],
+              "result": "bad",
+              "verdict": "Leaving unverified citations in client work violates Diligence.",
+              "why": "Allowing known unverified or fabricated citations in an external deliverable breaches professional accountability and Diligence standards."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "When clear policy exists but staff skip verification or misread AI limits, remediate the deliverable immediately and close the training and Diligence gap with concrete verification habits."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What is the key difference between a policy gap and a training gap?",
+          "a": "A policy gap means the organization lacks clear rules or approved tools for a use case; a training gap means clear rules exist, but staff misunderstand them or fail to apply them in practice."
+        },
+        {
+          "q": "What three risk areas should be examined when auditing observed Claude usage?",
+          "a": "Compliance gaps (accounts, data controls, approvals), ethical risks (bias and transparency/disclosure failures), and Diligence lapses (failing to verify outputs or safeguard data)."
+        },
+        {
+          "q": "How does AI Fluency's Diligence competency apply to client or external deliverables?",
+          "a": "Humans remain accountable for independently verifying claims and citations, checking for bias, protecting sensitive data, and being transparent about AI involvement where required."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A company has a clear, published rule requiring employees to strip customer names and account IDs before uploading spreadsheets to Claude. During a review, an operations lead discovers three coordinators uploading raw customer exports inside incognito chats because they thought incognito scrubbed PII automatically. What type of gap is this and what is the right fix?",
+          "options": [
+            "A policy gap—write a brand-new policy prohibiting data analysis in Claude altogether.",
+            "A Skill version drift—roll back the team's formatting Skill.",
+            "An appropriate safeguard—incognito chats already satisfy pre-upload redaction.",
+            "A training gap—deliver targeted practical training and a pre-upload checklist clarifying that incognito does not sanitize sensitive data."
+          ],
+          "answer": 3,
+          "why": "Because a clear rule already existed and coordinators misunderstood how incognito works, this is a training gap solved by targeted education and checklists."
+        },
+        {
+          "q": "A marketing agency's policy says nothing about whether teams must tell clients when research briefs are drafted with AI, and two teams recently billed clients for '100% human-researched competitive audits' actually generated in Claude with unverified links. Which combination of issues is present?",
+          "options": [
+            "Only a memory hygiene error inside a single Project.",
+            "A policy gap (missing disclosure rules), a transparency failure, and a Diligence lapse (unverified links).",
+            "A model-tier selection issue caused by using too fast a model.",
+            "A connector sync failure in Google Calendar."
+          ],
+          "answer": 1,
+          "why": "Missing disclosure rules indicate a policy gap, misrepresenting authorship is a transparency failure, and failing to verify links is a Diligence lapse."
+        },
+        {
+          "q": "While reviewing Claude-generated drafts for a leadership hiring campaign, an HR specialist notices the language consistently uses aggressive sports metaphors and skews toward younger-sounding phrasing for senior engineering roles. Which risk does this illustrate?",
+          "options": [
+            "An ethical bias risk requiring human review and inclusive prompt/instruction calibration before publishing.",
+            "A compliance issue with incognito history retention.",
+            "A Google Drive connector timeout.",
+            "A Skill versioning conflict."
+          ],
+          "answer": 0,
+          "why": "Excluding or skewing candidate groups through biased language is an ethical risk that human Diligence must catch and correct before publication."
+        },
+        {
+          "q": "Which corrective action best addresses a confirmed *policy gap* where employees lack guidance on vetting third-party Skills and connectors?",
+          "options": [
+            "Reprimand employees for curiosity without changing any documentation.",
+            "Switch all employees' default model effort to high.",
+            "Publish clear governance criteria for approving third-party Skills and connectors, specify permitted permissions, and establish an IT/governance review path.",
+            "Tell employees to use personal consumer accounts whenever testing external Skills."
+          ],
+          "answer": 2,
+          "why": "Policy gaps require establishing explicit rules, permission boundaries, and an approved vetting pathway."
+        }
+      ]
+    }
+  }
+]

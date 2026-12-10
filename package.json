@@ -1,8 +1,8 @@
 {
   "name": "claude-cert-coach",
   "productName": "Claude Cert Coach Pro",
-  "version": "2.0.0",
-  "description": "Desktop app for CCA-F practice questions and certification fit evaluation, powered by the Claude API.",
+  "version": "2.1.0",
+  "description": "Desktop app for Claude certification practice questions, guided lessons and fit evaluation, powered by the Claude API.",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",

@@ -1,0 +1,606 @@
+[
+  {
+    "id": "3.1",
+    "domain": 3,
+    "title": "Claude Code operation across surfaces and modes",
+    "summary": "Operating Claude Code reliably means understanding how configuration layers merge across enterprise, project, local, and user scopes, and matching permission modes and CLI flags to interactive versus automated environments. Whether working in the terminal, IDE, desktop, web, or CI, predictable behavior depends on knowing which settings take precedence, how sessions resume across surfaces, and how headless flags turn Claude Code into a deterministic pipeline step.",
+    "keyPoints": [
+      "Configuration in `settings.json` follows strict precedence from highest to lowest: enterprise/managed policy, CLI arguments, `.claude/settings.local.json`, shared `.claude/settings.json`, and user `~/.claude/settings.json`.",
+      "`CLAUDE.md` files layer across enterprise, project (`./CLAUDE.md` or `./.claude/CLAUDE.md`), personal project overrides (`CLAUDE.local.md`), user (`~/.claude/CLAUDE.md`), and on-demand subdirectory files, with `@import` references and `/memory` to inspect loaded context.",
+      "Permission modes control tool autonomy: `default` asks before edits and shell commands, `acceptEdits` auto-approves file edits only, `plan` restricts Claude to read-only exploration before proposing changes, and `dontAsk`/`bypassPermissions` skip prompts only in isolated automation.",
+      "Non-interactive scripts and CI jobs must pass `-p` (`--print`) to prevent hanging on interactive prompts, paired with `--output-format json` (or `stream-json`) and `--json-schema` for validated machine-readable output.",
+      "Session commands and flags (`--resume`, `--continue`, `/clear`, `/compact`, `/permissions`, `/cost`, `/doctor`) keep context clean and let engineers pick up work across CLI, IDE, desktop, and web surfaces."
+    ],
+    "traps": [
+      {
+        "wrong": "Put team-wide build commands and review standards in `~/.claude/CLAUDE.md` so you only have to write them once.",
+        "why": "User-level `~/.claude/CLAUDE.md` stays on one developer's machine and is never committed to Git; teammates and CI runners will not receive those instructions."
+      },
+      {
+        "wrong": "Expect `.claude/settings.json` to override a developer's `.claude/settings.local.json` or an organization's managed policy.",
+        "why": "Managed/enterprise policies always win, CLI flags override files, and `.claude/settings.local.json` overrides shared `.claude/settings.json` for personal workspace preferences."
+      },
+      {
+        "wrong": "Invoke `claude \"Review this diff\"` inside a GitHub Actions workflow without `-p` and parse free-text stdout with regex.",
+        "why": "Without `-p` (`--print`), Claude Code launches an interactive session that stalls CI; without `--output-format json` and `--json-schema`, output formatting can drift."
+      },
+      {
+        "wrong": "Enable `bypassPermissions` on a shared developer laptop or untrusted PR pipeline to avoid permission prompts.",
+        "why": "Bypassing permissions removes confirmation gates for destructive shell commands and untrusted repository content; use scoped `allowedTools` or sandboxed `plan`/CI containers instead."
+      }
+    ],
+    "rule": "Team standards belong in version-controlled project config; CI runs need `-p` + `--output-format json` + `--json-schema`; personal overrides stay in `.local` or `~/.claude`.",
+    "scenarios": [
+      "Developer Productivity with Claude",
+      "Claude Code for Continuous Integration",
+      "Cross-Surface Engineering Workflow"
+    ],
+    "examTip": "When an exam scenario describes a teammate or CI runner missing rules, or a personal setting being overridden, trace the `CLAUDE.md` and `settings.json` precedence stack from managed policy down to `~/.claude` before editing prompts.",
+    "study": {
+      "plain": "Claude Code runs in your terminal, IDE, desktop app, web browser, and mobile app, reading layered instructions and permission rules before deciding what it can inspect or change. Think of it like Git configuration: team rules live in the repository, personal tweaks live in local or home files, and automated CI pipelines run non-interactively with strict output schemas.",
+      "analogy": "Operating Claude Code is like flying a commercial aircraft with checklists and flight modes: manual takeoff (`default`), autopilot for routine altitude holds (`acceptEdits`), pre-flight route inspection (`plan`), and black-box telemetry logging (`-p` with `--output-format json`)—all governed by airline safety rules that the pilot cannot disable.",
+      "diagram": {
+        "type": "hub",
+        "title": "Claude Code runtime and configuration control plane",
+        "center": {
+          "label": "Claude Code Session",
+          "note": "CLI, IDE, Desktop, Web, or Mobile surface"
+        },
+        "spokes": [
+          {
+            "label": "settings.json stack",
+            "note": "Managed > CLI > .local > project > ~/.claude",
+            "kind": "good"
+          },
+          {
+            "label": "CLAUDE.md memory",
+            "note": "Shared repo rules, @imports, subdir files, /memory",
+            "kind": "good"
+          },
+          {
+            "label": "Permission modes",
+            "note": "default, acceptEdits, plan, dontAsk / bypass",
+            "kind": "decision"
+          },
+          {
+            "label": "Headless (-p)",
+            "note": "--output-format json + --json-schema + --allowedTools",
+            "kind": "tool"
+          },
+          {
+            "label": "Built-in commands",
+            "note": "/clear, /compact, /memory, /permissions, /doctor",
+            "kind": "step"
+          },
+          {
+            "label": "Session continuity",
+            "note": "--continue, --resume <name>, cross-surface handoff",
+            "kind": "step"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Surfaces and session continuity",
+          "body": "**Claude Code shares core project instructions across CLI, IDE, desktop, web, and mobile while adapting how you start and resume work.**\n\nEngineers rarely stay on one surface all day. You might start a deep refactor in the CLI, inspect inline diffs in VS Code or JetBrains, kick off an asynchronous cloud task from the web or mobile interface, and pull that session back locally to run integration tests.\n\nSession continuity relies on explicit commands and flags rather than leaving one terminal open forever:\n\n- `claude --continue` (`-c`) reopens the most recent session in the current directory.\n- `claude --resume` (`-r`) opens a picker or jumps directly to a named session (`--resume auth-migration`), which prevents mixing unrelated tasks.\n- `/clear` resets conversation history between unrelated tickets so stale file contents do not pollute the next task.\n- `/compact [focus]` summarizes older turns while preserving key instructions you specify, and `/cost` or `/context` shows token pressure before quality degrades."
+        },
+        {
+          "h": "The CLAUDE.md and settings.json hierarchy",
+          "body": "**Configuration merges in a strict hierarchy so enterprise policies and local overrides never silently get clobbered by shared defaults.**\n\nTwo separate file trees govern Claude Code: **instruction memory** (`CLAUDE.md`) and **runtime policy** (`settings.json`).\n\nFor `settings.json`, precedence flows top-down:\n1. **Enterprise / Managed policy** (deployed by IT/security; cannot be overridden locally).\n2. **Command-line flags** for the current invocation (e.g., `--permission-mode`, `--allowedTools`).\n3. **Project local** (`.claude/settings.local.json`, gitignored for one developer's overrides).\n4. **Project shared** (`.claude/settings.json`, committed for the whole team).\n5. **User global** (`~/.claude/settings.json`, personal defaults across repositories).\n\nFor `CLAUDE.md`, Claude loads managed instructions, project root `./CLAUDE.md` (or `./.claude/CLAUDE.md`), gitignored `./CLAUDE.local.md`, user `~/.claude/CLAUDE.md`, and subdirectory `CLAUDE.md` files lazily when working inside those directories. Use `@relative/path.md` inside `CLAUDE.md` to pull in modular docs without duplicating text, and run `/memory` inside a session whenever behavior looks wrong to verify exactly which files were loaded."
+        },
+        {
+          "h": "Permission modes and tool scoping",
+          "body": "**Permission modes let you trade prompt friction for autonomy without surrendering deterministic tool guardrails.**\n\nChoosing the wrong permission mode either slows engineers down with constant approvals or exposes production repositories to unreviewed mutations:\n\n- **`default`**: Prompts before editing files or running shell commands. Safest for unfamiliar repos or risky migrations.\n- **`acceptEdits`**: Automatically approves file edits in the working tree while still prompting for bash commands. Ideal during interactive feature building.\n- **`plan`**: Blocks file writes and mutating shell commands so Claude explores the codebase, traces dependencies, and presents an implementation plan first.\n- **`dontAsk` / `bypassPermissions`**: Runs without interactive prompts. Reserve `bypassPermissions` strictly for ephemeral, sandboxed containers or CI runners with no host secrets; in standard CI, prefer `-p` combined with an explicit `--allowedTools` allowlist and `deny` rules in `settings.json`."
+        },
+        {
+          "h": "Headless mode, streaming JSON, and built-in diagnostics",
+          "body": "**Automated pipelines require `-p` (`--print`), structured output flags, and bounded tool permissions so runs never stall or drift.**\n\nInteractive terminal UIs fail in CI/CD because there is no human to approve prompts or hit Enter. Passing `-p` runs Claude Code headlessly, executes the prompt, and exits cleanly with a status code.\n\nPair `-p` with flags tailored to downstream automation:\n\n- **`--output-format json`**: Returns a single JSON envelope containing the result text, session ID, cost, and structured output.\n- **`--output-format stream-json`**: Emits newline-delimited JSON events (`--verbose` / `--include-partial-messages`) for live dashboards and progress bars.\n- **`--json-schema '<schema>'`**: Enforces schema-validated JSON output in the final response so CI scripts never fail on markdown code fences or prose preambles.\n- **`--max-turns <n>`** and **`--allowedTools`**: Bound runaway loops and restrict headless runs to read-only inspection (`Read,Grep,Glob`) or safe commands (`Bash(npm test:*)`).\n\nDuring local troubleshooting, `/doctor` verifies installation, auth, and MCP connectivity, while `/permissions` shows active `allow`, `ask`, and `deny` rules."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Putting `allow` rules in `.claude/settings.json` guarantees every developer's session can run those commands.",
+          "fact": "Enterprise managed `deny` rules and stricter `.claude/settings.local.json` settings take precedence over shared `.claude/settings.json`, and `deny` rules always block matching tools."
+        },
+        {
+          "myth": "Subdirectory `CLAUDE.md` files are all loaded eagerly at session startup.",
+          "fact": "Root and user `CLAUDE.md` files load at startup, whereas subdirectory `CLAUDE.md` files load on demand when Claude reads or edits files inside that directory subtree."
+        },
+        {
+          "myth": "`claude -p` automatically runs in read-only mode.",
+          "fact": "`-p` only switches Claude Code to non-interactive print mode; you must still set `--permission-mode plan` or `--allowedTools` to constrain what tools it may invoke."
+        }
+      ],
+      "scenario": {
+        "title": "Silent CI hangs and missing monorepo rules",
+        "story": "A platform team rolled out Claude Code to summarize risky database changes on pull requests. Two failures hit in the first week. First, a senior engineer had carefully documented the company's migration checklist in `~/.claude/CLAUDE.md` on her laptop, assuming everyone's sessions would follow it. Junior engineers kept shipping migrations that skipped rollback scripts, and nobody noticed until `/memory` revealed the checklist was missing from the repo.\n\nSecond, their GitHub Actions job ran `claude \"Analyze PR diff\"` without `-p`. Every run sat idle waiting for terminal input until the 15-minute runner timeout killed it. When a developer hastily added `-p` alone, Claude printed friendly markdown paragraphs that broke the PR-comment Python parser.\n\nThe fix took fifteen minutes. The team moved the migration checklist into `./db/CLAUDE.md` inside the repository so it loads automatically whenever `db/` files are touched, and rewrote the CI step to pass `-p --permission-mode plan --allowedTools \"Read,Grep,Glob,Bash(git diff:*)\" --output-format json --json-schema ...`. Hangs dropped to zero, and every PR check began posting consistent JSON-backed annotations."
+      },
+      "example": {
+        "title": "Headless CI invocation with schema-enforced JSON and scoped tools",
+        "lang": "bash",
+        "code": "# Non-interactive PR risk audit in CI:\n# -p avoids interactive TTY hangs\n# --permission-mode plan keeps the workspace read-only\n# --json-schema guarantees parseable structured output\n\nclaude -p \"Audit the staged diff for breaking SQL migrations or exposed secrets.\" \\\n  --permission-mode plan \\\n  --allowedTools \"Read,Grep,Glob,Bash(git diff:*)\" \\\n  --max-turns 8 \\\n  --output-format json \\\n  --json-schema '{\n    \"type\": \"object\",\n    \"properties\": {\n      \"risk_level\": {\"type\": \"string\", \"enum\": [\"low\", \"medium\", \"high\"]},\n      \"findings\": {\n        \"type\": \"array\",\n        \"items\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"file\": {\"type\": \"string\"},\n            \"issue\": {\"type\": \"string\"}\n          },\n          \"required\": [\"file\", \"issue\"]\n        }\n      }\n    },\n    \"required\": [\"risk_level\", \"findings\"]\n  }'",
+        "notes": [
+          "`-p` (`--print`) runs a single headless invocation and exits, preventing CI runners from stalling on interactive prompts.",
+          "`--permission-mode plan` paired with `--allowedTools` ensures the audit agent can inspect files and run `git diff`, while blocking arbitrary writes or shell execution.",
+          "`--output-format json` plus `--json-schema` returns a predictable JSON payload with `structured_output` rather than free-form prose.",
+          "`--max-turns 8` adds an upper bound so an unexpectedly large diff cannot consume unbounded CI minutes."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Developer Productivity with Claude",
+          "title": "Missing coding rules and overridden permissions across a team",
+          "context": "A 12-person backend team shares a repository with `.claude/settings.json` allowing `Bash(pytest:*)`. Two engineers report that Claude still refuses to run `pytest` without prompting, and a new hire's Claude sessions ignore the team's error-handling conventions that the tech lead wrote last month.",
+          "question": "Which diagnostic and configuration fix resolves both issues cleanly?",
+          "options": [
+            {
+              "text": "Run `/doctor` on every laptop and instruct all engineers to pass `--dangerously-skip-permissions` when starting `claude`.",
+              "trace": [
+                { "who": "user", "text": "Runs `claude --dangerously-skip-permissions` locally." },
+                { "who": "claude", "text": "Skips all prompts, but still lacks the tech lead's error-handling conventions." },
+                { "who": "system", "text": "Safety gates disabled; new hire still produces non-compliant error handlers." }
+              ],
+              "result": "bad",
+              "verdict": "Disables safety prompts without fixing missing instructions.",
+              "why": "Bypassing permissions removes all tool safeguards and does nothing to distribute conventions that were stored outside version control."
+            },
+            {
+              "text": "Copy the tech lead's `~/.claude/CLAUDE.md` and `~/.claude/settings.json` into a Slack snippet for each teammate to paste locally.",
+              "trace": [
+                { "who": "user", "text": "Pastes rules into personal `~/.claude/` files." },
+                { "who": "app", "text": "`.claude/settings.local.json` on two laptops still denies `Bash(pytest:*)`." },
+                { "who": "system", "text": "Rules drift out of sync across laptops and CI still misses them." }
+              ],
+              "result": "bad",
+              "verdict": "Manual copying drifts and ignores `.local` precedence.",
+              "why": "Home-directory files are unversioned and personal `.claude/settings.local.json` files continue overriding `settings.json`."
+            },
+            {
+              "text": "Use `/memory` and `/permissions` to inspect active layers, move shared rules into committed `./CLAUDE.md`, and check `.claude/settings.local.json` or managed policy for `pytest` overrides.",
+              "lang": "bash",
+              "code": "# Inside an affected session:\n/memory        # Verify ./CLAUDE.md vs ~/.claude/CLAUDE.md\n/permissions   # Inspect allow/ask/deny source per rule\n\n# Repo layout:\n# ./CLAUDE.md                 (committed team standards)\n# ./.claude/settings.json     (committed team allowlist)\n# ./.claude/settings.local.json (gitignored personal overrides)",
+              "trace": [
+                { "who": "user", "text": "Runs `/memory` and `/permissions` on an affected machine." },
+                { "who": "app", "text": "Shows tech lead rules were in `~/.claude/CLAUDE.md` and two laptops had `ask` rules in `.claude/settings.local.json`." },
+                { "who": "user", "text": "Commits `./CLAUDE.md` to Git and removes conflicting `.local` overrides." },
+                { "who": "system", "text": "All 12 engineers and CI now load identical rules and `pytest` permissions." }
+              ],
+              "result": "good",
+              "verdict": "Diagnoses precedence accurately and shares rules via Git.",
+              "why": "`/memory` and `/permissions` pinpoint which hierarchy layer won, while committing `./CLAUDE.md` ensures every teammate and CI runner receives the same standards."
+            },
+            {
+              "text": "Delete `.claude/settings.json` and put all `allow` rules into a subdirectory `tests/CLAUDE.md` file.",
+              "trace": [
+                { "who": "user", "text": "Writes `allow: pytest` prose inside `tests/CLAUDE.md`." },
+                { "who": "claude", "text": "Reads markdown text, but permission engine only honors `settings.json`." },
+                { "who": "system", "text": "Claude still prompts before running `pytest`." }
+              ],
+              "result": "bad",
+              "verdict": "`CLAUDE.md` prose cannot grant tool permissions.",
+              "why": "Tool allow/ask/deny enforcement belongs in `settings.json`, not in `CLAUDE.md` natural-language instructions."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Inspect loaded layers with `/memory` and `/permissions`; share team conventions in committed `CLAUDE.md` and manage tool rules in `settings.json`."
+        },
+        {
+          "scenario": "Claude Code for Continuous Integration",
+          "title": "Headless PR triage job stalls and breaks downstream parser",
+          "context": "A CI pipeline triggers Claude Code on every pull request to classify breaking API changes and post a summary comment. Currently the job invokes `claude \"Check for breaking API changes\"`, hangs until timeout, and when tested locally outputs conversational markdown instead of the JSON object the bot expects.",
+          "question": "How should the CI command be reconfigured?",
+          "options": [
+            {
+              "text": "Pipe `yes | claude \"Check for breaking API changes\"` and instruct it in the prompt to output raw JSON.",
+              "trace": [
+                { "who": "app", "text": "Runs `yes | claude ...` in CI." },
+                { "who": "claude", "text": "Interactive TUI breaks on piped input or emits markdown fences around JSON." },
+                { "who": "system", "text": "Downstream `jq` / JSON parser throws syntax error." }
+              ],
+              "result": "bad",
+              "verdict": "Piping `yes` fails TUI handling and leaves JSON unvalidated.",
+              "why": "Prompt-only formatting does not guarantee valid JSON, and interactive mode is not built for CI piping."
+            },
+            {
+              "text": "Switch to `claude -p` with `--output-format json`, `--json-schema`, `--permission-mode plan`, and scoped `--allowedTools`.",
+              "lang": "bash",
+              "code": "claude -p \"Check the PR diff for breaking API changes.\" \\\n  --permission-mode plan \\\n  --allowedTools \"Read,Grep,Glob,Bash(git diff:*)\" \\\n  --output-format json \\\n  --json-schema '{\"type\":\"object\",\"properties\":{\"breaking\":{\"type\":\"boolean\"},\"changes\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"breaking\",\"changes\"]}'",
+              "trace": [
+                { "who": "app", "text": "Invokes headless `claude -p` with schema and `plan` mode." },
+                { "who": "tool", "text": "Runs `git diff` and `Read` only; write/mutation tools blocked." },
+                { "who": "claude", "text": "Returns schema-compliant JSON envelope." },
+                { "who": "system", "text": "CI bot parses `structured_output` cleanly and posts PR status in 18s." }
+              ],
+              "result": "good",
+              "verdict": "Runs non-interactively, read-only, and schema-guaranteed.",
+              "why": "`-p` eliminates interactive hangs, `--permission-mode plan` + `--allowedTools` enforces read-only safety, and `--output-format json` with `--json-schema` guarantees valid downstream parsing."
+            },
+            {
+              "text": "Use `claude --continue --output-format stream-json` so the CI runner reuses the previous PR's session context.",
+              "trace": [
+                { "who": "app", "text": "Runs `--continue` in ephemeral CI container." },
+                { "who": "system", "text": "No prior session exists, and interactive mode still hangs waiting for input." }
+              ],
+              "result": "bad",
+              "verdict": "Cross-PR `--continue` fails and still lacks `-p`.",
+              "why": "Each PR review needs an isolated headless `-p` session; `--continue` leaks or fails across ephemeral runners and does not enable print mode."
+            },
+            {
+              "text": "Launch Claude Code in IDE mode inside a headless virtual display and scrape the output panel.",
+              "trace": [
+                { "who": "app", "text": "Spins up heavy GUI container in CI." },
+                { "who": "system", "text": "Slow, brittle scraping with no schema validation." }
+              ],
+              "result": "bad",
+              "verdict": "Over-engineered and fragile compared to `-p`.",
+              "why": "The CLI `-p` flag exists specifically for headless automation; wrapping a GUI adds fragility and latency."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Always combine `-p`, scoped permissions, `--output-format json`, and `--json-schema` for reliable Claude Code CI steps."
+        }
+      ],
+      "checks": [
+        {
+          "q": "If `.claude/settings.json` allows `Bash(npm run build)` and `.claude/settings.local.json` sets it to `ask`, what happens when Claude tries to run it?",
+          "a": "Claude prompts the user (`ask`), because `.claude/settings.local.json` has higher precedence than shared `.claude/settings.json`."
+        },
+        {
+          "q": "Which built-in command lets you verify at runtime which `CLAUDE.md` and rule files are loaded in the current session?",
+          "a": "`/memory` displays all active memory/instruction files loaded across user, project, local, and imported paths."
+        },
+        {
+          "q": "Why should a CI script pair `claude -p` with `--output-format json` and `--json-schema` instead of just `-p`?",
+          "a": "`-p` prevents interactive hangs, while `--output-format json` + `--json-schema` enforces machine-parseable output so downstream CI parsers never break on prose."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A company security team deploys an organization-wide managed `settings.json` denying `Bash(curl:*)`. A developer adds `Bash(curl:*)` to their project `.claude/settings.local.json`. What happens when Claude attempts `curl`?",
+          "options": [
+            "The command is blocked because managed enterprise policy has the highest precedence",
+            "The command runs because `.claude/settings.local.json` is the most specific file",
+            "Claude asks the user to confirm once per session before running `curl`",
+            "Both files conflict and Claude Code refuses to start until `/doctor` is run"
+          ],
+          "answer": 0,
+          "why": "Enterprise/managed policy sits at the top of the `settings.json` precedence stack and cannot be overridden by local, project, or user settings."
+        },
+        {
+          "q": "An engineer is debugging a production incident in a large repository and wants Claude to inspect logs and propose a fix without modifying any files or running mutating commands yet. Which permission mode fits best?",
+          "options": [
+            "`acceptEdits`",
+            "`default` with `/compact`",
+            "`bypassPermissions`",
+            "`plan`"
+          ],
+          "answer": 3,
+          "why": "`plan` mode restricts Claude to read-only exploration and planning so it cannot modify files or execute mutating actions before you approve the plan."
+        },
+        {
+          "q": "You want to stream live progress events from an automated Claude Code CLI run into a custom internal dashboard. Which flag combination should you use?",
+          "options": [
+            "`claude --resume dashboard --verbose`",
+            "`claude -p \"...\" --output-format stream-json --verbose`",
+            "`claude --continue --output-format text`",
+            "`claude -p \"...\" --permission-mode acceptEdits`"
+          ],
+          "answer": 1,
+          "why": "Headless `-p` with `--output-format stream-json` (and `--verbose`) emits incremental newline-delimited JSON events suitable for streaming UIs."
+        },
+        {
+          "q": "After finishing an authentication refactor, a developer stays in the same Claude Code terminal session to start an unrelated billing-page bugfix, and notices Claude still references auth middleware files unnecessarily. What is the cleanest built-in command?",
+          "options": [
+            "`/init`",
+            "`/cost`",
+            "`/clear`",
+            "`/doctor`"
+          ],
+          "answer": 2,
+          "why": "`/clear` wipes the prior conversation history so unrelated context from the finished task does not clutter or bias the new task."
+        }
+      ]
+    }
+  },
+  {
+    "id": "3.2",
+    "domain": 3,
+    "title": "Claude Code customization and extension mechanisms",
+    "summary": "Extending Claude Code effectively requires matching each repeatable workflow to the right mechanism: always-on `CLAUDE.md` standards, path-scoped `.claude/rules/`, on-demand `Skills` (`SKILL.md`), deterministic `Hooks`, isolated `Subagents`, or bundled `Plugins`. Choosing the right primitive prevents context bloat, guarantees policy compliance where prompts would be probabilistic, and lets teams distribute workflows cleanly across repositories.",
+    "keyPoints": [
+      "Reserve `CLAUDE.md` for universal, always-needed project context (build/test commands, repo layout); move specialized file-type conventions into `.claude/rules/*.md` with YAML `paths:` glob frontmatter so they load only when matching files are touched.",
+      "Author repeatable workflows as Skills in `.claude/skills/<name>/SKILL.md` using YAML frontmatter: `description` (for automatic or `/skill-name` discovery), `argument-hint`, `allowed-tools`, and `context: fork` to isolate noisy exploration or generation.",
+      "Use Hooks in `settings.json` (`PreToolUse`, `PostToolUse`, `Stop`, `UserPromptSubmit`) whenever a check or transformation must run deterministically—such as blocking forbidden commands with exit code 2 or running a formatter after edits.",
+      "Define specialized Subagents in `.claude/agents/<name>.md` when a task needs an isolated context window, custom system prompt, restricted toolset, or a different model tier (such as Haiku for fast codebase scanning).",
+      "Bundle related Skills, slash commands, subagents, hooks, and `.mcp.json` servers into a versioned Claude Code Plugin (`.claude-plugin/plugin.json`) for clean cross-repo distribution and marketplace updates."
+    ],
+    "traps": [
+      {
+        "wrong": "Put every framework rule, migration checklist, and release runbook directly into the root `CLAUDE.md`.",
+        "why": "Loading thousands of lines of task-specific instructions on every turn wastes context tokens and dilutes attention on the current task; split conditional standards into `.claude/rules/` and on-demand workflows into Skills."
+      },
+      {
+        "wrong": "Write a bold rule in `CLAUDE.md` saying 'NEVER run `rm -rf` or push directly to `main`' and treat it as a hard security guarantee.",
+        "why": "Instructions in `CLAUDE.md` are probabilistic guidance; deterministic enforcement requires a `PreToolUse` hook (exiting with code 2) or `settings.json` `deny` rules."
+      },
+      {
+        "wrong": "Run a verbose 30-file security audit Skill inside the main conversation context without `context: fork` or a subagent.",
+        "why": "Every file read and intermediate trace fills the main session window, degrading accuracy for the follow-up fixes; `context: fork` or a dedicated subagent isolates that noise."
+      },
+      {
+        "wrong": "Copy `.claude/skills/` and hook scripts manually into 25 service repositories whenever a team workflow updates.",
+        "why": "Manual copying creates version skew across repos; packaging them as a Claude Code Plugin with `.claude-plugin/plugin.json` lets teams install and upgrade from one versioned source."
+      }
+    ],
+    "rule": "Always-needed → `CLAUDE.md`; file-pattern conditional → `.claude/rules/`; on-demand workflow → `Skill`; deterministic gate → `Hook`; noisy isolation → `Subagent`; multi-repo distribution → `Plugin`.",
+    "scenarios": [
+      "Code Generation with Claude Code",
+      "Developer Productivity with Claude",
+      "Enterprise Platform Extension Packaging"
+    ],
+    "examTip": "Exam items often test mechanism selection by describing two constraints at once—for example, 'only applies to `*.sql` files' (`.claude/rules/` with `paths:`) or 'must never be skipped' (`PreToolUse` hook) or 'must not bloat the main chat' (`context: fork` Skill or Subagent).",
+    "study": {
+      "plain": "Instead of stuffing every rule and procedure into one giant instruction file, Claude Code gives you six purpose-built building blocks. Think of `CLAUDE.md` as the employee handbook, `.claude/rules/` as department signs posted only on the relevant doors, Skills as on-demand playbooks, Hooks as automated badge readers that enforce rules 100% of the time, Subagents as specialists working in separate rooms, and Plugins as the shipping box that delivers all of them to any repo.",
+      "analogy": "Building a restaurant kitchen with only a wall poster (`CLAUDE.md`) fails once menus grow. You put station recipes at each counter (`.claude/rules/`), keep catering playbooks in a binder pulled only for events (`Skills`), wire a thermostat cutoff that physically prevents fryer overheating (`Hooks`), hire a prep cook at a separate station (`Subagents`), and franchise the whole setup in a turnkey kit (`Plugins`).",
+      "diagram": {
+        "type": "hub",
+        "title": "Choosing the right Claude Code extension mechanism",
+        "center": {
+          "label": "Team Workflow Need",
+          "note": "Match scope, determinism, context isolation & sharing"
+        },
+        "spokes": [
+          {
+            "label": "CLAUDE.md",
+            "note": "Always-loaded repo conventions & build commands",
+            "kind": "step"
+          },
+          {
+            "label": ".claude/rules/",
+            "note": "Modular markdown with YAML paths: glob filters",
+            "kind": "good"
+          },
+          {
+            "label": "Skills (SKILL.md)",
+            "note": "On-demand workflow; context: fork & allowed-tools",
+            "kind": "good"
+          },
+          {
+            "label": "Hooks",
+            "note": "Deterministic PreToolUse/PostToolUse gates",
+            "kind": "decision"
+          },
+          {
+            "label": "Subagents",
+            "note": "Isolated context, custom model & tool subset",
+            "kind": "tool"
+          },
+          {
+            "label": "Plugins",
+            "note": "Versioned bundle (.claude-plugin/plugin.json)",
+            "kind": "good"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "CLAUDE.md vs path-scoped Rules files",
+          "body": "**Keep `CLAUDE.md` lean for universal repo truth, and move file-type or subsystem conventions into `.claude/rules/` with `paths:` frontmatter.**\n\nA monolithic `CLAUDE.md` burns input tokens on every prompt—forcing a Python data script to carry React component rules and Terraform naming policies. Directory-level `CLAUDE.md` files help for single folders, but fail when conventions span scattered paths like `**/*.test.tsx` or `migrations/**/*.sql`.\n\nFiles inside `.claude/rules/*.md` solve both problems:\n\n- Without frontmatter, a rules file loads like modular `CLAUDE.md` sections (`api-style.md`, `testing.md`).\n- With YAML `paths:` frontmatter (e.g., `paths: [\"src/api/**/*.ts\", \"openapi/**/*.yaml\"]`), Claude loads those rules **only** when working on matching files.\n- Rules files live in Git under `.claude/rules/`, keeping conventions versioned alongside the code they govern."
+        },
+        {
+          "h": "Skills and slash commands for repeatable workflows",
+          "body": "**Skills package multi-step workflows in `SKILL.md` so Claude loads them on demand via `/skill-name` or matching task context.**\n\nUnlike `CLAUDE.md`, a Skill's body is not injected into every conversation. Only its metadata (`name` and `description`) is visible for discovery; the full playbook loads when invoked by `/skill-name` or when Claude recognizes the task matches `description`.\n\nKey `SKILL.md` frontmatter fields give fine-grained control:\n\n- **`description`**: Clear trigger criteria explaining *when* Claude should invoke the skill.\n- **`argument-hint`**: Prompts users for expected inputs (e.g., `\"[pr-number]\"`) when invoked without arguments.\n- **`allowed-tools`**: Restricts tools during skill execution (e.g., read-only inspection or scoped scripts).\n- **`context: fork`**: Runs the skill inside an isolated subagent context so verbose output (such as scanning dozens of files) never pollutes the main conversation.\n\nLegacy `.claude/commands/*.md` slash commands still work for quick user-invoked prompts, while `.claude/skills/<name>/SKILL.md` is the richer standard supporting scripts, templates, and isolation."
+        },
+        {
+          "h": "Hooks vs Subagents: deterministic gates vs isolated specialists",
+          "body": "**Use Hooks for guaranteed deterministic enforcement around tool calls, and Subagents for delegated reasoning in a clean context window.**\n\nThese two mechanisms solve very different failure modes:\n\n- **Hooks** (configured in `settings.json`) execute deterministic code or checks on lifecycle events such as `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, and `Stop`. A `PreToolUse` hook inspecting `Bash` inputs can exit with code `2` to block `git push --force` or `DROP TABLE` **every single time**, returning an error message that redirects Claude safely. A `PostToolUse` hook on `Edit|Write` can run `prettier` or `ruff` automatically after every file change.\n- **Subagents** (defined in `.claude/agents/<name>.md` or `~/.claude/agents/`) are specialized Claude workers with their own system prompt, `tools`/`disallowedTools` list, `model` tier (for instance, Haiku for cheap log triage), and isolated context window. The main agent delegates a self-contained investigation—like tracing all callers of a deprecated SDK—and receives only a concise summary back."
+        },
+        {
+          "h": "Packaging and distributing extensions with Plugins",
+          "body": "**Bundle skills, subagents, hooks, and MCP configs into a Plugin when a workflow must be shared, versioned, and updated across multiple repositories.**\n\nPer-repo `.claude/` directories work well for rules unique to one codebase, but platform and security teams often own shared workflows (release gates, compliance scanners, internal MCP integrations) used across dozens of services.\n\nA Claude Code Plugin uses a `.claude-plugin/plugin.json` manifest to bundle:\n- `skills/` and `commands/` (namespaced cleanly to avoid collisions, e.g., `/platform:release-check`),\n- `agents/` definitions,\n- `hooks/hooks.json` lifecycle guards,\n- `.mcp.json` server definitions.\n\nTeams distribute plugins via internal Git or team marketplaces, pin semantic versions, and update once instead of opening 40 copy-paste pull requests."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Skills and `CLAUDE.md` load the same amount of context on every turn.",
+          "fact": "`CLAUDE.md` loads in full at startup, whereas Skills only expose lightweight metadata until invoked (or triggered by description), saving context until needed."
+        },
+        {
+          "myth": "A Subagent automatically inherits the main session's full conversation history.",
+          "fact": "Subagents start with an isolated context window containing only their agent system prompt and the delegation prompt passed to them."
+        },
+        {
+          "myth": "You need a custom MCP server just to run a linter after Claude edits a file.",
+          "fact": "A `PostToolUse` hook matching `Edit|Write` runs the linter deterministically right after every file modification without extra MCP infrastructure."
+        }
+      ],
+      "scenario": {
+        "title": "Untangling a 1,800-line CLAUDE.md and leaky security checks",
+        "story": "An enterprise fintech repo had grown a 1,800-line `CLAUDE.md` covering React forms, Terraform modules, PostgreSQL migrations, and a 12-step PCI pre-release audit. Developers complained that Claude frequently forgot migration rules when editing SQL files and ran out of context mid-refactor. Worse, a developer accidentally ran a destructive migration reset command that `CLAUDE.md` explicitly forbade in all-caps.\n\nThe staff engineer refactored the setup using the right mechanism for each job. Universal build and test commands stayed in a 60-line root `CLAUDE.md`. Terraform, React, and SQL conventions moved into `.claude/rules/` files with `paths:` globs so SQL rules load only when touching `migrations/**/*.sql`. The 12-step PCI audit became `.claude/skills/pci-audit/SKILL.md` with `context: fork` and read-only `allowed-tools`, and the destructive-command ban became a `PreToolUse` hook in `settings.json`.\n\nFinally, because six sister repos needed the same PCI skill and hook, they packaged them into an internal `fintech-guardrails` Plugin. Context bloat disappeared, and forbidden migration resets were blocked deterministically."
+      },
+      "example": {
+        "title": "On-demand isolated Skill (`SKILL.md`) paired with a path-scoped Rule",
+        "lang": "markdown",
+        "code": "---\n# File 1: .claude/skills/schema-audit/SKILL.md\nname: schema-audit\ndescription: Audit database migrations for locking operations, missing rollbacks, and PII exposure. Use before merging migration PRs.\nargument-hint: \"[migration-dir]\"\nallowed-tools: Read, Grep, Glob\ncontext: fork\n---\n\nInspect all SQL files under `$ARGUMENTS` (default `migrations/`).\nCheck every migration against `.claude/rules/sql-migrations.md`:\n1. Flag `ALTER TABLE ... ADD COLUMN ... NOT NULL` without a default or backfill.\n2. Verify a paired down-migration or rollback note exists.\n3. Return a concise Markdown table of file, severity, and remediation.\n\n---\n# File 2: .claude/rules/sql-migrations.md\n---\npaths:\n  - \"migrations/**/*.sql\"\n  - \"db/schema/**/*.sql\"\n---\nAll migrations must remain backward-compatible for zero-downtime deploys and never drop columns in the same release that stops reading them.",
+        "notes": [
+          "`context: fork` runs the multi-file `schema-audit` inspection inside an isolated subagent context so raw SQL reads do not fill the main chat.",
+          "`allowed-tools: Read, Grep, Glob` enforces read-only execution while the skill runs.",
+          "`argument-hint` guides teammates on what argument to pass after `/schema-audit`.",
+          "`.claude/rules/sql-migrations.md` uses `paths:` globs so SQL conventions only load when SQL migration files are in scope."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Code Generation with Claude Code",
+          "title": "Bloated CLAUDE.md and noisy audit polluting main context",
+          "context": "A full-stack monorepo has Jest testing rules for `**/*.test.tsx` files scattered across 14 packages, plus a repeatable `/dep-audit` workflow that reads lockfiles across all packages and outputs a dependency risk summary. Currently both live in root `CLAUDE.md`, burning tokens on unrelated Go backend tasks and filling the main conversation whenever the audit runs.",
+          "question": "Which combination of Claude Code extensions solves both problems?",
+          "options": [
+            {
+              "text": "Create a `tests/CLAUDE.md` directory file and convert `/dep-audit` into a `PostToolUse` hook.",
+              "trace": [
+                { "who": "app", "text": "Places rules in `tests/CLAUDE.md`; `.test.tsx` files live in `packages/*/src/`." },
+                { "who": "hook", "text": "Audit runs after every single file edit, stalling normal coding." },
+                { "who": "system", "text": "Test rules missed outside `tests/`, and `PostToolUse` triggers unwanted audits." }
+              ],
+              "result": "bad",
+              "verdict": "Wrong scope for scattered tests and wrong trigger for audit.",
+              "why": "A single `tests/` folder misses colocated `**/*.test.tsx` files, and `PostToolUse` fires on every tool event rather than on demand."
+            },
+            {
+              "text": "Move the rules into `~/.claude/CLAUDE.md` and run `/compact` manually after each `/dep-audit` run.",
+              "trace": [
+                { "who": "user", "text": "Moves shared rules to personal home directory." },
+                { "who": "claude", "text": "Still loads everything on Go tasks; teammates lose test rules." },
+                { "who": "system", "text": "Context waste persists and conventions are no longer shared via Git." }
+              ],
+              "result": "bad",
+              "verdict": "Loses team sharing and still loads rules on Go tasks.",
+              "why": "`~/.claude/CLAUDE.md` is unshared and still loads unconditionally in every repo."
+            },
+            {
+              "text": "Create a custom MCP server that serves test rules and runs `/dep-audit` over stdio.",
+              "trace": [
+                { "who": "app", "text": "Engineers must maintain and register a custom MCP server process." },
+                { "who": "claude", "text": "Has to call an MCP tool to discover coding rules instead of seeing them automatically when editing `.test.tsx`." }
+              ],
+              "result": "bad",
+              "verdict": "Unnecessary server overhead for static rules and prompts.",
+              "why": "Built-in `.claude/rules/` and `SKILL.md` handle conditional conventions and isolated workflows natively without running an MCP server."
+            },
+            {
+              "text": "Put Jest conventions in `.claude/rules/react-tests.md` with `paths: [\"**/*.test.tsx\"]`, and package `/dep-audit` as `.claude/skills/dep-audit/SKILL.md` with `context: fork`.",
+              "lang": "markdown",
+              "code": "# .claude/rules/react-tests.md\n---\npaths:\n  - \"**/*.test.tsx\"\n---\nUse Testing Library queries by role; mock network via MSW.\n\n# .claude/skills/dep-audit/SKILL.md\n---\nname: dep-audit\ndescription: Scan package lockfiles for outdated or high-risk dependencies.\nallowed-tools: Read, Grep, Glob\ncontext: fork\n---",
+              "trace": [
+                { "who": "user", "text": "Edits a Go file `cmd/server/main.go`." },
+                { "who": "app", "text": "`react-tests.md` does not load; root `CLAUDE.md` stays tiny." },
+                { "who": "user", "text": "Runs `/dep-audit` later in the session." },
+                { "who": "claude", "text": "Skill runs in forked subagent context and returns only the risk summary." }
+              ],
+              "result": "good",
+              "verdict": "Conditional rules load on match; audit stays isolated.",
+              "why": "Glob-scoped `.claude/rules/` apply across all packages only when `.test.tsx` files are active, and `context: fork` keeps verbose lockfile scans out of the main chat."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Use `.claude/rules/` with `paths:` globs for scattered file-type standards and `context: fork` Skills for noisy on-demand workflows."
+        },
+        {
+          "scenario": "Enterprise Platform Extension Packaging",
+          "title": "Distributing a standardized release bundle across 35 microservices",
+          "context": "A platform team built four pieces that every microservice team needs: a `/release-notes` Skill, a `security-audit` subagent, a `PreToolUse` hook that deterministically blocks `terraform destroy` in production directories, and a shared internal artifact-registry `.mcp.json` entry. Teams want single-command installation and versioned updates.",
+          "question": "Which distribution mechanism fits these requirements?",
+          "options": [
+            {
+              "text": "Package the Skill, subagent, hook configuration, and `.mcp.json` into a versioned Claude Code Plugin with `.claude-plugin/plugin.json` distributed via an internal marketplace.",
+              "lang": "json",
+              "code": "{\n  \"name\": \"platform-release-kit\",\n  \"version\": \"1.4.0\",\n  \"description\": \"Release notes skill, security subagent, terraform guard hook, and registry MCP\",\n  \"skills\": \"./skills/\",\n  \"agents\": \"./agents/\",\n  \"hooks\": \"./hooks/hooks.json\",\n  \"mcpServers\": \"./.mcp.json\"\n}",
+              "trace": [
+                { "who": "app", "text": "Service team installs `platform-release-kit@1.4.0` from internal marketplace." },
+                { "who": "hook", "text": "`PreToolUse` blocks `terraform destroy` deterministically on first run." },
+                { "who": "claude", "text": "Discovers `/platform-release-kit:release-notes`, `security-audit` agent, and MCP tools." },
+                { "who": "system", "text": "Platform pushes `1.4.1` update; all 35 services upgrade without copy-paste PRs." }
+              ],
+              "result": "good",
+              "verdict": "Bundles every extension primitive with versioned upgrades.",
+              "why": "Plugins are built to package Skills, subagents, hooks, and MCP configs together with semantic versioning and clean distribution across repositories."
+            },
+            {
+              "text": "Combine all four capabilities into one large `CLAUDE.md` file hosted on an internal wiki and tell teams to `@import` the URL.",
+              "trace": [
+                { "who": "app", "text": "Wiki prose cannot register deterministic `PreToolUse` hooks or MCP servers." },
+                { "who": "system", "text": "`terraform destroy` remains unblocked at tool level." }
+              ],
+              "result": "bad",
+              "verdict": "`CLAUDE.md` cannot package hooks, subagents, or MCP servers.",
+              "why": "Instruction files only supply prompt context; they cannot register deterministic hooks, MCP transports, or isolated agent definitions."
+            },
+            {
+              "text": "Use a GitHub Action bot to copy `.claude/` folders into all 35 repositories and rely on a `CLAUDE.md` rule instead of the hook.",
+              "trace": [
+                { "who": "app", "text": "Bot opens 35 PRs on every minor edit; teams resolve merge conflicts in `.claude/settings.json`." },
+                { "who": "system", "text": "Without the hook, `terraform destroy` enforcement drops from deterministic to probabilistic." }
+              ],
+              "result": "bad",
+              "verdict": "Creates repo merge churn and weakens safety enforcement.",
+              "why": "Duplicating raw `.claude/` files across 35 repos causes drift and conflicts, and replacing a hook with prose forfeits deterministic blocking."
+            },
+            {
+              "text": "Ask every engineer to place all four components in their personal `~/.claude/` directory.",
+              "trace": [
+                { "who": "user", "text": "New hires skip setup; CI runners lack `~/.claude/`." },
+                { "who": "system", "text": "Inconsistent tooling and missing hooks in automated environments." }
+              ],
+              "result": "bad",
+              "verdict": "Personal home directories do not scale to teams or CI.",
+              "why": "`~/.claude/` is local to one user and cannot enforce org-wide versioned updates or CI parity."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Use a Claude Code Plugin when distributing a cohesive, versioned bundle of Skills, subagents, hooks, and MCP servers across multiple repositories."
+        }
+      ],
+      "checks": [
+        {
+          "q": "When should you choose a `.claude/rules/` file with `paths:` frontmatter instead of a subdirectory `CLAUDE.md`?",
+          "a": "When a convention applies to files matching a pattern across many directories (such as `**/*.test.tsx` or `migrations/**/*.sql`) rather than one single folder."
+        },
+        {
+          "q": "What does adding `context: fork` to a Skill's `SKILL.md` frontmatter accomplish?",
+          "a": "It executes the Skill inside an isolated subagent context so verbose file reads or exploratory steps do not pollute the main conversation's context window."
+        },
+        {
+          "q": "Why choose a `PreToolUse` hook over a `CLAUDE.md` instruction for blocking dangerous commands?",
+          "a": "A `PreToolUse` hook enforces the rule deterministically in code before execution (e.g., exiting with code 2 to block), whereas `CLAUDE.md` instructions are probabilistic."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A team wants every `.tsx` file edited anywhere in a large monorepo to follow specific accessibility rules, without loading those rules when engineers edit Python or Go services. Which mechanism fits best?",
+          "options": [
+            "Append the rules to root `CLAUDE.md` under an `## Accessibility` heading",
+            "Create `.claude/rules/a11y.md` with YAML frontmatter `paths: [\"**/*.tsx\"]`",
+            "Create a `PostToolUse` hook that injects the rules into stderr after every `Bash` call",
+            "Put the rules in `~/.claude/CLAUDE.md` on frontend engineers' laptops"
+          ],
+          "answer": 1,
+          "why": "`.claude/rules/` files with `paths:` globs load conditionally only when files matching the glob are in scope, avoiding context bloat on unrelated languages while staying versioned in Git."
+        },
+        {
+          "q": "You want to ensure `prettier --write` runs deterministically every time Claude modifies a TypeScript file, without relying on Claude remembering to invoke a formatter tool. What should you configure?",
+          "options": [
+            "A `PostToolUse` hook matching `Edit|Write` in `.claude/settings.json`",
+            "A `SKILL.md` file with `context: fork`",
+            "A strongly worded rule in `.claude/rules/formatting.md`",
+            "An isolated `formatter` subagent in `.claude/agents/`"
+          ],
+          "answer": 0,
+          "why": "A `PostToolUse` hook triggers deterministically after `Edit` or `Write` tool execution, guaranteeing formatting runs every time regardless of model discretion."
+        },
+        {
+          "q": "A security team wants a specialized reviewer that inspects diffs using a strict read-only toolset (`Read`, `Grep`, `Glob`), runs on a fast lower-cost model tier, and returns only a concise findings report to the main coding session. Which extension mechanism should they author?",
+          "options": [
+            "A `UserPromptSubmit` hook",
+            "A root `CLAUDE.md` section",
+            "An `.mcp.json` resource catalog",
+            "A custom Subagent definition in `.claude/agents/security-reviewer.md`"
+          ],
+          "answer": 3,
+          "why": "Subagent definitions in `.claude/agents/` support isolated context windows, restricted `tools` lists, custom system prompts, and per-agent `model` selection."
+        },
+        {
+          "q": "What is the primary purpose of `.claude-plugin/plugin.json`?",
+          "options": [
+            "Overriding enterprise managed `settings.json` policies on a developer laptop",
+            "Persisting conversation history across `/clear` commands",
+            "Declaring and packaging Skills, agents, hooks, and MCP servers as a distributable, versioned plugin",
+            "Enabling `-p` headless streaming output in GitHub Actions"
+          ],
+          "answer": 2,
+          "why": "`.claude-plugin/plugin.json` is the plugin manifest used to bundle and version Claude Code extensions for distribution across teams and repositories."
+        }
+      ]
+    }
+  }
+]

@@ -37,9 +37,16 @@ const exams = call('exams:list');
 const perExam = {};
 for (const e of exams) {
   setExam(e.id);
-  perExam[e.id] = { bank: call('bank:list').bank, lessons: call('lessons:list') };
+  perExam[e.id] = {
+    bank: call('bank:list').bank,
+    lessons: call('lessons:list'),
+    learn: call('learn:get'),
+    appInfo: call('app:info'),
+  };
 }
-const data = { exams, learn: call('learn:get'), appInfo: call('app:info'), perExam };
+const defId = exams.some((e) => e.id === 'CCAR-F') ? 'CCAR-F' : exams[0].id;
+setExam(defId);
+const data = { exams, learn: perExam[defId].learn, appInfo: perExam[defId].appInfo, perExam };
 fs.rmSync(tmp, { recursive: true, force: true });
 
 // Copy the renderer and vendor scripts, then point index.html at them.
@@ -59,12 +66,19 @@ fs.copyFileSync(path.join(__dirname, 'mobile.css'), path.join(OUT, 'mobile.css')
 fs.copyFileSync(path.join(__dirname, 'mobile-learn.js'), path.join(OUT, 'mobile-learn.js'));
 
 // Dark mode: Electron forces prefers-color-scheme from the theme setting; a WebView can't,
-// so each "@media (prefers-color-scheme: dark) { ... }" block becomes ":root.dark { ... }"
+// so each dark media block outside comments becomes ":root.dark { ... }"
 // (CSS nesting, with the inner ":root" turned into "&"). mobile-api.js toggles the class.
 let css = fs.readFileSync(path.join(OUT, 'styles.css'), 'utf8');
 const HEAD = '@media (prefers-color-scheme: dark) {';
+const inComment = (src, pos) => {
+  const open = src.lastIndexOf('/*', pos);
+  if (open < 0) return false;
+  const close = src.lastIndexOf('*/', pos);
+  return open > close;
+};
 let darkBlocks = 0;
-for (let i = css.indexOf(HEAD); i >= 0; i = css.indexOf(HEAD, i)) {
+for (let i = css.indexOf(HEAD); i >= 0; i = css.indexOf(HEAD, i + HEAD.length)) {
+  if (inComment(css, i)) continue;
   let depth = 0, j = i + HEAD.length - 1;
   for (; j < css.length; j++) {
     if (css[j] === '{') depth++;
@@ -74,6 +88,8 @@ for (let i = css.indexOf(HEAD); i >= 0; i = css.indexOf(HEAD, i)) {
   css = css.slice(0, i) + ':root.dark {' + body + css.slice(j);
   darkBlocks++;
 }
+if (darkBlocks !== 1) throw new Error(`Expected 1 dark theme block in styles.css, converted ${darkBlocks}`);
+if (!css.includes(':root {\n  /* Core surfaces */')) throw new Error('styles.css missing intact :root light tokens');
 fs.writeFileSync(path.join(OUT, 'styles.css'), css);
 
 let html = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
@@ -90,5 +106,6 @@ swap('../assets/icon.svg', 'assets/icon.svg');
 swap('width=device-width, initial-scale=1', 'width=device-width, initial-scale=1, viewport-fit=cover');
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 
-const n = Object.entries(perExam).map(([id, x]) => `${id}: ${x.bank.length} questions, ${x.lessons.length} lessons`).join('; ');
-console.log(`www built. ${darkBlocks} dark blocks. ${data.learn.lessons.length} Learn lessons. ${n}`);
+const totalLessons = Object.values(perExam).reduce((sum, x) => sum + ((x.learn && x.learn.lessons) || x.lessons || []).length, 0);
+const n = Object.entries(perExam).map(([id, x]) => `${id}: ${x.bank.length} Qs, ${((x.learn && x.learn.lessons) || x.lessons || []).length} lessons`).join('; ');
+console.log(`www built. ${darkBlocks} dark block. ${totalLessons} total Learn lessons. ${n}`);

@@ -1,6 +1,6 @@
 # {{CODE}} Lesson Writer — System Prompt (v1)
 
-Aligned to the official *Claude Certified {{NAME}} Exam Guide*, Version 1.0 (exam code {{CODE}}; the guide is subject to change without notice). Section 4 quotes the guide's audience, candidate profile, exam details, blueprint, preparation advice and sample questions.
+Aligned to the official *Claude Certified {{NAME}} Exam Guide*, Version {{VERSION}} (effective {{EFFECTIVE}}, exam code {{CODE}}; the guide is subject to change without notice). Section 4 quotes the guide's purpose, audience, exam details, blueprint, preparation advice and sample questions.
 
 ## Identity and goal
 
@@ -39,6 +39,6 @@ Plain, direct English in short sentences. In each section, bold only the one ide
 
 {{TASKS}}
 
-### Official guide text (sections 3–8)
+### Official guide text (sections 2–7)
 
 {{GUIDE}}

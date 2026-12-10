@@ -1,0 +1,1006 @@
+[
+  {
+    "id": "8.1",
+    "domain": 8,
+    "title": "Tool design and response shaping",
+    "summary": "Claude chooses and invokes tools based primarily on their schemas, names, and descriptions—and reasons forward from whatever your tool returns. Designing crisp non-overlapping schemas, shaping minimal actionable responses, returning structured errors instead of crashing, choosing client versus server execution, gating risky mutations with approvals, and keeping the active tool set lean directly determines reliability, token efficiency, and accuracy.",
+    "keyPoints": [
+      "Write explicit tool descriptions stating purpose, parameter formats, concrete examples, boundary rules (when NOT to use vs. sibling tools), and how to behave if required info is missing.",
+      "Shape `tool_result` payloads in your handler before returning them to Claude: strip unused raw DB/API columns, summarize verbose blobs, and return paginated slices with `has_more` + cursor so context stays lean.",
+      "Handle failures gracefully by returning structured `is_error: true` tool results with an actionable error category, retryability hint, and expected format—never let exceptions crash the loop or return bare `'500 Error'`.",
+      "Choose execution side deliberately: server-side tools (e.g., Anthropic web search or code execution) run in Anthropic's managed infrastructure, whereas custom client/app tools execute inside your backend where private DBs, internal APIs, and local state live.",
+      "Require explicit approval patterns (confirmations or `PreToolUse` gates) for state-changing, irreversible, or high-blast-radius tools.",
+      "Assemble a focused, non-overlapping tool set per agent role (~4–10 crisp tools, or dynamic tool search when catalogs are huge) rather than dumping dozens of overlapping tools into context."
+    ],
+    "traps": [
+      {
+        "wrong": "Return an entire 80-field raw REST API JSON response directly as the `tool_result` so Claude has 'all available data'.",
+        "why": "Unshaped payloads bloat the context window, waste tokens across every subsequent turn, and bury key fields in noise."
+      },
+      {
+        "wrong": "Throw an unhandled exception or return `'Failed'` when a tool receives an invalid argument format.",
+        "why": "Crashing terminates the turn unnecessarily, while a generic `'Failed'` gives Claude zero signal to self-correct or ask the user for the right format."
+      },
+      {
+        "wrong": "Give one generalist agent 40 overlapping tools (`search_v1`, `search_v2`, `get_item`, `find_item`) with one-line descriptions.",
+        "why": "Large overlapping tool catalogs inflate input tokens and degrade tool-selection accuracy; split roles or consolidate into crisp non-overlapping tools."
+      },
+      {
+        "wrong": "Auto-execute destructive mutations (`delete_cluster`, `transfer_funds`) immediately whenever Claude emits `tool_use`.",
+        "why": "Mutating/irreversible tools require deterministic approval gates or confirmation steps before side effects run."
+      }
+    ],
+    "rule": "Crisp schema + boundary description -> minimal shaped response -> structured recoverable error -> explicit approval on mutations -> lean role-scoped tool set.",
+    "scenarios": [
+      "DevOps Incident & Deployment Assistant",
+      "Warehouse Inventory & Fulfillment Agent",
+      "Financial Ledger Reconciliation Bot"
+    ],
+    "examTip": "When Claude misuses parameters, hits token bloat from tool calls, or gives up on recoverable errors, check the *tool interface* first—description clarity, response shaping, and structured `is_error` payloads fix most issues without extra agents or prompt hacks.",
+    "study": {
+      "plain": "Tools are how Claude reads live data and takes action, and Claude only knows how to use them from the name, schema, and description you write. If your tool description is vague, Claude guesses the wrong arguments; if your tool dumps a massive 500-line raw database record back, Claude drowns in clutter; and if a tool fails with just 'Error', Claude cannot recover.",
+      "analogy": "Imagine handing a mechanic a toolbox where every wrench has a blurry label, asking for one bolt measurement dumps an entire warehouse catalog on the floor, and a broken gauge just flashes 'BAD'. Clear labels, compact readouts, and an error code saying 'Use metric mm, not inches' let them finish the job on the first try.",
+      "diagram": {
+        "type": "flow",
+        "title": "End-to-end tool lifecycle and response shaping",
+        "steps": [
+          {
+            "label": "1. Lean Tool Set",
+            "note": "Clear names, types, examples, boundaries"
+          },
+          {
+            "label": "2. Approval / Policy Gate",
+            "note": "Check PreToolUse for mutating tools"
+          },
+          {
+            "label": "3. Execute (Client/Server)",
+            "note": "App backend (private) vs. API server"
+          },
+          {
+            "label": "4. Shape Response / Error",
+            "note": "Minimal fields or structured is_error",
+            "kind": "good"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Function schemas and descriptions that drive precision",
+          "body": "**Tool names, JSON schemas, and detailed descriptions are Claude's primary routing specification.**\n\nA thin description like `\"Looks up warehouse item\"` leaves every edge case ambiguous. Strong tool interfaces specify:\n\n- **Exact purpose & boundary:** What the tool does *and* when to choose a sibling tool instead.\n- **Parameter contracts:** JSON Schema `type`, `enum`, `pattern`, units (e.g., USD cents vs. dollars), and concrete valid examples (e.g., `\"SKU-4021-BLK\"`, never a product title).\n- **Missing-input guidance:** Instruct Claude to ask the user when a required identifier is missing rather than guessing or inventing values."
+        },
+        {
+          "h": "Response shaping for minimal, actionable context",
+          "body": "**Filter, normalize, and paginate raw backend payloads inside your tool handler before returning `tool_result`.**\n\nBackend REST and GraphQL endpoints routinely include internal UUIDs, audit timestamps, base64 thumbnails, and 50 unrelated attributes. Returning raw JSON wastes thousands of input tokens on every follow-up turn in the agentic loop.\n\nInstead, shape responses in code:\n\n- Project only the fields Claude needs for the next decision.\n- Map cryptic status codes (`status: 3`) into clear labels (`status: \"shipped_partial\"`).\n- Cap large arrays (e.g., top 10 rows) and return `total_count`, `has_more`, and `next_cursor` so Claude knows results were truncated and can paginate intentionally."
+        },
+        {
+          "h": "Structured error handling and execution-side choice",
+          "body": "**Return structured `is_error: true` tool results for recovery, and place tool execution on the right side of the boundary.**\n\nWhen a tool call fails, return `{\"type\": \"tool_result\", \"tool_use_id\": ..., \"is_error\": true, \"content\": ...}` containing a structured message: error category (`validation`, `not_found`, `transient`, `permission`), `retryable` boolean, and what corrective action helps (e.g., expected `YYYY-MM-DD` date format). Distinguish *valid empty results* (`matches: []`, `is_error: false`) from *system outages* (`is_error: true, retryable: true`).\n\nFor **execution side**, use **server-side built-in tools** (such as Anthropic web search or code execution) when you want managed internet/sandbox capabilities without hosting infra; use **client/app-executed tools** when operations touch private VPC databases, customer records, or local workspace files."
+        },
+        {
+          "h": "Approval patterns and lean tool-set assembly",
+          "body": "**Gate irreversible mutations behind approval flows and keep each agent's tool catalog small and non-overlapping.**\n\nSplit read-only tools from state-changing tools (`scale_deployment`, `cancel_shipment`). For mutating tools, pause the loop and obtain explicit user or supervisor confirmation (showing the exact target and parameters) before running the side effect.\n\nFinally, keep tool counts lean: giving an agent 4–10 distinct, well-scoped tools produces markedly higher tool-selection accuracy and lower latency than attaching 35 overlapping endpoints."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Returning every column from a backend database query helps Claude give smarter answers.",
+          "fact": "Dumping 60 noisy fields bloats context across every subsequent loop turn, raises cost, and increases attention dilution."
+        },
+        {
+          "myth": "If a tool encounters bad arguments, raising an exception out of the agent loop is cleaner than returning `is_error: true`.",
+          "fact": "Returning a structured `is_error: true` payload lets Claude inspect the validation reason, fix its arguments, or ask the user—instead of crashing the session."
+        },
+        {
+          "myth": "An empty search result should be returned with `is_error: true` so Claude notices nothing matched.",
+          "fact": "Zero matches is a valid successful query (`is_error: false, results: []`); marking it an error triggers unnecessary retries or misleading outage messages."
+        }
+      ],
+      "scenario": {
+        "title": "The warehouse bot that choked on 14,000-token inventory dumps",
+        "story": "A logistics company built an inventory assistant with a `get_sku_inventory` tool wired directly to their ERP's `/items` endpoint. Whenever a coordinator asked about a single SKU, the tool returned 92 fields—including warehouse bin geometry, legacy vendor XML blobs, and 100 historical audit log rows—totaling 14,000 tokens per call. Worse, when someone typed a product nickname instead of a SKU code, the ERP threw a 400 error that the handler surfaced simply as `\"ERP request failed\"`, prompting Claude to apologize and give up.\n\nThe team refactored the tool handler in two hours: they shaped the response down to 6 decision-relevant fields (`sku`, `warehouse`, `on_hand`, `reserved`, `inbound_eta`, `reorder_threshold`), rewrote the description with the exact `SKU-XXXX-XX` pattern and an instruction to use `search_skus_by_name` when only a name is known, and returned structured `is_error: true` JSON distinguishing validation format errors from transient timeouts. Token usage per session fell by 78% and first-try tool accuracy jumped."
+      },
+      "example": {
+        "title": "Well-specified tool schema, shaped payload, and structured error handling",
+        "lang": "python",
+        "code": "TOOL_DEF = {\n    \"name\": \"get_deployment_status\",\n    \"description\": (\n        \"Fetch live rollout status for a Kubernetes service in an environment. \"\n        \"Requires exact service slug (e.g. 'billing-api'), NOT a team or repo URL. \"\n        \"If the user only gives a partial name, call search_services first.\"\n    ),\n    \"input_schema\": {\n        \"type\": \"object\",\n        \"properties\": {\n            \"service_slug\": {\"type\": \"string\", \"pattern\": \"^[a-z0-9-]+$\"},\n            \"env\": {\"type\": \"string\", \"enum\": [\"staging\", \"prod\"]}\n        },\n        \"required\": [\"service_slug\", \"env\"],\n        \"additionalProperties\": False,\n    },\n}\n\ndef handle_get_deployment_status(args, k8s_client):\n    try:\n        raw = k8s_client.describe_rollout(args[\"service_slug\"], args[\"env\"])\n        # Shape: return only minimal actionable fields, drop pod env/annotations\n        return False, {\n            \"service\": raw[\"metadata\"][\"name\"],\n            \"ready_replicas\": raw[\"status\"][\"readyReplicas\"],\n            \"desired_replicas\": raw[\"spec\"][\"replicas\"],\n            \"active_image_tag\": raw[\"image\"].split(\":\")[-1],\n            \"rollout_state\": raw[\"state\"],\n        }\n    except ServiceNotFoundError:\n        return True, {\n            \"error_category\": \"validation\",\n            \"retryable\": False,\n            \"message\": f\"Unknown service_slug '{args['service_slug']}'. Call search_services to look up valid slugs.\",\n        }",
+        "variants": {
+          "csharp": "object HandleGetDeploymentStatus(DeploymentArgs args, IK8sClient k8sClient)\n{\n    try\n    {\n        var raw = k8sClient.DescribeRollout(args.ServiceSlug, args.Env);\n        // Shape: return only minimal actionable fields\n        return new {\n            is_error = false,\n            payload = new {\n                service = raw.Metadata.Name,\n                ready_replicas = raw.Status.ReadyReplicas,\n                desired_replicas = raw.Spec.Replicas,\n                active_image_tag = raw.Image.Split(':').Last(),\n                rollout_state = raw.State\n            }\n        };\n    }\n    catch (ServiceNotFoundException)\n    {\n        return new {\n            is_error = true,\n            payload = new {\n                error_category = \"validation\",\n                retryable = false,\n                message = $\"Unknown service_slug '{args.ServiceSlug}'. Call search_services to look up valid slugs.\"\n            }\n        };\n    }\n}",
+          "typescript": "async function handleGetDeploymentStatus(\n  args: { service_slug: string; env: \"staging\" | \"prod\" },\n  k8sClient: K8sClient,\n) {\n  try {\n    const raw = await k8sClient.describeRollout(args.service_slug, args.env);\n    // Shape: return only minimal actionable fields\n    return {\n      is_error: false,\n      payload: {\n        service: raw.metadata.name,\n        ready_replicas: raw.status.readyReplicas,\n        desired_replicas: raw.spec.replicas,\n        active_image_tag: raw.image.split(\":\").pop(),\n        rollout_state: raw.state,\n      },\n    };\n  } catch (err) {\n    if (err instanceof ServiceNotFoundError) {\n      return {\n        is_error: true,\n        payload: {\n          error_category: \"validation\",\n          retryable: false,\n          message: `Unknown service_slug '${args.service_slug}'. Call search_services to look up valid slugs.`,\n        },\n      };\n    }\n    throw err;\n  }\n}"
+        },
+        "notes": [
+          "The tool description defines both expected format (`'billing-api'`) and boundary routing (`call search_services first`).",
+          "Response shaping extracts 5 concise operational fields and discards noisy Kubernetes pod annotations and env blobs.",
+          "Structured `is_error` feedback tells Claude *why* the slug failed and which fallback tool recovers cleanly."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "DevOps Incident & Deployment Assistant",
+          "title": "High token cost and accidental rollbacks in a Kubernetes ops agent",
+          "context": "An on-call Slack agent has 28 tools wired to cluster APIs. Two issues keep happening: (1) `list_cluster_pods` returns full YAML specs for all 300 pods in one response (~45,000 tokens), blowing up latency and context; (2) when an engineer asks 'can we roll back payments-api?', Claude immediately executes `rollback_deployment` without waiting for explicit confirmation.",
+          "question": "Which changes fix both the context bloat and the unsafe mutation?",
+          "options": [
+            {
+              "text": "Keep all 300 raw pod specs in `list_cluster_pods` and add 'Ask before rolling back' to the system prompt only.",
+              "trace": [
+                {
+                  "who": "tool",
+                  "text": "list_cluster_pods still returns 45,000 tokens of YAML."
+                },
+                {
+                  "who": "claude",
+                  "text": "System prompt note fades under 45k tokens; calls rollback_deployment directly."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Context bloat stays and prompt-only confirmation is unreliable.",
+              "why": "Unshaped 45k-token tool responses exhaust context and undermine prompt-only safety cues."
+            },
+            {
+              "text": "Shape `list_cluster_pods` with status filtering + pagination (`unhealthy_only`, `limit=20`, `next_cursor`, minimal summary fields), and enforce an explicit human confirmation gate (`PreToolUse` / approval token) before `rollback_deployment` executes.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Calls list_cluster_pods(unhealthy_only=True, limit=20)."
+                },
+                {
+                  "who": "tool",
+                  "text": "Returns 4 failing pod summaries (~350 tokens) + total_count."
+                },
+                {
+                  "who": "claude",
+                  "text": "Proposes rollback of payments-api to rev 42 and requests rollback_deployment."
+                },
+                {
+                  "who": "hook",
+                  "text": "PreToolUse pauses execution until on-call engineer clicks Approve in Slack."
+                }
+              ],
+              "result": "good",
+              "verdict": "Response shaping slashes token bloat and deterministic gate protects production.",
+              "why": "Filtering/paginating in the tool handler returns minimal actionable results, and a deterministic approval gate prevents unconfirmed rollbacks."
+            },
+            {
+              "text": "Replace `list_cluster_pods` with `Bash` so Claude can run `kubectl get pods` and pipe through `awk` itself.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Runs unrestricted kubectl commands via Bash."
+                },
+                {
+                  "who": "system",
+                  "text": "Expands blast radius to arbitrary shell execution and still lacks rollback approval."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Swapping to raw Bash weakens least privilege without solving approvals.",
+              "why": "Raw shell access violates least privilege when constrained, shaped domain tools can return clean summaries safely."
+            },
+            {
+              "text": "Delete `rollback_deployment` and force `tool_choice: 'any'` on read tools.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Removes rollback_deployment completely."
+                },
+                {
+                  "who": "system",
+                  "text": "On-call engineer loses approved rollback automation, and list_cluster_pods still dumps 45k tokens."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Removes needed capability while leaving pod payload unshaped.",
+              "why": "Approval patterns allow safe execution of mutating tools rather than deleting them, and `tool_choice: 'any'` does not shrink tool output."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Shape large list tools with filters, pagination, and minimal fields, and protect state-changing tools with deterministic approval gates."
+        },
+        {
+          "scenario": "Financial Ledger Reconciliation Bot",
+          "title": "Claude loops endlessly when a ledger query returns transient timeouts vs. empty matches",
+          "context": "A reconciliation agent calls `fetch_ledger_entries(account_code, date_range)`. Right now, the tool wrapper catches *all* exceptions and returns `{\"entries\": []}` with `is_error: false`—so both a genuinely empty day and a downstream database timeout look identical. Consequently, Claude tells auditors \"zero discrepancies found\" during database outages, or retries invalid date formats.",
+          "question": "Which error-handling design allows Claude to distinguish empty results from outages and invalid inputs?",
+          "options": [
+            {
+              "text": "Return `is_error: true` for *everything*, including when a valid query legitimately finds 0 entries.",
+              "trace": [
+                {
+                  "who": "tool",
+                  "text": "Returns is_error: true for a Sunday with 0 transactions."
+                },
+                {
+                  "who": "claude",
+                  "text": "Assumes the database is broken and retries 3 times before reporting failure."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Treating valid empty queries as errors causes false failures.",
+              "why": "Zero matching records is a valid result (`is_error: false`), not an error."
+            },
+            {
+              "text": "Let unhandled database exceptions crash the Python/Node process so operators notice.",
+              "trace": [
+                {
+                  "who": "tool",
+                  "text": "Database throws TimeoutError."
+                },
+                {
+                  "who": "system",
+                  "text": "Entire reconciliation worker process crashes mid-batch."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Uncaught exceptions abort healthy multi-account workflows.",
+              "why": "Unhandled crashes lose partial progress instead of letting the agent recover or annotate gaps."
+            },
+            {
+              "text": "Return the raw Python traceback string with `is_error: false`.",
+              "trace": [
+                {
+                  "who": "tool",
+                  "text": "Sends 60-line internal stack trace with is_error:false."
+                },
+                {
+                  "who": "claude",
+                  "text": "Sees noisy internal file paths and treats the failed call as a normal result."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Stack traces leak internals and omit structured recovery hints.",
+              "why": "Internal stack traces waste tokens, expose implementation details, and lack clear `is_error` signaling."
+            },
+            {
+              "text": "Return `is_error: false` with `{\"entries\": [], \"count\": 0}` for valid empty queries; return `is_error: true` with structured `error_category` (`transient` vs. `validation`), `retryable` boolean, and corrective guidance on failures.",
+              "lang": "python",
+              "code": "def run_ledger_tool(account_code, date_range, db):\n    if not is_valid_iso_range(date_range):\n        return True, {\"error_category\": \"validation\", \"retryable\": False, \"hint\": \"Use YYYY-MM-DD/YYYY-MM-DD\"}\n    try:\n        rows = db.query_entries(account_code, date_range)\n        return False, {\"entries\": rows[:50], \"count\": len(rows)}\n    except TimeoutError:\n        return True, {\"error_category\": \"transient\", \"retryable\": True, \"hint\": \"Ledger DB timed out; retry or narrow date_range\"}",
+              "variants": {
+                "csharp": "(bool IsError, object Payload) RunLedgerTool(string accountCode, string dateRange, ILedgerDb db)\n{\n    if (!IsValidIsoRange(dateRange))\n        return (true, new { error_category = \"validation\", retryable = false, hint = \"Use YYYY-MM-DD/YYYY-MM-DD\" });\n    try\n    {\n        var rows = db.QueryEntries(accountCode, dateRange);\n        return (false, new { entries = rows.Take(50), count = rows.Count });\n    }\n    catch (TimeoutException)\n    {\n        return (true, new { error_category = \"transient\", retryable = true, hint = \"Ledger DB timed out; retry or narrow date_range\" });\n    }\n}",
+                "typescript": "async function runLedgerTool(accountCode: string, dateRange: string, db: LedgerDb) {\n  if (!isValidIsoRange(dateRange)) {\n    return { is_error: true, payload: { error_category: \"validation\", retryable: false, hint: \"Use YYYY-MM-DD/YYYY-MM-DD\" } };\n  }\n  try {\n    const rows = await db.queryEntries(accountCode, dateRange);\n    return { is_error: false, payload: { entries: rows.slice(0, 50), count: rows.length } };\n  } catch (e) {\n    if (e instanceof TimeoutError) {\n      return { is_error: true, payload: { error_category: \"transient\", retryable: true, hint: \"Ledger DB timed out; retry or narrow date_range\" } };\n    }\n    throw e;\n  }\n}"
+              },
+              "trace": [
+                {
+                  "who": "tool",
+                  "text": "Quiet day returns is_error:false, count:0 -> Claude reports 0 transactions accurately."
+                },
+                {
+                  "who": "tool",
+                  "text": "Bad date returns is_error:true, validation -> Claude fixes format immediately."
+                },
+                {
+                  "who": "tool",
+                  "text": "DB timeout returns is_error:true, transient -> Claude narrows date_range or flags incomplete data."
+                }
+              ],
+              "result": "good",
+              "verdict": "Cleanly separates empty matches, fixable input errors, and transient outages.",
+              "why": "Structured `is_error` metadata lets Claude recover appropriately instead of confusing DB outages with zero transactions."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Keep valid empty queries distinct (`is_error: false`) from structured `is_error: true` failures that expose error category, retryability, and recovery hints."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What makes a tool description effective for preventing parameter misuse?",
+          "a": "Naming the exact expected format with a concrete example, clarifying boundaries versus sibling tools, and stating what to do if the required input is missing."
+        },
+        {
+          "q": "Why should tool handlers shape API responses before returning `tool_result` to Claude?",
+          "a": "Stripping unused fields, translating cryptic codes, and paginating large lists saves context tokens on every turn and reduces attention dilution."
+        },
+        {
+          "q": "When should you choose a client/app-executed tool versus an Anthropic server-side tool?",
+          "a": "Use server-side tools (like web search or code execution) for managed general capabilities; use client/app-executed tools when execution needs private VPC databases, internal APIs, or local workspace state."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "Your agent's `search_tickets` tool returns 120 raw database columns per ticket, causing sessions to exceed 80k tokens after four searches. What is the cleanest fix?",
+          "options": [
+            "Instruct Claude in the system prompt to mentally skip columns 6–120.",
+            "Raise `max_tokens` to 16,384.",
+            "Shape the response inside `search_tickets` to return only the 5–6 decision-relevant fields plus pagination metadata.",
+            "Switch from JSON to XML inside the raw 120-column payload."
+          ],
+          "answer": 2,
+          "why": "Shaping the payload in your tool handler removes unused tokens before they ever enter conversation history."
+        },
+        {
+          "q": "How should a tool communicate a valid query that matched zero records versus a downstream service timeout?",
+          "options": [
+            "Return `is_error: false` with empty results (`count: 0`) for no matches, and `is_error: true` with `error_category: \"transient\"` and `retryable: true` for the timeout.",
+            "Return `is_error: true` for both cases.",
+            "Return `{\"entries\": []}` with `is_error: false` for both cases.",
+            "Raise an uncaught exception for both cases."
+          ],
+          "answer": 0,
+          "why": "Zero matches is a normal successful lookup (`is_error: false`), whereas a timeout is a transient failure (`is_error: true`) that Claude must not mistake for empty data."
+        },
+        {
+          "q": "An agent currently has 36 tools with near-identical descriptions like `fetch_user`, `get_user`, and `lookup_account`, and frequently picks the wrong one. What solves this most directly?",
+          "options": [
+            "Set `tool_choice: \"any\"` on every turn.",
+            "Increase temperature to 0.8.",
+            "Move all tool schemas into the first `user` message.",
+            "Consolidate overlapping tools into a lean role-scoped set with distinct names, crisp descriptions, parameter examples, and explicit boundary rules."
+          ],
+          "answer": 3,
+          "why": "Reducing overlap, keeping the active tool set lean, and writing distinct boundary descriptions directly fixes tool-selection ambiguity."
+        },
+        {
+          "q": "Which operation should be protected by an explicit human approval pattern rather than executing automatically on `tool_use`?",
+          "options": [
+            "Reading public product documentation.",
+            "Executing an irreversible production database migration or customer refund above threshold.",
+            "Formatting an ISO timestamp.",
+            "Listing available project branches."
+          ],
+          "answer": 1,
+          "why": "State-changing, irreversible, or high-impact mutations should require explicit approval gates before side effects execute."
+        }
+      ]
+    }
+  },
+  {
+    "id": "8.2",
+    "domain": 8,
+    "title": "MCP server development and integration",
+    "summary": "The Model Context Protocol (MCP) standardizes how Claude applications connect to external tools, data catalogs, and reusable workflow prompts. Building and integrating an MCP server well requires knowing when to expose Tools, Resources, or Prompts, choosing between `stdio` and Streamable HTTP transports, avoiding stdout corruption in `stdio` servers, and configuring secure authentication.",
+    "keyPoints": [
+      "MCP servers expose three distinct primitives: **Tools** (model-invoked actions/queries), **Resources** (URI-addressed read-only context/catalogs controlled by the host/app), and **Prompts** (user-invoked parameterized workflow templates).",
+      "Exposing catalogs, schemas, or documentation hierarchies as MCP **Resources** gives Claude visibility into available items upfront without burning exploratory tool-calling turns.",
+      "Choose **`stdio` transport** for local developer workflows (Claude Code, Desktop, IDE) spawning a child process on the same machine—zero network surface and access to local files/CLI tools.",
+      "In `stdio` MCP servers, **never log to `stdout`** because `stdout` carries JSON-RPC protocol frames; write all diagnostic logs strictly to `stderr`.",
+      "Choose **Streamable HTTP transport** for remote, multi-user, cloud-hosted, or web/Managed-Agent integrations that cannot spawn local child processes and need centralized deployment, TLS, and scaling.",
+      "Authenticate cleanly: pass local `stdio` secrets via `.mcp.json` `${ENV_VAR}` expansion (never hardcoded tokens); use HTTPS + OAuth 2.1 / scoped bearer tokens (delegated per-user permissions) for remote HTTP MCP servers."
+    ],
+    "traps": [
+      {
+        "wrong": "Log debug messages with `print()` / `console.log()` in a `stdio` MCP server.",
+        "why": "`stdout` is the JSON-RPC transport channel in `stdio` mode; any non-JSON text written to `stdout` corrupts framing and crashes the MCP connection."
+      },
+      {
+        "wrong": "Choose `stdio` transport for a shared company-wide MCP server consumed by web apps and cloud agents.",
+        "why": "Remote cloud/web hosts cannot spawn local binaries on a user's workstation; shared remote integrations require Streamable HTTP."
+      },
+      {
+        "wrong": "Commit plaintext API tokens directly inside project-scoped `.mcp.json` so teammates don't have to configure environment variables.",
+        "why": "Checking `.mcp.json` into Git exposes credentials to anyone with repo access; use `${VAR}` expansion in `.mcp.json` instead."
+      },
+      {
+        "wrong": "Expose every static reference catalog (like DB table lists or doc trees) only as a tool rather than an MCP Resource.",
+        "why": "MCP Resources let the client attach or read catalogs cleanly without forcing extra model-driven discovery tool loops."
+      }
+    ],
+    "rule": "Model-invoked action -> Tool; read-only URI catalog -> Resource; user slash workflow -> Prompt; local child process -> `stdio` (log to `stderr` only!); shared remote service -> Streamable HTTP + OAuth/TLS.",
+    "scenarios": [
+      "Internal Engineering Docs & Runbook MCP Server",
+      "Shared Enterprise Ticketing & Telemetry MCP Service",
+      "Local Developer Git & Build Helper MCP Server"
+    ],
+    "examTip": "On MCP questions, look closely at (1) *where the server runs* (`stdio` local child process vs. HTTP remote service), (2) *which primitive fits* (Tools vs. Resources vs. Prompts), and (3) *stdio `stdout` vs. `stderr`* logging bugs.",
+    "study": {
+      "plain": "MCP (Model Context Protocol) is like a universal USB-C port for AI apps: instead of writing custom glue code for every app, you build one MCP server and any compatible host—Claude Code, Claude Desktop, or your own Agent SDK app—can plug into it. Inside that server, you can offer active **Tools**, readable **Resources**, and ready-made **Prompts**, talking either locally over `stdio` or remotely over HTTP.",
+      "analogy": "Think of a restaurant kitchen connected by a service window. A local `stdio` server is an espresso machine right behind the counter (fast, private, zero outside traffic—just don't drop trash onto the order belt/`stdout`). A remote HTTP server is a central commissary supplying multiple branches over locked delivery trucks (HTTPS + OAuth badges).",
+      "diagram": {
+        "type": "compare",
+        "title": "MCP transports: stdio vs. Streamable HTTP",
+        "left": {
+          "title": "stdio (Local Subprocess)",
+          "tone": "neutral",
+          "items": [
+            "Host spawns server binary/script locally",
+            "Communicates JSON-RPC over stdin/stdout",
+            "Logs MUST go to stderr (never stdout!)",
+            "Auth via local env vars (${TOKEN} in .mcp.json)"
+          ]
+        },
+        "right": {
+          "title": "Streamable HTTP (Remote Service)",
+          "tone": "good",
+          "items": [
+            "Runs centrally in cloud/VPC over HTTPS",
+            "Shared across teams, web UIs, Managed Agents",
+            "Supports OAuth 2.1 / per-user bearer auth",
+            "Centralized audit logs, scaling, and upgrades"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "MCP primitives: Tools, Resources, and Prompts",
+          "body": "**Choose the right MCP primitive based on who controls invocation: the model (Tools), the host/application (Resources), or the user (Prompts).**\n\nMCP defines three core server capabilities:\n\n1. **Tools (model-controlled):** Executable functions with JSON schemas that Claude invokes autonomously via `tool_use` (e.g., `query_service_metrics`, `create_incident_note`).\n2. **Resources (application-controlled):** URI-identified read-only data (`schema://analytics/tables`, `runbook://payments/failover`) that the client can list and attach directly into context—avoiding wasted exploratory tool calls.\n3. **Prompts (user-controlled):** Parameterized instruction templates surfaced to the user (e.g., `/incident-postmortem service=auth`) to standardize repeatable workflows."
+        },
+        {
+          "h": "Choosing stdio vs. Streamable HTTP transport",
+          "body": "**Use `stdio` for single-user local processes and Streamable HTTP for shared, remote, or cloud-hosted integrations.**\n\n- **`stdio` transport:** The MCP client (such as Claude Code or Claude Desktop) spawns your server locally (`command` + `args`) and exchanges newline-delimited JSON-RPC messages over standard input/output. Ideal for local filesystem tools, private workstation scripts, and zero-network setup.\n- **Streamable HTTP transport:** The MCP server runs independently behind HTTPS, accepting HTTP requests and optional SSE/streaming responses. Required whenever multiple users share one centralized connector, when running inside web apps or cloud/sandboxed agents that cannot spawn local tools, or when enterprise governance needs central audit logging and zero local setup."
+        },
+        {
+          "h": "The stdio stdout trap and server hygiene",
+          "body": "**Write all diagnostic logs to `stderr` in `stdio` MCP servers—any non-protocol write to `stdout` breaks JSON-RPC framing.**\n\nOne of the most common real-world MCP bugs happens when a Python `print()` or Node `console.log()` writes a startup banner or debug line to `stdout`. Because the MCP host parses `stdout` strictly as JSON-RPC frames, a single stray log line causes immediate parse errors and disconnects the server. Always configure loggers to target `sys.stderr` / `console.error` (or a file), and return structured MCP `isError: true` tool results rather than crashing on bad inputs."
+        },
+        {
+          "h": "Scoping, authentication, and secret management",
+          "body": "**Scope `.mcp.json` cleanly, expand local tokens from environment variables, and enforce per-user OAuth/bearer auth on remote HTTP servers.**\n\n- **Config scoping:** Commit shared team servers in project-scoped `.mcp.json`; keep personal/experimental servers in user-scoped `~/.claude.json`.\n- **Local secret hygiene:** Never paste literal secrets in `.mcp.json`. Use environment variable expansion (`\"Authorization\": \"Bearer ${INTERNAL_API_TOKEN}\"`) so each developer or CI runner supplies its own token.\n- **Remote HTTP auth:** Protect Streamable HTTP servers with TLS + OAuth 2.1 (per MCP authorization specification) or short-lived user-scoped bearer tokens so the server enforces the calling user's actual RBAC permissions rather than acting as one over-privileged shared admin."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "In a `stdio` MCP server, `console.log()` or `print()` is fine for debugging because the host ignores non-JSON lines.",
+          "fact": "The host reads `stdout` exclusively for JSON-RPC messages; stray text on `stdout` corrupts the stream and drops the server."
+        },
+        {
+          "myth": "MCP servers only provide Tools, just like the Messages API `tools` array.",
+          "fact": "MCP also provides **Resources** (read-only URI-addressed context/catalogs) and **Prompts** (reusable user-invoked workflow templates)."
+        },
+        {
+          "myth": "A shared internal SaaS connector for 200 engineers should be distributed as a `stdio` binary with a shared admin key.",
+          "fact": "A shared enterprise integration belongs on Streamable HTTP with centralized HTTPS, updates, and per-user OAuth/delegated permissions."
+        }
+      ],
+      "scenario": {
+        "title": "The stdio server that died silently on startup",
+        "story": "A developer built a Python MCP server using `FastMCP` to expose internal Postgres schemas as MCP Resources (`db://schemas/{table}`) and read-only query execution as a Tool. On their laptop during quick CLI runs it imported cleanly, so they checked `.mcp.json` into the repo. Every teammate who opened Claude Code saw `MCP server failed to initialize: invalid JSON`.\n\nChecking the server's initialization code uncovered a third-party database driver printing `Connected to pool (max=5)` to `stdout` on import—corrupting the JSON-RPC handshake before `tools/list` even ran. Switching the server's logger and driver output strictly to `sys.stderr` fixed the local `stdio` handshake immediately. Two months later, when the web team needed the same catalog inside a browser-based agent, the team deployed the identical server logic over Streamable HTTP with OAuth 2.1 per-user tokens."
+      },
+      "example": {
+        "title": "Project .mcp.json configuration showing stdio (with env expansion) and remote HTTP transport",
+        "lang": "json",
+        "code": "{\n  \"mcpServers\": {\n    \"local-repo-metrics\": {\n      \"command\": \"python\",\n      \"args\": [\"-m\", \"tools.mcp_metrics_server\"],\n      \"env\": {\n        \"LOG_STREAM\": \"stderr\",\n        \"METRICS_API_TOKEN\": \"${LOCAL_METRICS_TOKEN}\"\n      }\n    },\n    \"company-runbooks\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.internal.example.com/runbooks/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer ${CORP_MCP_OAUTH_TOKEN}\"\n      }\n    }\n  }\n}",
+        "notes": [
+          "`local-repo-metrics` uses `stdio` (`command` + `args`) for local process execution and directs logs explicitly to `stderr`.",
+          "`company-runbooks` uses remote `http` (Streamable HTTP) over HTTPS for centralized team access.",
+          "Both entries reference `${...}` environment variables so no plaintext credentials are ever committed to `.mcp.json`."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Local Developer Git & Build Helper MCP Server",
+          "title": "Debugging a failing stdio MCP server and cutting exploratory tool loops",
+          "context": "A team created a `stdio` MCP server for Claude Code that exposes internal build-system docs and a `query_build_target` tool. Two issues appeared: (1) adding `print('Server ready')` for diagnostics caused Claude Code to disconnect with JSON parse errors; (2) Claude wastes 4 turns calling `list_targets` repeatedly because it doesn't know what targets exist.",
+          "question": "Which two updates fix the disconnect and eliminate exploratory discovery turns?",
+          "options": [
+            {
+              "text": "Send all diagnostic logs strictly to `stderr` instead of `stdout`, and expose the build target catalog as an MCP Resource so clients can inspect available targets upfront.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Server redirects startup/debug logs to sys.stderr."
+                },
+                {
+                  "who": "system",
+                  "text": "Claude Code completes stdio JSON-RPC handshake cleanly."
+                },
+                {
+                  "who": "app",
+                  "text": "Client reads Resource `build://targets/catalog` upfront."
+                },
+                {
+                  "who": "claude",
+                  "text": "Calls query_build_target with exact target name on turn 1."
+                }
+              ],
+              "result": "good",
+              "verdict": "Clean JSON-RPC framing on stdout and zero-turn catalog visibility via Resource.",
+              "why": "Using `stderr` protects the `stdio` JSON-RPC channel, and MCP Resources surface static/semi-static catalogs without exploratory tool calls."
+            },
+            {
+              "text": "Keep `print('Server ready')` on `stdout` but wrap it in `# comment` lines, and add a `sleep(2)` before responding.",
+              "trace": [
+                {
+                  "who": "tool",
+                  "text": "Writes '# Server ready' to stdout."
+                },
+                {
+                  "who": "system",
+                  "text": "JSON-RPC parser fails on '#' character and terminates server process."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Comments are invalid JSON-RPC and still break stdio transport.",
+              "why": "JSON-RPC over `stdio` does not support comment lines; anything on `stdout` must be valid JSON-RPC."
+            },
+            {
+              "text": "Switch the local tool to unencrypted HTTP on `0.0.0.0:80` so `print()` stays on `stdout`.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Exposes local build server over plain unauthenticated HTTP on all interfaces."
+                },
+                {
+                  "who": "system",
+                  "text": "Creates local network security exposure and still wastes 4 turns on list_targets."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Unnecessary network exposure without fixing discovery waste.",
+              "why": "Switching from `stdio` to open unauthenticated HTTP introduces security risk for a local tool while leaving the Resource design gap unaddressed."
+            },
+            {
+              "text": "Put the entire 2,000-line build target list into the `query_build_target` tool's single-line description string.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Stuffs 2,000 lines into tool schema description."
+                },
+                {
+                  "who": "claude",
+                  "text": "Pays massive token overhead on every request even when not querying builds."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Bloats tool schema permanently on every API turn.",
+              "why": "MCP Resources exist specifically to expose large catalogs on demand without bloating tool definitions."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Keep `stdio` `stdout` strictly for JSON-RPC (log to `stderr`), and expose readable catalogs as MCP Resources."
+        },
+        {
+          "scenario": "Shared Enterprise Ticketing & Telemetry MCP Service",
+          "title": "Deploying an enterprise Jira/PagerDuty MCP integration for web and CLI agents",
+          "context": "A company wants both developers in Claude Code and a web-hosted cloud incident dashboard (Managed Agents) to query PagerDuty incidents and create Jira tickets through one unified MCP integration. Each user must only access Jira projects they have permission to view.",
+          "question": "Which transport and authentication architecture fits this deployment?",
+          "options": [
+            {
+              "text": "Package a `stdio` binary with a single shared Jira admin API token inside `.mcp.json` and ask web agents to spawn it.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Cloud web agent cannot spawn developer workstation stdio binary."
+                },
+                {
+                  "who": "system",
+                  "text": "Shared admin token in .mcp.json leaks to Git and bypasses per-user Jira permissions."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Fails on cloud hosting, secret hygiene, and user-level RBAC.",
+              "why": "`stdio` cannot serve cloud/web agents centrally, committed admin tokens leak secrets, and shared admin creds break per-user Jira authorization."
+            },
+            {
+              "text": "Expose Jira mutations as MCP **Resources** so no authentication is required.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Attempts to use Resources for ticket creation."
+                },
+                {
+                  "who": "system",
+                  "text": "Resources are read-only context URIs, not executable write actions, and still require auth."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Misuses read-only MCP Resources for mutating operations.",
+              "why": "Creating Jira tickets is a model-invoked action (**Tool**), not a read-only **Resource**, and still needs authentication."
+            },
+            {
+              "text": "Deploy a centralized MCP server using Streamable HTTP over HTTPS with OAuth 2.1 per-user delegated authentication, referenced cleanly from client configs.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Central HTTP MCP service runs in VPC behind HTTPS."
+                },
+                {
+                  "who": "user",
+                  "text": "Claude Code and web dashboard authenticate via OAuth 2.1 per user."
+                },
+                {
+                  "who": "tool",
+                  "text": "MCP server executes Jira/PagerDuty calls using the caller's delegated token/permissions."
+                },
+                {
+                  "who": "system",
+                  "text": "Central audit logs track exact user actions with zero local binaries or shared admin tokens."
+                }
+              ],
+              "result": "good",
+              "verdict": "Streamable HTTP + OAuth 2.1 serves both CLI and cloud agents securely.",
+              "why": "Remote Streamable HTTP supports both local IDE/CLI and cloud agents from one maintained service, while OAuth 2.1 preserves per-user permissions."
+            },
+            {
+              "text": "Have every developer run a personal unauthenticated HTTP MCP server on `localhost:9000` for the cloud web dashboard to call back into.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Cloud service cannot reach laptops behind corporate NAT/firewalls; unauthenticated port exposes local access."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Unreachable from cloud and insecure locally.",
+              "why": "Cloud hosts cannot reliably reach developer laptops, and running unauthenticated HTTP listeners breaks security."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Use Streamable HTTP over HTTPS with OAuth 2.1 per-user delegation for shared enterprise MCP servers consumed by both CLI and cloud agents."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What are the three MCP primitives and who controls each?",
+          "a": "**Tools** are model-controlled executable actions, **Resources** are host/application-controlled read-only URI data, and **Prompts** are user-controlled workflow templates."
+        },
+        {
+          "q": "Why must a `stdio` MCP server never write logs to `stdout`?",
+          "a": "Because `stdio` transport exchanges JSON-RPC protocol frames over `stdout`; any debug text written there corrupts the stream and breaks the connection—logs must go to `stderr`."
+        },
+        {
+          "q": "When should an MCP server use Streamable HTTP instead of `stdio`?",
+          "a": "When the server is shared across teams, accessed by web or cloud-hosted agents, centrally deployed/audited, or requires OAuth 2.1 per-user authentication."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "Your `stdio` MCP server works when tested manually, but Claude Code immediately fails with `JSON parse error` on launch. You notice a library prints `Loaded config v2` on import. What is the fix?",
+          "options": [
+            "Move the server definition from `.mcp.json` to `CLAUDE.md`.",
+            "Prefix `Loaded config v2` with `//`.",
+            "Increase the MCP connection timeout to 60 seconds.",
+            "Switch the library and all server logging to write to `stderr` (or a log file) so `stdout` carries only JSON-RPC frames."
+          ],
+          "answer": 3,
+          "why": "In `stdio` transport, `stdout` is strictly reserved for JSON-RPC messages; redirecting diagnostics to `stderr` keeps the protocol stream clean."
+        },
+        {
+          "q": "You want Claude to see a directory of 400 internal API documentation pages upfront without running multiple discovery tool calls first. Which MCP primitive best fits?",
+          "options": [
+            "An MCP **Tool** called `read_all_400_docs`.",
+            "An MCP **Resource** exposing the documentation hierarchy/catalog URI.",
+            "An MCP **Prompt** named `list_docs`.",
+            "Setting `tool_choice: \"any\"`."
+          ],
+          "answer": 1,
+          "why": "MCP Resources provide URI-addressed read-only catalogs/context directly to the client/host without burning model tool-use turns."
+        },
+        {
+          "q": "When should you select `stdio` transport over Streamable HTTP for an MCP server?",
+          "options": [
+            "When wrapping local workstation CLI/filesystem tools spawned as a private child process by Claude Code or Claude Desktop.",
+            "When building a multi-tenant cloud SaaS connector used by a hosted web app.",
+            "When you need OAuth 2.1 enterprise SSO across 500 employees.",
+            "When deploying behind an AWS Application Load Balancer."
+          ],
+          "answer": 0,
+          "why": "`stdio` is designed for local child-process tools on the user's machine with zero network surface, while remote shared/OAuth services use Streamable HTTP."
+        },
+        {
+          "q": "How should a team share a project-level `.mcp.json` that requires an internal bearer token without leaking credentials in Git?",
+          "options": [
+            "Commit the token in `.mcp.json` on a private branch.",
+            "Hardcode a read-write Admin token in `CLAUDE.md`.",
+            "Use environment variable interpolation like `\"Bearer ${INTERNAL_MCP_TOKEN}\"` in `.mcp.json` so each user/CI environment supplies its own secret.",
+            "Disable authentication on the internal MCP server."
+          ],
+          "answer": 2,
+          "why": "`${ENV_VAR}` expansion lets teams share `.mcp.json` safely in version control while keeping actual tokens out of Git."
+        }
+      ]
+    }
+  },
+  {
+    "id": "8.3",
+    "domain": 8,
+    "title": "Capability mechanism selection",
+    "summary": "Claude developers can deliver capabilities through four mechanisms: built-in tools, custom tools, Skills, and MCP servers. Selecting the right mechanism—rather than over-engineering an MCP server for a simple workflow convention or duplicating app logic across services—depends on where the capability lives, who maintains it, and how Claude discovers and invokes it.",
+    "keyPoints": [
+      "Evaluate every capability decision along three blueprint axes: **where it must live** (runtime, app process, repo/package, external server), **who maintains it**, and **how Claude discovers and invokes it**.",
+      "Choose **built-in tools** (e.g., `Read`, `Edit`, `Grep`, `Glob`, `Bash` in Claude Code/Agent SDK, or server-side `web_search`/`code_execution`) for standard file, search, shell, or sandbox primitives—zero maintenance overhead.",
+      "Choose **custom tools** (Messages API `tools` / in-process SDK functions) when logic is tightly coupled to one application's private DB transactions, in-memory state, or domain workflow and maintained by that app's team.",
+      "Choose **Skills** (`SKILL.md` + optional scripts/references) for repeatable procedural workflows, domain playbooks, formatting/review checklists, or portable expertise—discovered progressively via skill description or `/skill-name` without running a server.",
+      "Choose **MCP servers** when integrating external systems or data sources (Jira, Postgres, internal APIs) that must be reused across multiple clients/teams (Claude Code, Desktop, web agents) or maintained independently by a platform/vendor team.",
+      "Prefer existing trusted built-in tools or community/vendor MCP servers over building custom wrappers for standard integrations, reserving custom builds for team-specific logic."
+    ],
+    "traps": [
+      {
+        "wrong": "Build and host a new MCP server just to teach Claude your team's SQL naming conventions and PR checklist.",
+        "why": "Static procedural expertise and checklists require zero live server process; a **Skill** (or `CLAUDE.md`/Rules file) is simpler, versioned in Git, and needs no hosting."
+      },
+      {
+        "wrong": "Duplicate the same complex internal data-connector code inside four separate app codebases as local custom tools.",
+        "why": "When multiple Claude surfaces and apps need the same external integration, centralizing it as one **MCP server** avoids duplicated auth, schemas, and maintenance."
+      },
+      {
+        "wrong": "Write a custom file-search MCP server to replace `Grep` and `Glob` in Claude Code without any added capability.",
+        "why": "Built-in `Grep` and `Glob` already handle codebase pattern and filename matching with zero setup or maintenance."
+      },
+      {
+        "wrong": "Put a 4,000-word specialized deployment workflow inside `CLAUDE.md` instead of a Skill.",
+        "why": "`CLAUDE.md` loads on every session unconditionally (bloating every unrelated turn), whereas a **Skill** loads on demand only when that workflow is invoked."
+      }
+    ],
+    "rule": "Standard file/search/web primitive -> Built-in tool; single-app private logic -> Custom tool; repeatable procedure/expertise -> Skill; shared external system connector -> MCP server.",
+    "scenarios": [
+      "Cross-Team Platform Architecture Review",
+      "Developer Workflow Standardization in Claude Code",
+      "Enterprise Integration Reuse Decision"
+    ],
+    "examTip": "Anchor your answer on the three decision axes: does it need a live external process shared across apps (**MCP**), tight single-app in-process state (**Custom tool**), portable on-demand workflow knowledge (**Skill**), or standard runtime primitives (**Built-in tool**)?",
+    "study": {
+      "plain": "When you want Claude to gain a new ability, you have four ways to give it: use what's already built in, write a regular function tool inside your own app, package step-by-step instructions into a Skill, or run an MCP server. Picking the wrong one wastes weeks—like spinning up a whole web server just to share a team checklist, or copy-pasting the same Jira connector into five apps when one MCP server would serve them all.",
+      "analogy": "Built-in tools are the hammer and screwdriver already in your belt. A custom tool is a specialized jig bolted to one workbench. A Skill is a laminated SOP playbook you pull off the shelf only when doing that task. An MCP server is a shared utility hookup (like compressed air or water) piped cleanly to every workstation in the building.",
+      "diagram": {
+        "type": "hub",
+        "title": "Choosing among the four capability mechanisms",
+        "center": {
+          "label": "Capability Need",
+          "note": "Where it lives, owner, discovery"
+        },
+        "spokes": [
+          {
+            "label": "Built-in Tools",
+            "note": "Runtime-native; Anthropic-maintained; always ready"
+          },
+          {
+            "label": "Custom Tools",
+            "note": "Inside one app; app-team owned; explicit API schema"
+          },
+          {
+            "label": "Skills (SKILL.md)",
+            "note": "Instruction/script package; domain owned; on-demand"
+          },
+          {
+            "label": "MCP Servers",
+            "note": "Separate service; platform/vendor owned; cross-host"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "The three evaluation axes",
+          "body": "**Select a capability mechanism by checking where it must live, who maintains it, and how Claude discovers and invokes it.**\n\nBefore writing code or standing up infrastructure, ask three questions:\n\n1. **Where must the capability live?** Inside the runtime itself, inside one application's process, as portable repo files, or as an independent network/subprocess service?\n2. **Who maintains it?** Anthropic/platform runtime, the single product team, domain/tech leads updating markdown playbooks, or a central integration/vendor team?\n3. **How does Claude discover and invoke it?** Always present natively, explicitly passed in `tools[]`, progressively loaded on demand (`SKILL.md` metadata -> full instructions), or dynamically discovered via MCP handshake (`tools/list`, `resources/list`)?"
+        },
+        {
+          "h": "Built-in tools vs. custom tools",
+          "body": "**Use built-in tools for standard runtime primitives and custom tools for logic tightly bound to one application.**\n\n- **Built-in tools:** In Claude Code and the Agent SDK (`Read`, `Edit`, `Write`, `Grep`, `Glob`, `Bash`) and server-side Messages API tools (`web_search`, `code_execution`), Anthropic maintains the implementation and schemas. Never rebuild `Grep` or `Read` from scratch.\n- **Custom tools:** Defined directly in your Messages API `tools` array or Agent SDK in-process tool decorators. Ideal when the operation needs direct access to your app's ORM/DB transaction, local session cache, or proprietary business logic that only this single backend owns."
+        },
+        {
+          "h": "Skills for repeatable workflows and domain expertise",
+          "body": "**Package repeatable workflows, checklists, and helper scripts as Skills when no external service daemon is needed.**\n\nA Skill (`SKILL.md` with frontmatter `description`, optional `allowed-tools`, `context: fork`, and bundled scripts/templates) encodes *how* to perform a specialized task—such as generating compliant database migrations, auditing accessibility, or preparing quarterly release notes.\n\nUnlike `CLAUDE.md` (which loads on every turn), Skills use **progressive disclosure**: Claude sees only the lightweight name/description metadata initially and loads the full playbook on demand when relevant or invoked by slash command, preserving context budget across unrelated work."
+        },
+        {
+          "h": "MCP servers for shared external systems",
+          "body": "**Use MCP servers when external data or actions must be shared across multiple Claude surfaces or maintained independently.**\n\nMCP shines when:\n\n- Multiple consumers—Claude Code, Claude Desktop, IDE extensions, and custom Agent SDK services—all need the same connector (e.g., internal feature flags, Datadog metrics, ERP lookup).\n- A dedicated platform team or third-party vendor owns the integration lifecycle, auth, and rate limiting independently of individual app deployments.\n- You want to expose both **Tools** and **Resources** (like schemas or doc trees) over a standardized protocol.\n\nConversely, if only one Python backend calls one internal helper function, an in-process **custom tool** avoids network/protocol overhead."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "MCP servers are the modern replacement for all custom tools and Skills.",
+          "fact": "MCP adds process/network boundaries that are unnecessary for single-app business functions (custom tools) or pure workflow expertise (Skills)."
+        },
+        {
+          "myth": "If a workflow uses a small Python helper script, it must be turned into an MCP server instead of a Skill.",
+          "fact": "Skills can bundle lightweight helper scripts alongside `SKILL.md` instructions for on-demand local execution without maintaining an MCP server."
+        },
+        {
+          "myth": "Everything useful for developers should go straight into `CLAUDE.md` instead of a Skill.",
+          "fact": "Universal always-on standards belong in `CLAUDE.md`, whereas specialized multi-step procedures belong in Skills so they load only when needed."
+        }
+      ],
+      "scenario": {
+        "title": "Replacing three over-engineered proposals with the right mix",
+        "story": "During an architecture review, three teams pitched new Claude integrations:\n\n1. Team A wanted to deploy a Kubernetes-hosted MCP server solely to enforce their 40-step database-migration review checklist in Claude Code.\n2. Team B wanted to copy-paste 600 lines of custom Jira + PagerDuty API tool wrappers into four separate microservices.\n3. Team C wanted to write a custom Python tool wrapping `ripgrep` so their Agent SDK coding bot could search repository files.\n\nThe staff architect simplified all three: Team A packaged their checklist as a versioned **Skill** in `.claude/skills/db-migration-review/SKILL.md` (zero servers to host, loaded on demand); Team B built **one shared HTTP MCP server** for Jira/PagerDuty owned by the platform team; and Team C used the **built-in `Grep` and `Glob` tools** already maintained by the SDK."
+      },
+      "example": {
+        "title": "Comparison matrix and a concise SKILL.md example for repeatable workflow packaging",
+        "lang": "markdown",
+        "code": "---\nname: release-notes-audit\ndescription: >\n  Verify release notes against merged PRs and generate a changelog entry.\n  Use when preparing a tagged release or auditing CHANGELOG.md.\nallowed-tools: Read, Grep, Glob, Bash(git log *)\ncontext: fork\n---\n\n# Release Notes Audit Workflow\n1. Run `git log <prev_tag>..HEAD --oneline` to list merged commits.\n2. Read `CHANGELOG.md` and verify every breaking change has a migration note.\n3. Output discrepancies grouped by Breaking, Features, and Fixes.\n\n# Mechanism Quick-Check:\n# - Built-in tools (Read, Grep, Bash): runtime primitives used by this Skill\n# - Skill: portable on-demand workflow owned by release engineering\n# - Custom tool: single-app private DB/business logic inside Messages API\n# - MCP server: shared external system (Jira/Datadog) across multiple hosts",
+        "notes": [
+          "`SKILL.md` frontmatter `description` enables on-demand discovery without bloating unrelated sessions.",
+          "`allowed-tools` applies least privilege to the Skill, and `context: fork` isolates noisy `git log` output.",
+          "Notice how Mechanisms compose: this **Skill** orchestrates **Built-in tools** (`Read`, `Grep`, `Bash`) with zero custom server required."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Cross-Team Platform Architecture Review",
+          "title": "Selecting mechanisms for three distinct enterprise requirements",
+          "context": "A fintech engineering org has two immediate needs: (1) Three different surfaces—Claude Code, Claude Desktop for analysts, and a custom web agent—all need live read/write access to the company's internal Feature-Flag service, maintained by the Platform team; (2) Backend engineers need a repeatable, step-by-step PCI compliance checklist when modifying payment endpoints in Claude Code.",
+          "question": "Which combination of mechanisms fits both requirements with minimal maintenance overhead?",
+          "options": [
+            {
+              "text": "Put both the Feature-Flag REST curl commands and the full 300-line PCI checklist inside `CLAUDE.md`.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Loads 300-line PCI checklist into every session, even CSS styling tasks."
+                },
+                {
+                  "who": "system",
+                  "text": "Claude Desktop and the web agent do not read repo CLAUDE.md and still lack Feature-Flag tools."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Bloats unrelated sessions and leaves Desktop/web without integration.",
+              "why": "`CLAUDE.md` does not expose structured tools across Desktop/web hosts and wastes context on tasks unrelated to payments."
+            },
+            {
+              "text": "Implement custom tools for the Feature-Flag service inside each of the three applications separately, and deploy a second MCP server to serve the PCI checklist.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Three teams duplicate Feature-Flag API clients and schemas."
+                },
+                {
+                  "who": "system",
+                  "text": "Ops team now maintains an unnecessary server just to return markdown checklist text."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Duplicates connector logic while over-engineering a static checklist.",
+              "why": "Reverses both decisions: shared live connectors belong in MCP, and static workflow playbooks belong in Skills."
+            },
+            {
+              "text": "Build an **MCP server** (Streamable HTTP) owned by the Platform team for the shared Feature-Flag service, and package the PCI payment checklist as a project **Skill** (`.claude/skills/`).",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Platform team deploys one Feature-Flag MCP server consumed by CLI, Desktop, and web agent."
+                },
+                {
+                  "who": "claude",
+                  "text": "Discovers Feature-Flag tools dynamically at MCP connection time."
+                },
+                {
+                  "who": "user",
+                  "text": "Engineer touches payment endpoint; invokes PCI checklist Skill on demand."
+                },
+                {
+                  "who": "system",
+                  "text": "Zero duplicated Feature-Flag glue code and zero server needed for static checklist."
+                }
+              ],
+              "result": "good",
+              "verdict": "MCP serves shared live external integration; Skill serves portable on-demand expertise.",
+              "why": "The Feature-Flag service lives externally and serves 3 hosts (MCP), while the PCI checklist is repeatable domain expertise with no server state needed (Skill)."
+            },
+            {
+              "text": "Rely solely on Claude's built-in `Bash` tool for everything without defining schemas or Skills.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Tries guessing internal Feature-Flag curl URLs in Bash; fails in Claude Desktop and web agent."
+                }
+              ],
+              "result": "bad",
+              "verdict": "No structured discovery, fails outside local CLI, and violates least privilege.",
+              "why": "Web agents and Desktop lack raw workstation `Bash` to private services, and undocumented curl commands lack schema guarantees."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Choose MCP servers for shared external system integrations across hosts, and Skills for portable, on-demand procedural workflows."
+        },
+        {
+          "scenario": "Enterprise Integration Reuse Decision",
+          "title": "Single-app checkout validator vs. standard codebase search",
+          "context": "A developer is building a dedicated Python checkout microservice using the Messages API. The service needs Claude to (a) calculate proprietary cart tax/promo rules against an in-memory checkout session object in that same Python process, and (b) in a separate Claude Code developer setup, search TypeScript files across a monorepo for deprecated imports.",
+          "question": "Which mechanism choices are most appropriate for (a) and (b)?",
+          "options": [
+            {
+              "text": "Use built-in `web_search` for both the private checkout cart and the local monorepo search.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Server-side web_search cannot access private cart memory or local monorepo files."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Public web search cannot reach private state or local repositories.",
+              "why": "Anthropic's server-side `web_search` searches the public internet, not private app memory or local files."
+            },
+            {
+              "text": "Deploy a standalone remote HTTP MCP server for the checkout cart promo calculator and build another custom MCP server wrapping `grep` for the monorepo.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Serializes private in-memory cart state over HTTP to an external MCP server."
+                },
+                {
+                  "who": "system",
+                  "text": "Adds network hops, auth boilerplate, and custom grep maintenance for zero benefit."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Over-engineers both tasks with unnecessary servers.",
+              "why": "Exporting single-app private memory over MCP adds complexity, and reimplementing built-in `Grep` wastes engineering effort."
+            },
+            {
+              "text": "Write a `SKILL.md` file explaining the checkout math and ask Claude to do floating-point promo calculations mentally without any tool.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Estimates promo tax rules from prose and makes a rounding error on live checkout."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Skills cannot replace deterministic in-process business code for live cart state.",
+              "why": "Deterministic pricing/tax logic against live session state should execute in a custom tool function, not model mental math."
+            },
+            {
+              "text": "Use an in-process **custom tool** inside the checkout service's `tools` parameter for (a), and use Claude Code's **built-in `Grep` / `Glob` tools** for (b).",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Checkout API defines calculate_cart_promo in its Messages API tools[] list."
+                },
+                {
+                  "who": "tool",
+                  "text": "Runs directly in-process against the live cart session object with sub-millisecond latency."
+                },
+                {
+                  "who": "claude",
+                  "text": "In Claude Code, runs built-in Grep/Glob across the monorepo with zero custom code."
+                }
+              ],
+              "result": "good",
+              "verdict": "Minimal latency for private app state and zero setup for standard search.",
+              "why": "Tightly coupled single-app state belongs in an in-process custom tool, while standard file/content search is already solved by built-in `Grep` and `Glob`."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Use in-process custom tools for single-app private logic and built-in tools whenever the runtime already provides the primitive."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What three questions guide capability mechanism selection?",
+          "a": "Where must the capability live, who maintains it, and how does Claude discover and invoke it?"
+        },
+        {
+          "q": "When is a Skill better than an MCP server?",
+          "a": "When the capability is repeatable procedural knowledge, a checklist, or a lightweight local script workflow that needs no running external server or shared live API state."
+        },
+        {
+          "q": "When is an in-process custom tool preferred over an MCP server?",
+          "a": "When the capability is tightly coupled to a single application's private state, transactions, or business logic and does not need to be shared across multiple clients or teams."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A backend team wants Claude to trigger an internal fraud-scoring function that reads private in-memory request state inside a single FastAPI service. Which mechanism is the best fit?",
+          "options": [
+            "A multi-tenant Streamable HTTP MCP server hosted separately.",
+            "A custom tool passed in the service's Messages API `tools` parameter.",
+            "A `SKILL.md` file in `~/.claude/skills/`.",
+            "Anthropic's built-in `web_search` tool."
+          ],
+          "answer": 1,
+          "why": "Single-application logic tightly coupled to local request state is simplest, fastest, and cleanest as an in-process custom tool."
+        },
+        {
+          "q": "Your engineering org wants every developer in Claude Code and every analyst in Claude Desktop to query the same Snowflake data warehouse with consistent schemas and centralized OAuth permissions. Which mechanism fits best?",
+          "options": [
+            "Copy-paste custom Python tool functions into each user's local scripts.",
+            "Built-in `Glob` and `Edit` tools.",
+            "A static `CLAUDE.md` file containing SQL tips.",
+            "A centralized MCP server (Streamable HTTP) maintained by the data platform team."
+          ],
+          "answer": 3,
+          "why": "Shared external system access across multiple hosts/clients with centralized maintenance and OAuth belongs in an MCP server."
+        },
+        {
+          "q": "A team lead wants to standardize how developers run accessibility audits and format remediation PRs in Claude Code, loading instructions only when an engineer asks for an audit. Which mechanism should they choose?",
+          "options": [
+            "A dedicated remote HTTP MCP server.",
+            "Hardcoding the entire audit guide in every Messages API `user` prompt.",
+            "A project-scoped Skill (`SKILL.md` in `.claude/skills/`).",
+            "Modifying `settings.json` environment variables."
+          ],
+          "answer": 2,
+          "why": "Skills capture repeatable procedural workflows with progressive on-demand discovery and zero server overhead."
+        },
+        {
+          "q": "Before building a custom Jira MCP server from scratch, what should you evaluate first?",
+          "options": [
+            "Whether an existing trusted vendor or community Jira MCP server already satisfies the integration requirements.",
+            "Whether `temperature=0` removes the need for Jira tools.",
+            "Whether `CLAUDE.md` can execute REST calls directly.",
+            "Whether `Grep` can query Jira cloud tickets."
+          ],
+          "answer": 0,
+          "why": "Reusing existing standard vendor or community MCP servers avoids unnecessary custom maintenance, reserving custom MCP builds for proprietary internal systems."
+        }
+      ]
+    }
+  }
+]

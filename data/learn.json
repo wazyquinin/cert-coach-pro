@@ -1,7 +1,7 @@
 {
   "format": "claude-cert-coach-learn",
   "version": 1,
-  "source": "Written for this app from the official CCA-F exam outline",
+  "source": "Written for this app from the official CCAR-F v1.1 exam outline (November 2026)",
   "lessons": [
     {
       "id": "1.1",

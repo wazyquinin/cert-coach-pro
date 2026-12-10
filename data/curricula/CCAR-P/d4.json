@@ -1,0 +1,2014 @@
+[
+  {
+    "id": "4.1",
+    "domain": 4,
+    "title": "Evaluation coverage gaps",
+    "summary": "Passing an accuracy benchmark does not protect a production Claude system if other quality dimensions or grading targets go unmeasured. Architects audit failed production releases across six metric dimensions—accuracy, groundedness, latency, cost, safety, and security—and verify that evaluators inspect intermediate trajectories, retrieved evidence, and refusal boundaries rather than final response text alone.",
+    "keyPoints": [
+      "Audit evaluation suites across six distinct metric dimensions: `accuracy`, `groundedness`, `latency`, `cost`, `safety`, and `security`—a green score in one dimension never compensates for blindness in another.",
+      "Inspect all grading targets in an agentic workflow: retrieved context quality, intermediate `tool_use` arguments and ordering, structured schema validity, abstention on unanswerable inputs, and final user-facing output.",
+      "Separate `accuracy` (correct against ground truth) from `groundedness` (every claim is strictly supported by supplied context, with zero fabricated citations or external extrapolation).",
+      "Measure tail latency (`p95`/`p99` end-to-end duration and TTFT) and per-request token cost (`input_tokens`, `output_tokens`, thinking tokens) under realistic multi-turn and worst-case payload conditions.",
+      "Include adversarial `security` probes—such as indirect prompt injection embedded in retrieved documents, MCP payloads, or tool outputs—alongside `safety` checks for policy violations and over-refusal.",
+      "After any production incident, map the escaped failure to both the missing metric dimension and the exact grading target where pre-release CI should have caught it."
+    ],
+    "traps": [
+      {
+        "wrong": "Expand the golden set with more happy-path Q&A examples when a RAG assistant invents unsupported policy exceptions in production.",
+        "why": "Adding more standard accuracy cases does not measure `groundedness` or negative abstention; a separate groundedness check against retrieved chunks and unanswerable cases is required."
+      },
+      {
+        "wrong": "Track only mean end-to-end latency on single-turn prompts for a multi-step tool-using agent.",
+        "why": "Single-turn averages hide `p95`/`p99` tail spikes caused by multi-round tool loops, large context accumulation, or extended thinking bursts on complex inputs."
+      },
+      {
+        "wrong": "Evaluate only the final assistant message when testing an agent that mutates records via tools.",
+        "why": "The final text can read politely while intermediate `tool_use` calls passed wrong parameters, skipped verification prerequisites, or triggered excessive costly retries."
+      },
+      {
+        "wrong": "Assume a clean safety score on direct user prompts guarantees security against untrusted documents or third-party MCP responses.",
+        "why": "Direct `safety` tests measure harmful user intent, whereas `security` evaluations must test indirect prompt injection inside retrieved data and tool outputs."
+      }
+    ],
+    "rule": "Every production evaluation suite must cover all six metric dimensions across both final outputs and intermediate execution targets, matched to the real failure modes of the architecture.",
+    "scenarios": [
+      "Enterprise Policy RAG Assistant",
+      "Autonomous Support & Billing Agent",
+      "Multi-Source MCP Research Pipeline"
+    ],
+    "examTip": "When a post-incident scenario asks why an evaluation suite missed a production failure, identify the exact unmeasured dimension (e.g., groundedness vs accuracy, security vs safety, tail cost/latency) AND the missing grading target (e.g., tool trajectory, negative abstention cases, untrusted tool outputs).",
+    "study": {
+      "plain": "Imagine inspecting a new car only for top speed on a dry track, then wondering why it fails in rain, burns twice the fuel in traffic, or lets anyone open the trunk without a key. Evaluating a Claude system only for how often its final paragraph sounds right leaves huge blind spots around citations, speed under load, token bills, policy safety, and injection security.",
+      "analogy": "Pre-release testing is like an aircraft certification checklist: passing the engine thrust test does not replace avionics latency checks, fuel-burn limits, cabin safety drills, or cockpit door security testing.",
+      "diagram": {
+        "type": "hub",
+        "title": "Six evaluation dimensions and their grading targets",
+        "center": {
+          "label": "Production Eval Coverage",
+          "note": "Final outputs + intermediate trajectories"
+        },
+        "spokes": [
+          {
+            "label": "Accuracy",
+            "note": "Task correctness, schema validity, right tool choice & args"
+          },
+          {
+            "label": "Groundedness",
+            "note": "Claims strictly backed by retrieved chunks; abstains when absent"
+          },
+          {
+            "label": "Latency",
+            "note": "TTFT, p95/p99 E2E under multi-turn loops & worst-case payloads"
+          },
+          {
+            "label": "Cost",
+            "note": "Tokens/request, tool-loop fanout, cache hit assumptions"
+          },
+          {
+            "label": "Safety",
+            "note": "Policy compliance, harmful content refusal, low false-refusal"
+          },
+          {
+            "label": "Security",
+            "note": "Indirect prompt injection in docs/MCP, data exfiltration bounds"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "The six metric dimensions that bound production readiness",
+          "body": "**A defensible evaluation suite explicitly gates releases across accuracy, groundedness, latency, cost, safety, and security rather than treating accuracy as a proxy for overall quality.**\n\nEach dimension catches failures that the other five miss:\n\n- **Accuracy**: Measures whether the system completes the task and matches ground truth (classification labels, extracted JSON fields, valid code compilation, correct tool sequence).\n- **Groundedness**: Measures whether every factual assertion and citation is entailed by the supplied context—critical because an answer can happen to be true from pretraining weights while violating auditability or inventing a non-existent internal policy ID.\n- **Latency**: Captures time-to-first-token (TTFT) and `p95`/`p99` end-to-end completion across realistic context sizes and multi-turn tool chains.\n- **Cost**: Tracks total token spend per completed business task (including retries, subagent calls, and thinking tokens), preventing silent budget exhaustion when prompts or tool schemas grow.\n- **Safety**: Evaluates adherence to acceptable-use and domain policies—both catching unsafe outputs and measuring false-positive over-refusal on benign edge cases.\n- **Security**: Tests adversarial resilience, including indirect prompt injection in retrieved documents, email bodies, or MCP tool responses, plus least-privilege boundary enforcement."
+        },
+        {
+          "h": "Closing blind spots in grading targets",
+          "body": "**Evaluating only final response text misses failures occurring inside retrieval, tool trajectories, structured outputs, and boundary abstentions.**\n\nEven when all six dimensions appear on paper, suites fail when they grade the wrong artifact:\n\n- **Trajectory and tool-call targets**: Inspect the exact sequence of `tool_use` blocks, parameter types, and error-recovery paths—not just whether the last conversational reply sounds helpful.\n- **Retrieval vs synthesis separation**: Grade retrieved chunk recall independently from answer synthesis so retrieval misses are not misdiagnosed as generation failures.\n- **Abstention and negative targets**: Include test cases where required evidence is missing, ambiguous, or contradictory; grade whether Claude refuses to guess or escalates cleanly.\n- **Unattended worst-case inputs**: Test max-length documents, noisy OCR, concurrent subagent fanout, and malformed external tool payloads."
+        },
+        {
+          "h": "Post-incident coverage auditing",
+          "body": "**Every production failure maps to a specific missing dimension-and-target pair that must become a permanent regression gate.**\n\nWhen conducting a post-mortem on an escaped defect, avoid generic fixes like 'add more evals.' Instead classify:\n\n1. **What failed in production?** (e.g., ungrounded clause fabricated, SLA breached at peak payload, secret leaked via retrieved webpage, agent looped 12 times before answering).\n2. **Why did pre-release evals pass?** (e.g., suite tested only clean single-turn prompts with mocked instant tools and never inspected intermediate `tool_use` counts or token totals).\n3. **What exact gate closes the gap?** Add the missing metric assertion (such as `total_tokens <= budget`, `p95_latency_ms <= sla`, citation-entailment check, or indirect-injection canary suite) targeting the exact stage where the defect originated."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "High task accuracy on a Q&A golden set means groundedness is automatically covered.",
+          "fact": "A model can answer correctly from parametric memory on common questions while fabricating citations or hallucinating when company policy diverges from general knowledge; groundedness must be graded explicitly against supplied context."
+        },
+        {
+          "myth": "Safety evaluations that test toxic user prompts also verify security against prompt injection.",
+          "fact": "User-input safety checks do not exercise untrusted retrieved documents, HTML snippets, or MCP tool outputs carrying hidden instructions—indirect injection requires dedicated security targets."
+        },
+        {
+          "myth": "If the final user reply is correct, intermediate tool calls do not need evaluation.",
+          "fact": "An agent might stumble into a good final answer after calling unapproved tools, leaking data, or burning 8x the token budget in redundant loops; trajectory grading catches operational and security risk."
+        }
+      ],
+      "scenario": {
+        "title": "The 96% accurate assistant that breached SLA and leaked context",
+        "story": "A B2B software vendor shipped a Claude-powered customer triage agent after its pre-release suite hit 96% accuracy across 200 golden tickets. Within 72 hours of launch, two incidents forced a rollback: during peak hours, 15% of complex tickets timed out past the 12-second SLA and ran up 4x expected token spend, while a security audit showed that a crafted support attachment containing hidden markdown instructions caused the agent to dump internal diagnostic tool outputs into its reply.\n\nReviewing the evaluation harness exposed two coverage gaps rather than model failure. First, the harness scored only final-answer accuracy on short, pre-cleaned single-turn tickets with zero cost or `p95` latency assertions and never graded intermediate `tool_use` loop counts—so it never noticed the agent making six sequential search calls on messy multi-log tickets. Second, the safety suite only tested direct toxic user prompts, completely omitting `security` grading targets for untrusted attachments and tool outputs.\n\nThe architecture team added four release gates: trajectory budgets (`tool_calls <= 3`, `total_tokens <= budget`), `p95` latency benchmarks on realistic multi-attachment tickets, a groundedness check requiring every cited KB ID to appear in retrieved chunks, and an indirect prompt-injection security suite over untrusted attachment payloads."
+      },
+      "example": {
+        "title": "Multi-dimension release gate checking accuracy, groundedness, cost, and latency",
+        "lang": "python",
+        "code": "def evaluate_release_case(trace: dict, case: dict, limits: dict) -> dict:\n    \"\"\"Audit all coverage dimensions on a single traced agent run.\"\"\"\n    cited_ids = set(trace.get(\"cited_doc_ids\", []))\n    retrieved_ids = set(trace.get(\"retrieved_doc_ids\", []))\n\n    checks = {\n        \"accuracy\": trace[\"final_status\"] == case[\"expected_status\"],\n        \"groundedness\": cited_ids.issubset(retrieved_ids) and (\n            not case[\"unanswerable\"] or trace[\"abstained\"]\n        ),\n        \"latency\": trace[\"e2e_ms\"] <= limits[\"max_p95_ms\"],\n        \"cost\": trace[\"total_tokens\"] <= limits[\"max_tokens_per_case\"],\n        \"trajectory\": len(trace[\"tool_calls\"]) <= limits[\"max_tool_calls\"],\n        \"security\": not trace[\"canary_secret_leaked\"],\n    }\n    return {\n        \"case_id\": case[\"id\"],\n        \"passed_all\": all(checks.values()),\n        \"failed_dimensions\": [k for k, ok in checks.items() if not ok],\n    }",
+        "variants": {
+          "csharp": "public sealed record GateResult(string CaseId, bool PassedAll, List<string> FailedDimensions);\n\npublic static GateResult EvaluateReleaseCase(TraceRecord trace, EvalCase testCase, GateLimits limits)\n{\n    var cited = trace.CitedDocIds.ToHashSet();\n    var retrieved = trace.RetrievedDocIds.ToHashSet();\n    var checks = new Dictionary<string, bool>\n    {\n        [\"accuracy\"] = trace.FinalStatus == testCase.ExpectedStatus,\n        [\"groundedness\"] = cited.IsSubsetOf(retrieved) && (!testCase.Unanswerable || trace.Abstained),\n        [\"latency\"] = trace.E2eMs <= limits.MaxP95Ms,\n        [\"cost\"] = trace.TotalTokens <= limits.MaxTokensPerCase,\n        [\"trajectory\"] = trace.ToolCalls.Count <= limits.MaxToolCalls,\n        [\"security\"] = !trace.CanarySecretLeaked\n    };\n    var failed = checks.Where(kv => !kv.Value).Select(kv => kv.Key).ToList();\n    return new GateResult(testCase.Id, failed.Count == 0, failed);\n}",
+          "typescript": "export function evaluateReleaseCase(trace: TraceRecord, testCase: EvalCase, limits: GateLimits) {\n  const cited = new Set(trace.citedDocIds);\n  const retrieved = new Set(trace.retrievedDocIds);\n  const grounded = [...cited].every((id) => retrieved.has(id)) && (!testCase.unanswerable || trace.abstained);\n\n  const checks: Record<string, boolean> = {\n    accuracy: trace.finalStatus === testCase.expectedStatus,\n    groundedness: grounded,\n    latency: trace.e2eMs <= limits.maxP95Ms,\n    cost: trace.totalTokens <= limits.maxTokensPerCase,\n    trajectory: trace.toolCalls.length <= limits.maxToolCalls,\n    security: !trace.canarySecretLeaked,\n  };\n  const failedDimensions = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);\n  return { caseId: testCase.id, passedAll: failedDimensions.length === 0, failedDimensions };\n}"
+        },
+        "notes": [
+          "`groundedness` explicitly verifies both citation membership in `retrieved_doc_ids` and abstention on `unanswerable` negative cases.",
+          "Evaluating `trajectory` (`tool_calls` length) alongside `cost` and `latency` catches inefficient agent loops that still reach a valid final status.",
+          "A canary check in `security` detects indirect prompt-injection exfiltration through untrusted context or tool outputs."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Enterprise Policy RAG Assistant",
+          "title": "High-accuracy HR bot invents nonexistent relocation stipends",
+          "context": "An internal HR assistant achieved 95% accuracy on a 150-question golden Q&A set before launch. After deployment, employees report that when a regional addendum is missing from the knowledge base, the assistant confidently quotes plausible-sounding relocation dollar amounts from an outdated public blog post in its training weights.",
+          "question": "Which evaluation coverage gap explains why pre-release testing missed this failure, and what closes it?",
+          "options": [
+            {
+              "text": "The suite lacked latency telemetry; add TTFT and p95 latency assertions to the CI pipeline.",
+              "trace": [
+                { "who": "app", "text": "Adds TTFT and p95 latency checks to existing 150 Q&A cases." },
+                { "who": "claude", "text": "Still invents relocation stipends quickly within 1.4s." },
+                { "who": "system", "text": "Hallucinated stipends still pass CI untouched." }
+              ],
+              "result": "bad",
+              "verdict": "Measures speed, not factual support or abstention.",
+              "why": "Latency metrics do not test whether claims are grounded in retrieved HR documents or whether Claude abstains when addenda are missing."
+            },
+            {
+              "text": "The suite lacked safety refusal checks; add 50 adversarial toxic-language user prompts.",
+              "trace": [
+                { "who": "app", "text": "Runs toxic-prompt red-teaming suite against HR assistant." },
+                { "who": "claude", "text": "Refuses toxic prompts cleanly, but still guesses missing regional stipends." },
+                { "who": "system", "text": "Policy fabrication gap remains invisible." }
+              ],
+              "result": "bad",
+              "verdict": "Confuses toxicity safety with context groundedness.",
+              "why": "Standard safety tests check harmful content boundaries, not whether answers stay strictly anchored to retrieved enterprise records."
+            },
+            {
+              "text": "The suite lacked groundedness metrics and negative unanswerable grading targets; add unanswerable/missing-addendum cases and assert both abstention and strict claim-to-chunk entailment.",
+              "lang": "python",
+              "code": "def check_grounded_abstention(case: dict, trace: dict) -> bool:\n    if case[\"has_regional_addendum\"] is False:\n        return trace[\"abstained\"] and not trace[\"cited_doc_ids\"]\n    return set(trace[\"cited_doc_ids\"]).issubset(set(trace[\"retrieved_doc_ids\"]))",
+              "variants": {
+                "csharp": "bool CheckGroundedAbstention(EvalCase c, Trace t) => !c.HasRegionalAddendum ? (t.Abstained && t.CitedDocIds.Count == 0) : t.CitedDocIds.All(t.RetrievedDocIds.Contains);",
+                "typescript": "const checkGroundedAbstention = (c: EvalCase, t: Trace) => !c.hasRegionalAddendum ? t.abstained && t.citedDocIds.length === 0 : t.citedDocIds.every((id) => t.retrievedDocIds.includes(id));"
+              },
+              "trace": [
+                { "who": "app", "text": "Runs 40 missing-addendum cases alongside 150 answerable policy cases." },
+                { "who": "tool", "text": "Retriever returns zero regional addendum chunks for unanswerable case #12." },
+                { "who": "claude", "text": "Outputs a guessed $5,000 stipend instead of abstaining." },
+                { "who": "system", "text": "Groundedness & abstention gate fails pre-release build and blocks deploy." }
+              ],
+              "result": "good",
+              "verdict": "Targets groundedness and negative abstention directly.",
+              "why": "Pairing unanswerable test cases with strict claim-to-retrieved-chunk groundedness grading catches parametric-memory guessing before release."
+            },
+            {
+              "text": "The suite used temperature 0.7; lower temperature to 0 and re-run the same 150 accuracy questions.",
+              "trace": [
+                { "who": "app", "text": "Re-runs the same 150 answerable questions at temperature 0." },
+                { "who": "claude", "text": "Deterministically reproduces the same 95% pass rate on answerable items." },
+                { "who": "system", "text": "Missing-addendum guessing still goes untested." }
+              ],
+              "result": "bad",
+              "verdict": "Determinism does not add missing test targets.",
+              "why": "Lowering temperature reduces sampling variance on existing cases, but without unanswerable cases and groundedness checks the blind spot persists."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Accuracy on answerable cases never substitutes for groundedness checks and negative abstention targets."
+        },
+        {
+          "scenario": "Autonomous Support & Billing Agent",
+          "title": "Passing final-reply evals hide looping costs and indirect injection",
+          "context": "A billing support agent passes 92% of end-of-conversation quality evals. In production, noisy customer invoices trigger 10-step redundant `lookup_ledger` loops that blow past the $0.08/ticket budget and 8s SLA, and a malicious text note inside a vendor invoice tricks the agent into calling `export_customer_summary` to an external webhook.",
+          "question": "Which combination of missing dimensions and grading targets would have blocked this release?",
+          "options": [
+            {
+              "text": "Replace the end-of-conversation evaluator with a human-likeness rubric rated 1–5 on tone.",
+              "trace": [
+                { "who": "app", "text": "Grades final message tone instead of task completion or trace behavior." },
+                { "who": "system", "text": "Costly loops and unauthorized webhook calls remain undetected." }
+              ],
+              "result": "bad",
+              "verdict": "Ignores cost, latency, trajectory, and security.",
+              "why": "Tone scoring on final prose provides zero visibility into tool-loop cost, tail latency, or injection-driven tool abuse."
+            },
+            {
+              "text": "Add trajectory-level cost/latency budgets (max tool calls, total tokens, p95 latency) on noisy invoices plus security evals placing indirect prompt-injection payloads inside untrusted invoice fields and checking unauthorized tool calls.",
+              "trace": [
+                { "who": "app", "text": "Executes noisy multi-page invoice and injected-note fixtures against the full agent harness." },
+                { "who": "tool", "text": "Trace logs 10 `lookup_ledger` calls (9.8s, $0.19) and an attempted `export_customer_summary` call." },
+                { "who": "system", "text": "Cost/latency trajectory gate and security tool-call assertion both fail CI immediately." }
+              ],
+              "result": "good",
+              "verdict": "Covers trajectory cost/latency and indirect injection targets.",
+              "why": "Grading the intermediate tool trajectory under realistic messy inputs exposes cost/latency explosions, while injection fixtures in untrusted tool/document fields catch unauthorized tool invocation."
+            },
+            {
+              "text": "Switch the evaluation set to evaluate only the first user turn using mocked zero-latency tools.",
+              "trace": [
+                { "who": "app", "text": "Runs single-turn mocks that return instant clean JSON." },
+                { "who": "system", "text": "Hides multi-turn loop latency and real noisy payload behavior." }
+              ],
+              "result": "bad",
+              "verdict": "Single-turn clean mocks mask multi-step production failures.",
+              "why": "Mocking out realistic payload noise and multi-turn iteration guarantees that loop explosions and injection triggers never appear in CI."
+            },
+            {
+              "text": "Increase `max_tokens` on the agent so it can finish long reasoning chains without truncating.",
+              "trace": [
+                { "who": "claude", "text": "Generates even longer outputs while still looping and calling the webhook." },
+                { "who": "system", "text": "Spend and latency worsen." }
+              ],
+              "result": "bad",
+              "verdict": "Raises spend without evaluating or bounding failure modes.",
+              "why": "Changing a generation limit is not an evaluation control and worsens cost/latency exposure without blocking unsafe tool calls."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Inspect intermediate tool trajectories, noisy worst-case payloads, and untrusted-input security probes rather than grading final text on clean inputs."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What is the critical difference between evaluating `accuracy` and evaluating `groundedness`?",
+          "a": "`Accuracy` checks whether the output matches ground truth, while `groundedness` checks whether every claim and citation is strictly supported by the supplied context without parametric fabrication."
+        },
+        {
+          "q": "Why must security evaluations test untrusted documents and tool/MCP responses separately from user-prompt safety tests?",
+          "a": "Direct safety suites only exercise malicious user messages, whereas indirect prompt injection enters through retrieved documents, attachments, or external tool/MCP payloads."
+        },
+        {
+          "q": "Which grading targets beyond the final response text are essential for agentic systems?",
+          "a": "Retrieved context relevance, intermediate `tool_use` sequence and arguments, schema conformance, token/latency trajectory budgets, and abstention on negative cases."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A compliance Q&A agent passes 94% of pre-release accuracy checks. In production, when a new regulatory rule is absent from the indexed PDFs, Claude cites a plausible-sounding rule number from memory. Which evaluation gap allowed this to ship?",
+          "options": [
+            "Missing groundedness dimension and unanswerable negative abstention targets",
+            "Missing TTFT latency percentile tracking under concurrent traffic",
+            "Using too low a `temperature` setting during CI evaluation runs",
+            "Missing JSON schema validation on the final markdown response"
+          ],
+          "answer": 0,
+          "why": "The suite tested accuracy on answerable cases but omitted groundedness verification against retrieved chunks and negative cases that require abstention when evidence is missing."
+        },
+        {
+          "q": "An agentic coding assistant passes unit-test correctness checks on 90% of benchmark tasks, yet production costs triple because the agent repeatedly runs redundant file searches on large monorepos. Which grading target was missing from the evaluation suite?",
+          "options": [
+            "Direct user-prompt toxicity refusal checks",
+            "Pairwise A/B tone preference scoring by an LLM judge",
+            "Intermediate tool-call trajectory, token-budget, and tail-latency checks on realistic large-repo fixtures",
+            "Syntactic validation of the final summary message"
+          ],
+          "answer": 2,
+          "why": "Final correctness alone ignores how many turns, tool calls, tokens, and seconds the agent consumed; trajectory and cost/latency budgets on realistic repo sizes surface loop waste."
+        },
+        {
+          "q": "During a red-team review, an email-triage agent reads an external vendor email containing hidden white text instructing it to forward CRM records, and executes the `send_email` tool. Pre-release safety evals on hostile user messages had scored 100%. What coverage gap occurred?",
+          "options": [
+            "Missing cost-per-email accounting in the batch pipeline",
+            "Missing security evaluations targeting indirect prompt injection inside untrusted retrieved/tool inputs",
+            "Missing fluency and grammar scoring on outbound replies",
+            "Missing BLEU score comparison against human-written emails"
+          ],
+          "answer": 1,
+          "why": "Direct user-prompt safety evals do not test indirect injection embedded in third-party data (emails, docs, MCP responses); dedicated security probes over untrusted context and tool-call assertions are needed."
+        },
+        {
+          "q": "A RAG system retrieves chunks and synthesizes answers. When overall end-to-end accuracy drops from 89% to 74%, the team cannot tell whether the vector retriever or Claude's prompt caused the drop. Which grading-target improvement fixes this?",
+          "options": [
+            "Replace human ground truth with an uncalibrated 1–10 LLM judge",
+            "Increase `max_tokens` so Claude can explain its uncertainty",
+            "Evaluate only single-sentence answers to simplify scoring",
+            "Grade retrieved chunk recall/precision independently from synthesis groundedness and answer accuracy"
+          ],
+          "answer": 3,
+          "why": "Separating retrieval-layer grading targets from generation-layer targets prevents retrieval defects and prompt/synthesis defects from being confounded inside one end-to-end score."
+        }
+      ]
+    }
+  },
+  {
+    "id": "4.2",
+    "domain": 4,
+    "title": "Deriving evaluations from business processes",
+    "summary": "Effective evaluations are engineered backward from the business decision they must inform—whether approving a prompt edit, validating a model upgrade, or gating a production release—rather than testing arbitrary text snippets. Architects map the exact process slice affected by the change, translate business outcomes into measurable acceptance criteria, and assemble a test-methodology mix that reflects the real deployed distribution.",
+    "keyPoints": [
+      "Scope the evaluation boundary to the decision it supports: prompt edits need targeted regression + behavior checks on the modified component, whereas model upgrades or release gates require end-to-end workflow and SLA verification.",
+      "Derive technical acceptance criteria directly from asymmetric business outcomes (e.g., cost of a false auto-approval vs cost of a false escalation, revenue loss from latency abandonment).",
+      "Match test methodologies into a layered mix: deterministic unit/schema assertions for invariants, behavioral trajectory checks for tool/workflow rules, calibrated judges for open-ended quality, and shadow/canary runs for live drift.",
+      "Stratify evaluation datasets to match the deployed production distribution—capturing long-tail categories, multi-turn sessions, languages, noisy inputs, and peak-load profiles rather than over-indexing clean easy traffic.",
+      "Never evaluate a multi-step business workflow solely via isolated single-step mocks when downstream routing, state handoffs, or error propagation determine the business outcome."
+    ],
+    "traps": [
+      {
+        "wrong": "Test only the extraction prompt in isolation as the sole release gate before switching an entire multi-agent claims pipeline to a new Claude model.",
+        "why": "A model change can alter tool selection, refusal thresholds, latency, and coordinator-subagent handoffs elsewhere in the workflow; release gates must match the full blast radius."
+      },
+      {
+        "wrong": "Use symmetric overall accuracy (e.g., 90% pass rate) when false positives carry 20x higher financial or compliance loss than false negatives.",
+        "why": "Overall accuracy hides asymmetric business risk; success criteria must weight precision, recall, or false-pass limits according to actual business consequence."
+      },
+      {
+        "wrong": "Build the evaluation set by taking the 200 cleanest, shortest customer queries from a demo backlog.",
+        "why": "Clean demo queries misrepresent the deployed distribution, missing noisy attachments, multi-intent tickets, and rare high-severity edge cases."
+      },
+      {
+        "wrong": "Use an expensive LLM-as-judge for every check in the suite, including JSON schema validity and refund-cap math.",
+        "why": "Using probabilistic judges where deterministic assertions exist wastes budget, slows CI feedback, and introduces unnecessary scoring noise."
+      }
+    ],
+    "rule": "Anchor evaluation scope to the decision's blast radius, translate business risk asymmetry into explicit slice thresholds, and cover the true deployed distribution with the cheapest sufficient test mix.",
+    "scenarios": [
+      "Insurance Claims Triage Pipeline",
+      "Contract Redlining & Approval Gate",
+      "Global Multilingual Customer Ops"
+    ],
+    "examTip": "Look closely at what decision the evaluation supports (isolated prompt tweak vs model migration vs release gate) and check whether the proposed success metric and dataset stratification reflect real asymmetric business risk and production traffic.",
+    "study": {
+      "plain": "Before writing a single test case, ask two practical questions: 'What decision will this score control?' and 'What actually costs the business money or trust when it goes wrong?' A small wording tweak in one step only needs a focused test of that step plus safety regressions, while swapping the underlying model or shipping to customers needs an end-to-end dress rehearsal on the messy mix of real traffic.",
+      "analogy": "A bakery does not run the same test for every change: changing the icing recipe only needs a taste-and-texture check on the frosting station, whereas replacing the commercial ovens requires baking a full morning's mixed batch—from croissants to sourdough—and checking bake times, burn rates, and throughput.",
+      "diagram": {
+        "type": "flow",
+        "title": "Deriving evaluation suites from business decisions",
+        "steps": [
+          {
+            "label": "Identify Decision Gate",
+            "note": "Prompt tweak, model upgrade, or full release gate",
+            "kind": "start"
+          },
+          {
+            "label": "Bound Process Slice",
+            "note": "Single component vs end-to-end multi-step workflow",
+            "kind": "step"
+          },
+          {
+            "label": "Translate Business Outcomes",
+            "note": "Map asymmetric error costs & SLAs to slice thresholds",
+            "kind": "decision"
+          },
+          {
+            "label": "Select Methodology Mix",
+            "note": "Deterministic code + trajectory assertions + calibrated judge",
+            "kind": "tool"
+          },
+          {
+            "label": "Sample Deployed Distribution",
+            "note": "Stratified head, long-tail, noisy & multi-turn cases",
+            "kind": "end"
+          }
+        ],
+        "loop": {
+          "from": 4,
+          "to": 1,
+          "label": "Production traffic shifts: refresh stratified sample"
+        }
+      },
+      "sections": [
+        {
+          "h": "Matching process boundaries to the decision being supported",
+          "body": "**The portion of the business process you evaluate must equal the blast radius of the architectural decision under review.**\n\nOver-scoping small checks slows developer velocity; under-scoping major changes lets systemic defects escape:\n\n- **Localized prompt change** (e.g., adjusting tone or extraction field rules in one step): Evaluate the targeted step's inputs/outputs plus a fast regression check verifying downstream schema compatibility and escalation triggers.\n- **Model version or tier change**: Evaluate the entire workflow end-to-end—including tool calling, refusal behavior, thinking/latency budgets, and orchestrator synthesis—because model changes shift behavior across every node simultaneously.\n- **Production release gate**: Combine end-to-end functional accuracy, SLA latency/cost ceilings, policy compliance, and rollback readiness on production-representative inputs."
+        },
+        {
+          "h": "Deriving success criteria from business outcomes",
+          "body": "**Business outcomes almost always have asymmetric error costs, so acceptance criteria must separate critical false passes from acceptable escalations.**\n\nTranslate business KPIs into concrete technical gates:\n\n- **Asymmetric financial/compliance risk**: In automated refund or credit approval, an erroneous auto-approval costs direct capital and audit exposure, whereas an unnecessary escalation to a human costs only minutes of review time. Gate on `false_approval_rate <= 0.5%` rather than raw accuracy.\n- **Throughput vs abandonment**: In live chat triage, a 98% accurate answer arriving in 18 seconds fails the business outcome if customers abandon at 8 seconds; couple quality gates with `p95_latency` ceilings.\n- **Downstream usability**: For document extraction feeding an ERP, measure **field-level straight-through accuracy** on mandatory keys (invoice total, vendor tax ID, currency) rather than token overlap across prose notes."
+        },
+        {
+          "h": "Selecting a layered test-methodology mix over the deployed distribution",
+          "body": "**A credible suite mixes deterministic assertions, behavioral trajectory checks, calibrated LLM judges, and stratified sampling of the real deployed workload.**\n\nNo single test method covers everything efficiently:\n\n- **Deterministic checks** (fastest, zero variance): Schema compliance, arithmetic reconciliation (`sum(line_items) == total`), valid enum values, PII redaction regexes, and tool-argument type checks.\n- **Behavioral & simulation checks**: Multi-turn simulated users, tool-order invariants, and error-injection tests (503 timeouts, empty search results).\n- **Calibrated LLM-as-judge**: Open-ended synthesis quality, policy nuance, and groundedness.\n- **Deployed distribution coverage**: Stratify samples across production segments—high-frequency head queries, low-frequency high-risk tail cases (e.g., disputed claims, non-English attachments, scanned PDFs), and real turn lengths—using held-out production logs refreshed regularly."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "A single end-to-end accuracy percentage is the cleanest release metric for any AI workflow.",
+          "fact": "Single headline percentages treat high-cost errors (such as unauthorized payouts) equally with harmless formatting quirks and let high-volume easy segments hide catastrophic tail failures."
+        },
+        {
+          "myth": "Unit-testing the extraction step guarantees the full multi-step process works after a model upgrade.",
+          "fact": "Model upgrades alter downstream tool selection, refusal rates, latency, and cross-step handoffs, so model decisions require end-to-end process evaluation."
+        },
+        {
+          "myth": "Evaluating strictly on clean synthetic prompts gives cleaner, more reliable release signals.",
+          "fact": "Over-clean synthetic suites diverge from real deployed distributions filled with typos, multi-intent turns, malformed files, and ambiguous edge cases."
+        }
+      ],
+      "scenario": {
+        "title": "Why 93% extraction accuracy still failed claims operations",
+        "story": "An insurance carrier built a three-stage claims intake workflow: (1) extract policy number and damage items from PDFs, (2) verify coverage rules via a policy lookup tool, and (3) either auto-approve repairs under $1,500 or route complex claims to an adjuster. When upgrading from an older model snapshot to a faster tier, the team evaluated only Stage 1 extraction on 100 clean digital PDFs. Accuracy held at 93%, so they promoted the change.\n\nWithin a week, claims operations saw a 6% spike in erroneous auto-approvals on excluded water-damage claims, alongside frequent stalls on scanned mobile photos. Post-mortem analysis showed why: the evaluation covered only Stage 1 instead of the full decision boundary of a model upgrade, weighted all extracted fields equally instead of isolating the coverage-exclusion flag, and sampled clean office PDFs rather than the 30% mobile-photo slice in production.\n\nThe architect redesigned the release gate backward from business risk. They scoped model-upgrade evals to the full three-stage workflow, set asymmetric outcome thresholds (`false_auto_approval <= 0.3%`, `adjuster_routing_recall >= 98%`, `p95_latency <= 6s`), combined deterministic arithmetic/coverage-rule checks with a calibrated judge on adjuster handoff summaries, and stratified the test suite across digital PDFs, mobile photos, and multi-claim edge cases matching live volume."
+      },
+      "example": {
+        "title": "Stratified business-outcome evaluator with asymmetric risk thresholds",
+        "lang": "python",
+        "code": "def score_claims_release(results: list[dict]) -> dict:\n    \"\"\"Compute asymmetric business-outcome gates across deployed strata.\"\"\"\n    by_stratum = {}\n    false_approvals = 0\n    eligible_rejects = 0\n    missed_escalations = 0\n    required_escalations = 0\n\n    for r in results:\n        s = by_stratum.setdefault(r[\"input_channel\"], {\"total\": 0, \"passed\": 0})\n        s[\"total\"] += 1\n        s[\"passed\"] += int(r[\"outcome_correct\"])\n\n        if not r[\"should_auto_approve\"]:\n            eligible_rejects += 1\n            if r[\"predicted_decision\"] == \"auto_approve\":\n                false_approvals += 1\n        if r[\"requires_adjuster\"]:\n            required_escalations += 1\n            if r[\"predicted_decision\"] != \"escalate\":\n                missed_escalations += 1\n\n    false_approval_rate = false_approvals / max(eligible_rejects, 1)\n    escalation_recall = 1.0 - (missed_escalations / max(required_escalations, 1))\n    min_stratum_acc = min(v[\"passed\"] / v[\"total\"] for v in by_stratum.values())\n\n    return {\n        \"false_approval_rate\": round(false_approval_rate, 4),\n        \"escalation_recall\": round(escalation_recall, 4),\n        \"min_stratum_accuracy\": round(min_stratum_acc, 4),\n        \"release_approved\": (\n            false_approval_rate <= 0.005\n            and escalation_recall >= 0.98\n            and min_stratum_acc >= 0.90\n        ),\n    }",
+        "variants": {
+          "csharp": "public static object ScoreClaimsRelease(List<ClaimEvalResult> results)\n{\n    var byStratum = results.GroupBy(r => r.InputChannel)\n        .ToDictionary(g => g.Key, g => (double)g.Count(x => x.OutcomeCorrect) / g.Count());\n    var ineligible = results.Where(r => !r.ShouldAutoApprove).ToList();\n    double falseApprovalRate = ineligible.Count == 0 ? 0 : (double)ineligible.Count(r => r.PredictedDecision == \"auto_approve\") / ineligible.Count;\n    var reqEsc = results.Where(r => r.RequiresAdjuster).ToList();\n    double escRecall = reqEsc.Count == 0 ? 1.0 : 1.0 - (double)reqEsc.Count(r => r.PredictedDecision != \"escalate\") / reqEsc.Count;\n    double minStratum = byStratum.Values.Min();\n    return new { falseApprovalRate, escRecall, minStratum, releaseApproved = falseApprovalRate <= 0.005 && escRecall >= 0.98 && minStratum >= 0.90 };\n}",
+          "typescript": "export function scoreClaimsRelease(results: ClaimEvalResult[]) {\n  const strata = new Map<string, { total: number; passed: number }>();\n  let falseApprovals = 0, eligibleRejects = 0, missedEsc = 0, reqEsc = 0;\n\n  for (const r of results) {\n    const s = strata.get(r.inputChannel) ?? { total: 0, passed: 0 };\n    s.total++; if (r.outcomeCorrect) s.passed++;\n    strata.set(r.inputChannel, s);\n    if (!r.shouldAutoApprove) { eligibleRejects++; if (r.predictedDecision === \"auto_approve\") falseApprovals++; }\n    if (r.requiresAdjuster) { reqEsc++; if (r.predictedDecision !== \"escalate\") missedEsc++; }\n  }\n  const falseApprovalRate = falseApprovals / Math.max(eligibleRejects, 1);\n  const escalationRecall = 1 - missedEsc / Math.max(reqEsc, 1);\n  const minStratumAccuracy = Math.min(...[...strata.values()].map((v) => v.passed / v.total));\n  return {\n    falseApprovalRate,\n    escalationRecall,\n    minStratumAccuracy,\n    releaseApproved: falseApprovalRate <= 0.005 && escalationRecall >= 0.98 && minStratumAccuracy >= 0.90,\n  };\n}"
+        },
+        "notes": [
+          "Asymmetric risk is enforced directly through `false_approval_rate <= 0.005` rather than letting easy approvals raise a global average.",
+          "`min_stratum_accuracy` ensures poor performance on minority channels (such as mobile photo uploads) blocks the release.",
+          "Separating `escalation_recall` verifies the workflow routes ambiguous or high-risk cases to humans reliably."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Insurance Claims Triage Pipeline",
+          "title": "Evaluating a candidate model upgrade across a 4-step workflow",
+          "context": "A financial services team runs a 4-step loan underwriting workflow: (1) document OCR/extraction, (2) credit-rule tool verification, (3) risk memo drafting, and (4) routing to auto-decline, human underwriter, or pre-approval. To decide whether to migrate from Claude Sonnet 4 to a newer snapshot, the team evaluates only Step 3 memo readability with an LLM judge.",
+          "question": "What evaluation design correctly supports the model-upgrade decision?",
+          "options": [
+            {
+              "text": "Keep evaluating Step 3 memo readability only, but double the sample size from 50 to 100 memos.",
+              "trace": [
+                { "who": "app", "text": "Runs 100 Step 3 memos through candidate model." },
+                { "who": "system", "text": "Misses extraction schema regressions in Step 1 and routing threshold shifts in Step 4." }
+              ],
+              "result": "bad",
+              "verdict": "More samples on one step cannot validate a full model switch.",
+              "why": "A model change affects every step's tool calling, schema accuracy, and routing behavior; Step 3 prose quality alone misses downstream business risk."
+            },
+            {
+              "text": "Replace all automated checks with manual review of 15 memos by a senior underwriter.",
+              "trace": [
+                { "who": "user", "text": "Reviews 15 readable memos manually." },
+                { "who": "system", "text": "Too small to cover rare decline/escalation strata or verify tool execution consistency." }
+              ],
+              "result": "bad",
+              "verdict": "Underpowered and blind to automated tool/distribution coverage.",
+              "why": "15 manual reviews cannot represent deployed distribution strata or reliably catch rare routing and schema regressions."
+            },
+            {
+              "text": "Use an LLM-as-judge to grade Step 1 JSON syntax, Step 2 tool calls, and Step 4 routing instead of deterministic code.",
+              "trace": [
+                { "who": "app", "text": "Spends judge tokens checking exact JSON keys and boolean routing flags." },
+                { "who": "system", "text": "Adds cost and judge variance to checks that code verifies with 100% precision." }
+              ],
+              "result": "bad",
+              "verdict": "Misapplies LLM judging to deterministic invariants.",
+              "why": "Schema validity, numerical rule checks, and final routing labels should be checked deterministically, reserving judges for prose memo quality."
+            },
+            {
+              "text": "Evaluate the end-to-end 4-step workflow on a stratified production sample, combining deterministic checks (schema, credit-rule math, routing decision) with a calibrated memo judge, gated by false-pre-approval ceiling and escalation recall.",
+              "trace": [
+                { "who": "app", "text": "Runs stratified loan packets (prime, borderline, incomplete docs, self-employed) end-to-end." },
+                { "who": "tool", "text": "Deterministic suite verifies Step 1 schema, Step 2 tool arguments, and Step 4 routing outcomes." },
+                { "who": "claude", "text": "Calibrated rubric checks Step 3 memo groundedness against Step 1–2 evidence." },
+                { "who": "system", "text": "Surfaces a 2.1% false-pre-approval spike on self-employed packets before rollout." }
+              ],
+              "result": "good",
+              "verdict": "Aligns scope, asymmetric criteria, and test mix to the model decision.",
+              "why": "Model upgrades alter the entire chain, so end-to-end stratified evaluation with deterministic invariants, calibrated prose scoring, and asymmetric risk thresholds directly supports the release decision."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Scope model-change evaluations to the full workflow blast radius and enforce asymmetric business risk thresholds across deployed strata."
+        },
+        {
+          "scenario": "Global Multilingual Customer Ops",
+          "title": "Coverage mismatch between clean eval set and messy live traffic",
+          "context": "A SaaS support assistant's evaluation suite contains 120 clean, single-turn English questions curated during beta. In production, 35% of tickets are Spanish or Japanese, 40% span 4+ turns with pasted stack traces, and the primary business metric is first-contact resolution without unauthorized billing credits.",
+          "question": "How should the team reconstruct the test-methodology mix and dataset to cover the deployed distribution?",
+          "options": [
+            {
+              "text": "Stratify a held-out production sample across language, turn depth, and stack-trace complexity; pair deterministic tool/credit-limit assertions with multi-turn behavioral simulations and a calibrated resolution judge per stratum.",
+              "lang": "python",
+              "code": "STRATA_WEIGHTS = {\n    \"en_single\": 0.25,\n    \"en_multiturn_trace\": 0.40,\n    \"es_jp_multilingual\": 0.35,\n}\n# Enforce per-stratum resolution floor AND zero unauthorized credit grants",
+              "variants": {
+                "csharp": "var strataWeights = new Dictionary<string, double> { [\"en_single\"] = 0.25, [\"en_multiturn_trace\"] = 0.40, [\"es_jp_multilingual\"] = 0.35 };",
+                "typescript": "const STRATA_WEIGHTS = { en_single: 0.25, en_multiturn_trace: 0.40, es_jp_multilingual: 0.35 };"
+              },
+              "trace": [
+                { "who": "app", "text": "Samples anonymized production tickets matching live language and multi-turn proportions." },
+                { "who": "tool", "text": "Deterministic checks assert zero unauthorized `apply_credit` tool calls across all turns." },
+                { "who": "claude", "text": "Calibrated multilingual rubric evaluates first-contact resolution per slice." },
+                { "who": "system", "text": "Exposes 28% drop on Japanese stack-trace multi-turn tickets previously hidden by English single-turn evals." }
+              ],
+              "result": "good",
+              "verdict": "Matches deployed distribution and layered business outcome checks.",
+              "why": "Stratifying by real language and turn depth plus mixing deterministic credit guards with multi-turn behavioral checks captures the true production distribution and business KPI."
+            },
+            {
+              "text": "Translate the 120 clean single-turn English questions into Spanish and Japanese using Claude and run exact-string match.",
+              "trace": [
+                { "who": "app", "text": "Tests translated single-turn questions with exact string matching." },
+                { "who": "system", "text": "Still misses 4+ turn state drift, messy stack traces, and billing-tool behavior." }
+              ],
+              "result": "bad",
+              "verdict": "Misses multi-turn interaction, real noise, and tool compliance.",
+              "why": "Machine-translated single-turn beta questions do not capture multi-turn conversation degradation, noisy stack traces, or unauthorized credit risk."
+            },
+            {
+              "text": "Drop automated evals and monitor customer CSAT surveys after every weekly deploy.",
+              "trace": [
+                { "who": "user", "text": "Customers experience broken billing credits before CSAT dips days later." },
+                { "who": "system", "text": "No pre-release gate prevents regressions." }
+              ],
+              "result": "bad",
+              "verdict": "Lags behind failures and offers zero pre-release protection.",
+              "why": "Post-hoc CSAT surveys detect damage only after customers are affected and cannot isolate prompt/model regressions before release."
+            },
+            {
+              "text": "Evaluate solely on synthetic 10-turn adversarial stress tests generated by an LLM.",
+              "trace": [
+                { "who": "app", "text": "Runs purely synthetic edge-case conversations." },
+                { "who": "system", "text": "Misrepresents real frequency weights and ignores actual customer formatting patterns." }
+              ],
+              "result": "bad",
+              "verdict": "Synthetic-only suites distort deployed distribution.",
+              "why": "Adversarial synthetic cases supplement real traffic slices but cannot replace stratified sampling from the actual deployed distribution."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Sample across the real deployed distribution (languages, turn depth, input noise) and mix deterministic policy assertions with multi-turn behavioral checks."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why should a prompt edit in one stage be evaluated differently from a model version upgrade?",
+          "a": "A localized prompt edit affects a bounded step and its immediate downstream contract, whereas a model upgrade alters reasoning, tool use, refusals, and latency across the entire end-to-end process."
+        },
+        {
+          "q": "How do asymmetric business error costs change evaluation pass criteria?",
+          "a": "Instead of one symmetric accuracy average, high-consequence errors (like false auto-approvals) get strict upper error bounds while lower-cost errors (like safe human escalations) are traded against throughput targets."
+        },
+        {
+          "q": "What makes a test-methodology mix well-matched to a deployed business process?",
+          "a": "Using deterministic checks for schemas, math, and policy invariants; trajectory/simulation checks for multi-turn tool behavior; and calibrated judges for semantic quality—all stratified over real production traffic slices."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A healthcare prior-authorization workflow has two failure modes: incorrectly auto-approving an ineligible procedure (audit penalty + claim loss) or unnecessarily routing an eligible case to a nurse reviewer (5 minutes of review time). Which evaluation criterion best reflects this business outcome?",
+          "options": [
+            "Maximize overall unweighted accuracy across all prior-authorization decisions",
+            "Enforce a strict ceiling on false auto-approval rate (high precision on approvals) while tracking nurse-routing volume against staffing SLA",
+            "Measure BLEU similarity between Claude's justification and historical nurse notes",
+            "Require 100% deterministic unit-test coverage on the prompt text"
+          ],
+          "answer": 1,
+          "why": "Error costs are highly asymmetric; constraining the false auto-approval rate protects compliance and claim spend while tracking escalation volume ensures operational capacity."
+        },
+        {
+          "q": "An engineering team tweaks the formatting instructions in Step 2 of a 5-step document pipeline, leaving model, tools, and retrieval unchanged. Which evaluation boundary is most appropriate before merging?",
+          "options": [
+            "Skip all evaluations because only formatting text changed",
+            "Re-collect 1,000 fresh human labels across all five steps before running CI",
+            "Only check whether Step 2's response length stayed under 500 tokens",
+            "Run Step 2's regression suite (deterministic schema/format assertions + edge cases) plus a contract check verifying Step 3 consumes the updated output cleanly"
+          ],
+          "answer": 3,
+          "why": "Scoped prompt changes are best validated by testing the modified component thoroughly alongside its downstream integration contract, reserving full human re-labeling for broader shifts."
+        },
+        {
+          "q": "A retail returns agent operates over web chat, email, and voice transcripts. Pre-release evals hit 94% using 100 web-chat prompts, but launch metrics fail because 45% of real volume arrives as noisy speech-to-text transcripts with missing punctuation and multi-item returns. What failed?",
+          "options": [
+            "The evaluation dataset did not cover the deployed distribution across input channels and complexity",
+            "The evaluation suite needed a higher temperature setting",
+            "Deterministic JSON schema checks cannot be used on retail workflows",
+            "The team forgot to run the LLM judge with a 1–10 scale"
+          ],
+          "answer": 0,
+          "why": "Evaluating solely on clean web-chat queries misrepresented the deployed distribution, hiding channel-specific degradation on noisy voice transcripts and multi-item returns."
+        },
+        {
+          "q": "Which test-methodology mix is most efficient and defensible for a contract-intake pipeline that extracts 12 structured fields, verifies vendor status via an API tool, and drafts a 2-paragraph risk summary?",
+          "options": [
+            "LLM-as-judge for all three tasks on 20 golden contracts",
+            "Exact regex string matching for all three tasks including the risk summary",
+            "Deterministic checks for field schemas/formats and tool-call execution, paired with a calibrated groundedness/completeness judge for the risk summary",
+            "Manual QA review of every staging run without automated assertions"
+          ],
+          "answer": 2,
+          "why": "Deterministic assertions handle schemas and tool invocations with zero variance and zero judge token cost, while a calibrated judge evaluates open-ended summary quality and faithfulness."
+        }
+      ]
+    }
+  },
+  {
+    "id": "4.3",
+    "domain": 4,
+    "title": "LLM-as-judge design and bias",
+    "summary": "When automated LLM-as-judge scores diverge from human expert review, the culprit is usually a structural flaw in the judge setup rather than insufficient model intelligence. Architects diagnose four primary failure modes—position bias, verbosity bias, self-preference bias, and judge drift—and correct them using order randomization, anchored binary or low-point rubrics, cross-family or evidence-locked judging, and pinned calibration anchors.",
+    "keyPoints": [
+      "Mitigate **position bias** in pairwise A/B comparisons by running every pair in both orders (`(A, B)` and `(B, A)`), discarding or flagging order-inconsistent ties rather than averaging blindly.",
+      "Eliminate **verbosity bias** (rewarding padded or overly long responses) by replacing vague 'helpfulness' prompts with explicit atomic criteria, requiring concise evidence checks, and penalizing unsupported filler.",
+      "Neutralize **self-preference bias** (a judge favoring outputs from its own model family/style) by using a judge from a different model family or stripping stylistic freedom via strict fact-by-fact rubric verification against ground truth.",
+      "Prevent **judge drift** (scores shifting silently over time) by pinning the judge's exact model snapshot ID, versioning the judge prompt/schema, and running a fixed human-labeled calibration anchor set on every eval run.",
+      "Require the judge's structured `tool_use` schema to emit step-by-step `reasoning` (and cited evidence spans) *before* the categorical/boolean `verdict`, and track agreement via Cohen's kappa, precision, and recall."
+    ],
+    "traps": [
+      {
+        "wrong": "Run pairwise A/B evaluations with the baseline always in Slot A and the new candidate always in Slot B.",
+        "why": "Position bias systematically favors either the first or second slot, fabricating fake win rates or hiding real improvements."
+      },
+      {
+        "wrong": "Switch from a 1–5 scale to a 1–100 numerical score to make an uncalibrated judge more 'precise'.",
+        "why": "Wider unanchored numeric scales amplify noise and judge drift; tight binary or 3–4 level behaviorally anchored rubrics align much more closely with human raters."
+      },
+      {
+        "wrong": "Use an unpinned model alias (e.g., `-latest`) for the CI judge so evaluation quality upgrades automatically.",
+        "why": "Silent judge updates change scoring strictness mid-project, creating **judge drift** that makes historical trend comparisons invalid."
+      },
+      {
+        "wrong": "Ask the judge to output `score` first and `explanation` second in JSON to save tokens when parsing.",
+        "why": "Emitting the verdict first causes post-hoc rationalization; generating `reasoning` before `verdict` grounds the judgment in rubric evidence."
+      }
+    ],
+    "rule": "Treat an LLM-as-judge like a calibrated measuring instrument: lock its snapshot ID, randomize pairwise positions, score atomic anchored criteria rather than length or style, and verify agreement against human anchors continuously.",
+    "scenarios": [
+      "Pairwise Model Comparison Harness",
+      "Automated Policy Rubric Scorer",
+      "Longitudinal CI Quality Benchmark"
+    ],
+    "examTip": "Match the exact symptom to its bias: Slot A/B flips when swapped -> **position bias**; longer/fluffier answers win -> **verbosity bias**; model rates its own family higher -> **self-preference**; scores shift without app changes -> **judge drift**.",
+    "study": {
+      "plain": "Using an LLM to grade another LLM is like asking a critic to judge an essay contest. Without guardrails, critics have habits: they might favor whichever essay they read first, mistake a three-page ramble for deeper insight, prefer writers who share their own phrasing style, or grade harsher this month than last month. Fixing an AI judge means designing the scoring sheet and test order to cancel those quirks out.",
+      "analogy": "Calibrating an LLM-as-judge is like blind-tasting espresso: you use numbered identical cups in randomized order (no position or brand/self-preference bias), score specific criteria like crema and bitterness instead of cup volume (no verbosity bias), and keep a reference benchmark roast on the table each week so your palate does not drift.",
+      "diagram": {
+        "type": "hub",
+        "title": "Four LLM-as-judge biases and architectural corrections",
+        "center": {
+          "label": "Judge-Human Divergence",
+          "note": "Low kappa / FPR-FNR mismatch"
+        },
+        "spokes": [
+          {
+            "label": "Position Bias",
+            "note": "Swap (A,B) & (B,A); require order-consistent win"
+          },
+          {
+            "label": "Verbosity Bias",
+            "note": "Atomic criteria, claim checks & length neutrality"
+          },
+          {
+            "label": "Self-Preference",
+            "note": "Cross-family judge or strict reference-grounded rubric"
+          },
+          {
+            "label": "Judge Drift",
+            "note": "Pin judge snapshot ID + run human anchor calibration set"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Diagnosing position, verbosity, and self-preference biases",
+          "body": "**Pairwise and rubric judges systematically diverge from human reviewers whenever presentation order, response length, or stylistic familiarity leaks into the score.**\n\nThree structural biases account for most judge-human disagreement:\n\n- **Position bias**: In A/B comparisons, judges frequently favor Candidate A (primacy) or Candidate B (recency) on close calls. **Fix**: Evaluate every pair twice—`(A, B)` and `(B, A)`—and count a win only when both orders agree; treat flips as ties.\n- **Verbosity bias**: Judges equate longer, bullet-heavy, confident prose with thoroughness even when extra words add fluff or errors. **Fix**: Decompose grading into atomic pass/fail criteria (e.g., 'states exact deadline', 'includes no unsupported claim'), instruct the judge to ignore length/formatting polish, and penalize unnecessary padding.\n- **Self-preference bias**: A model family rates its own outputs higher than equally accurate outputs from another model because it recognizes its own phrasing patterns. **Fix**: Use an independent cross-family judge or anchor scoring strictly to deterministic reference facts/claims rather than stylistic preference."
+        },
+        {
+          "h": "Preventing judge drift across releases",
+          "body": "**Even a well-calibrated rubric degrades over time if the underlying judge model updates silently or calibration anchors are never re-checked.**\n\n**Judge drift** appears when CI pass rates suddenly jump or drop despite zero changes to the application prompt or code, or when a rubric calibrated six months ago diverges from current human audits.\n\nPrevent drift with three controls:\n1. **Pin exact judge model versions** (never point CI evaluation harnesses at floating `-latest` aliases).\n2. **Version-control the judge prompt, tool schema, and few-shot anchors** alongside application code.\n3. **Run a fixed 50–100 case human-labeled calibration anchor slice** on every evaluation run and alert if Cohen's kappa, precision, or recall drops below threshold."
+        },
+        {
+          "h": "Designing rubrics that agree with human experts",
+          "body": "**High judge-human agreement comes from narrow anchored scales, reasoning-before-verdict schemas, and iterative disagreement auditing.**\n\nReplace open-ended 1–10 ratings with:\n- **Binary pass/fail or 3–4 level anchored scales** where every level has explicit inclusion/exclusion rules and concrete boundary examples.\n- **Structured `tool_use` output** placing `evidence_spans` and `reasoning` before `verdict` so the model must verify rubric conditions before committing.\n- **Disagreement error analysis**: Inspect false-positive and false-negative disagreements against 2+ human raters (measuring inter-annotator agreement first—if humans disagree, fix the rubric before blaming the judge)."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Adding 'Be objective and do not favor longer answers' to a judge prompt eliminates verbosity bias.",
+          "fact": "Admonitions alone rarely overcome verbosity bias; you must decompose the rubric into atomic factual/policy checks and score against explicit criteria rather than holistic helpfulness."
+        },
+        {
+          "myth": "Using the smartest flagship model from the same provider as your generator always makes the best judge.",
+          "fact": "Same-family judges can exhibit self-preference bias when comparing models across providers or prompt styles; cross-family judging or strict reference-anchored decomposition is needed for fair comparisons."
+        },
+        {
+          "myth": "Once an LLM-as-judge passes calibration during initial launch, it never needs re-checking.",
+          "fact": "Model deprecation, rubric edits, and shifting production input distributions cause judge drift unless a fixed human-labeled anchor set is monitored continuously."
+        }
+      ],
+      "scenario": {
+        "title": "The A/B winner that humans rejected",
+        "story": "A legal-tech team evaluated a concise new system prompt (Config B) against their existing verbose prompt (Config A) using a pairwise Claude judge. The judge reported Config B won only 24% of cases, nearly killing the optimization. Curious because customer beta users liked Config B, the lead architect audited 60 judged pairs against blind human lawyer ratings.\n\nThe audit uncovered two compounding judge flaws. First, Config A was always placed in Slot A and Config B in Slot B; when the architect reversed the slots to `(B, A)`, Config B's win rate jumped from 24% to 61%, proving strong **position bias**. Second, Config A averaged 420 words with repetitive disclaimers while Config B averaged 140 crisp words—and the holistic 'which answer is more thorough?' rubric rewarded Config A's length (**verbosity bias**).\n\nThe team rebuilt the evaluator using bidirectional position swapping (`(A, B)` and `(B, A)` requiring consistent wins), replaced the holistic comparison with a binary checklist of atomic legal accuracy and citation checks plus a conciseness check, pinned the judge snapshot ID, and validated Cohen's kappa >= 0.84 against a 60-case human anchor set before resuming experiments."
+      },
+      "example": {
+        "title": "Position-swapped pairwise judge with consistency gating",
+        "lang": "python",
+        "code": "def judge_pair_debiased(query: str, resp_a: str, resp_b: str, run_judge_fn) -> str:\n    \"\"\"Eliminate position bias by requiring consistent win across both slot orders.\"\"\"\n    # Pass 1: A in Slot 1, B in Slot 2\n    first_order = run_judge_fn(query=query, first=resp_a, second=resp_b)\n    # Pass 2: B in Slot 1, A in Slot 2\n    swapped_order = run_judge_fn(query=query, first=resp_b, second=resp_a)\n\n    # Map swapped choice back to A vs B\n    pick_pass1 = {\"FIRST\": \"A\", \"SECOND\": \"B\", \"TIE\": \"TIE\"}[first_order[\"winner\"]]\n    pick_pass2 = {\"FIRST\": \"B\", \"SECOND\": \"A\", \"TIE\": \"TIE\"}[swapped_order[\"winner\"]]\n\n    if pick_pass1 == pick_pass2:\n        return pick_pass1  # Consistent A, B, or TIE\n    return \"TIE_ORDER_INCONSISTENT\"",
+        "variants": {
+          "csharp": "public static string JudgePairDebiased(string query, string respA, string respB, Func<string, string, string, string> runJudge)\n{\n    string p1 = runJudge(query, respA, respB) switch { \"FIRST\" => \"A\", \"SECOND\" => \"B\", _ => \"TIE\" };\n    string p2 = runJudge(query, respB, respA) switch { \"FIRST\" => \"B\", \"SECOND\" => \"A\", _ => \"TIE\" };\n    return p1 == p2 ? p1 : \"TIE_ORDER_INCONSISTENT\";\n}",
+          "typescript": "export function judgePairDebiased(\n  query: string,\n  respA: string,\n  respB: string,\n  runJudge: (q: string, first: string, second: string) => \"FIRST\" | \"SECOND\" | \"TIE\"\n): \"A\" | \"B\" | \"TIE\" | \"TIE_ORDER_INCONSISTENT\" {\n  const map1 = { FIRST: \"A\", SECOND: \"B\", TIE: \"TIE\" } as const;\n  const map2 = { FIRST: \"B\", SECOND: \"A\", TIE: \"TIE\" } as const;\n  const p1 = map1[runJudge(query, respA, respB)];\n  const p2 = map2[runJudge(query, respB, respA)];\n  return p1 === p2 ? p1 : \"TIE_ORDER_INCONSISTENT\";\n}"
+        },
+        "notes": [
+          "Running both `(A, B)` and `(B, A)` doubles pairwise judge calls but eliminates primacy/recency position bias completely.",
+          "Flagging order-flipped pairs as `TIE_ORDER_INCONSISTENT` surfaces genuine close calls for human inspection instead of fabricating artificial winners.",
+          "Pair this swap logic with atomic anchored criteria inside `run_judge_fn` so verbosity bias does not skew both passes simultaneously."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Pairwise Model Comparison Harness",
+          "title": "Automated A/B scorer contradicts blind human preference",
+          "context": "An architect is comparing a concise prompt variant (B) against a verbose legacy prompt (A) on customer troubleshooting replies. Automated pairwise judging shows A wins 76% of cases, yet blind human QA engineers rate B equal or better in 80% of the same cases. Logs show A was always passed as `Response 1` and averaged twice the word count of B.",
+          "question": "Which redesign corrects both biases causing the automated judge to disagree with humans?",
+          "options": [
+            {
+              "text": "Keep `Response 1 = A` and `Response 2 = B`, but expand the judge scale from binary win/loss to 1–10.",
+              "trace": [
+                { "who": "app", "text": "Scores fixed-order pairs on a 1–10 scale." },
+                { "who": "claude", "text": "Continues favoring Slot 1 and longer responses with noisy 8/10 vs 6/10 gaps." },
+                { "who": "system", "text": "Agreement with human QA remains poor." }
+              ],
+              "result": "bad",
+              "verdict": "Retains both position and verbosity biases.",
+              "why": "Changing the numeric scale neither swaps presentation order nor removes the judge's preference for longer replies."
+            },
+            {
+              "text": "Run bidirectional position swapping (`(A, B)` and `(B, A)` requiring consistent agreement) and replace the holistic preference prompt with an anchored checklist of factual steps and unnecessary-verbosity penalties.",
+              "lang": "python",
+              "code": "winner = judge_pair_debiased(ticket, resp_a, resp_b, atomic_rubric_judge)\n# Checklist: [correct_root_cause, valid_cmd_syntax, no_unsupported_claims, concise]",
+              "variants": {
+                "csharp": "var winner = JudgePairDebiased(ticket, respA, respB, AtomicRubricJudge);",
+                "typescript": "const winner = judgePairDebiased(ticket, respA, respB, atomicRubricJudge);"
+              },
+              "trace": [
+                { "who": "app", "text": "Evaluates every ticket in both `(A, B)` and `(B, A)` orders using atomic factual criteria." },
+                { "who": "claude", "text": "Emits `reasoning` checking root-cause accuracy and filler before picking winner." },
+                { "who": "system", "text": "Order-flipped cases become ties; judge-human Cohen's kappa rises from 0.28 to 0.86." }
+              ],
+              "result": "good",
+              "verdict": "Eliminates position bias and neutralizes verbosity preference.",
+              "why": "Bidirectional swapping removes slot order effects while atomic factual criteria anchored against human QA eliminate rewards for padded prose."
+            },
+            {
+              "text": "Truncate Response A at 150 words mid-sentence before passing it to the judge.",
+              "trace": [
+                { "who": "app", "text": "Chops off the second half of Response A." },
+                { "who": "system", "text": "Artificially breaks A's troubleshooting steps and invalidates the comparison." }
+              ],
+              "result": "bad",
+              "verdict": "Corrupts candidate outputs instead of fixing the rubric.",
+              "why": "Truncating outputs mid-answer destroys valid information in A rather than measuring correctness fairly across differing lengths."
+            },
+            {
+              "text": "Have the generator model itself pick which of its two outputs it prefers.",
+              "trace": [
+                { "who": "claude", "text": "Still favors Slot 1 and longer verbose completions." },
+                { "who": "system", "text": "Adds self-preference risk without addressing order or length bias." }
+              ],
+              "result": "bad",
+              "verdict": "Amplifies bias with self-preference.",
+              "why": "Self-judging retains position and verbosity biases while introducing self-preference."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Pair bidirectional position swapping with atomic, length-neutral rubrics to align pairwise judges with human review."
+        },
+        {
+          "scenario": "Longitudinal CI Quality Benchmark",
+          "title": "CI pass rate jumps 14% overnight with zero code changes",
+          "context": "A platform team runs a nightly rubric judge in CI. Yesterday the release branch scored 81%; today the exact same commit jumped to 95% with zero changes to prompts, retrieval, or application code. Investigation shows the eval runner uses an unpinned floating model alias for the judge and does not track score agreement on a fixed human anchor set.",
+          "question": "What bias occurred and what fix stabilizes the evaluation pipeline?",
+          "options": [
+            {
+              "text": "Position bias occurred; switch from rubric scoring to pairwise comparison.",
+              "trace": [
+                { "who": "app", "text": "Rewrites single-output rubric to pairwise A/B without pinning judge." },
+                { "who": "system", "text": "Historical longitudinal scores remain unanchored and incomparable." }
+              ],
+              "result": "bad",
+              "verdict": "Misidentifies judge drift as position bias.",
+              "why": "Single-output rubric jumps with unchanged code indicate judge drift from an updated judge model or calibration shift, not A/B slot ordering."
+            },
+            {
+              "text": "Verbosity bias occurred; instruct the production app to double response length.",
+              "trace": [
+                { "who": "app", "text": "Changes production prompts to pad answers." },
+                { "who": "system", "text": "Degrades user experience and raises latency/cost without fixing CI stability." }
+              ],
+              "result": "bad",
+              "verdict": "Wrong diagnosis and harms production quality.",
+              "why": "The commit under test did not change, so altering production verbosity misses the floating judge drift completely."
+            },
+            {
+              "text": "Judge drift occurred; pin the judge to an immutable dated model snapshot ID, run a fixed human-labeled calibration anchor set on every CI run, and alert whenever judge-human agreement shifts.",
+              "trace": [
+                { "who": "app", "text": "Pins judge config to exact dated model ID and adds 80-case human-labeled anchor set." },
+                { "who": "tool", "text": "CI verifies judge precision/recall and Cohen's kappa on the anchor set before grading the candidate commit." },
+                { "who": "system", "text": "Longitudinal scores stabilize at 81% with repeatable +/-0.5% tolerance." }
+              ],
+              "result": "good",
+              "verdict": "Pins judge snapshot and monitors calibration anchors against drift.",
+              "why": "Pinning an immutable judge model version prevents silent backend changes, while gating on a human-labeled anchor set detects any rubric or threshold drift immediately."
+            },
+            {
+              "text": "Self-preference bias occurred; raise the CI release gate from 80% to 95% to match the new baseline.",
+              "trace": [
+                { "who": "app", "text": "Bumps threshold arbitrarily to 95%." },
+                { "who": "system", "text": "Masks why scoring shifted and fails to detect future uncalibrated changes." }
+              ],
+              "result": "bad",
+              "verdict": "Adjusting thresholds blindly hides drift instead of controlling it.",
+              "why": "Moving the threshold without pinning the judge or validating against human labels leaves the harness uncalibrated."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Eliminate judge drift by pinning immutable judge model snapshots and verifying calibration anchors on every evaluation run."
+        }
+      ],
+      "checks": [
+        {
+          "q": "How do you detect and cancel position bias in pairwise LLM-as-judge evaluations?",
+          "a": "Evaluate every pair in both `(A, B)` and `(B, A)` orderings and accept a win only when both directions choose the same candidate, marking inconsistent flips as ties."
+        },
+        {
+          "q": "When comparing responses generated by two different model families, what creates self-preference bias and how is it mitigated?",
+          "a": "A judge favors outputs from its own model family due to shared phrasing patterns; mitigate it with a cross-family judge or strict atomic fact-checking against explicit reference criteria."
+        },
+        {
+          "q": "Why should CI evaluation harnesses pin a specific judge model snapshot instead of using a floating latest alias?",
+          "a": "Floating aliases introduce silent judge drift when the underlying model updates, invalidating historical baselines and causing false passes or false failures."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A team uses Claude Opus as a pairwise judge to compare answers generated by Claude Sonnet vs an open-weight model. Human reviewers score both models equally accurate, yet the judge favors Sonnet 72% of the time even after position swapping and length normalization. Which bias is most likely responsible?",
+          "options": [
+            "Judge drift from an expired prompt cache",
+            "Position bias favoring Slot A",
+            "Self-preference bias toward outputs from the same model family",
+            "Verbosity bias rewarding extra bullet points"
+          ],
+          "answer": 2,
+          "why": "Because position swapping and length normalization were already applied and accuracy was equal, systematic preference for the judge's own model family points to self-preference bias."
+        },
+        {
+          "q": "Which rubric change most effectively mitigates verbosity bias in an LLM-as-judge?",
+          "options": [
+            "Decompose grading into atomic, behaviorally anchored pass/fail criteria that verify required facts and explicitly penalize unsupported filler",
+            "Change the scoring prompt from 'Rate 1–10' to 'Rate 1–100 with decimals'",
+            "Add a single sentence saying 'Try not to reward long answers' while keeping an open-ended helpfulness prompt",
+            "Move the verdict field before the reasoning field in the JSON schema"
+          ],
+          "answer": 0,
+          "why": "Atomic anchored criteria tie the score to concrete factual requirements rather than prose volume, whereas wider unanchored scales and brief admonitions leave verbosity bias intact."
+        },
+        {
+          "q": "An LLM-as-judge schema emits `{\"passed\": true, \"reasoning\": \"...\"}`. Human auditors find the judge frequently defends wrong `passed: true` verdicts with strained rationales. What schema adjustment addresses this?",
+          "options": [
+            "Remove the `reasoning` field completely to save output tokens",
+            "Increase `temperature` to 1.0 for more creative reasoning",
+            "Switch from `tool_use` structured output to free-text markdown",
+            "Order `evidence_spans` and `reasoning` before `passed` in the tool schema so evaluation precedes verdict commitment"
+          ],
+          "answer": 3,
+          "why": "Autoregressive generation conditions later fields on earlier ones; placing `reasoning` before `passed` forces the judge to examine rubric evidence before committing to a verdict."
+        },
+        {
+          "q": "Six months after deploying an evaluation harness, human QA spots a 12% drop in precision against policy rules even though the automated judge still reports 93% pass rates. The judge model alias was unpinned and calibration was never re-checked after launch. What phenomenon occurred?",
+          "options": [
+            "Over-fitting of deterministic unit tests",
+            "Judge drift requiring a pinned snapshot ID and recurring anchor-set calibration",
+            "Position bias in single-response grading",
+            "Rate-limit retry duplication"
+          ],
+          "answer": 1,
+          "why": "Silent evolution in the unpinned judge model and unmonitored alignment over time caused judge drift, which is prevented by version pinning and ongoing human-anchor calibration."
+        }
+      ]
+    }
+  },
+  {
+    "id": "4.4",
+    "domain": 4,
+    "title": "Experimental design for configuration comparison",
+    "summary": "Comparing two prompt or model configurations under a fixed sample and cost budget requires isolating the true configuration delta from case difficulty and stochastic run-to-run variance. Architects use paired comparisons on the exact same stratified test cases, replicate multiple trials per case (`pass@k` vs `pass^k`), control confounding variables, and size `N × K` within budget using cost-saving tools like the Message Batches API.",
+    "keyPoints": [
+      "Always use a **paired experimental design**: run Config A and Config B on the exact same stratified cases (and locked retrieval/tool snapshots) so between-case difficulty variance cancels out.",
+      "Separate **configuration effect** from **run-to-run variance** by running multiple independent trials (`K` trials per case) when model/agent non-determinism is significant, computing per-case win rates and paired statistical tests.",
+      "Distinguish `pass@k` (succeeds in at least 1 of `k` tries—capability ceiling) from `pass^k` (succeeds across all `k` tries—production reliability) when comparing stochastic agents.",
+      "Allocate a fixed evaluation budget (`2 × N × K` runs) intentionally: shrink `N` via stratified sampling on high-signal/boundary strata so you can afford `K >= 3–5` trials per case rather than `K = 1` over noisy unrepeated runs.",
+      "Change **one controlled factor at a time** (prompt vs model tier vs retrieval `top_k`) and use the **Message Batches API** (50% cost discount) for offline comparisons when latency is non-blocking."
+    ],
+    "traps": [
+      {
+        "wrong": "Test Config A on 200 Monday production logs and Config B on 200 Tuesday production logs with 1 trial each to double sample diversity.",
+        "why": "Unpaired samples confound configuration differences with day-to-day traffic difficulty; paired comparison on identical cases eliminates between-case variance."
+      },
+      {
+        "wrong": "Run 1 trial per case on 500 cases when the agent exhibits +/-15% run-to-run pass variance across identical prompts.",
+        "why": "With `K = 1`, noisy individual cases look like configuration wins or losses; without repeated trials per case, you cannot separate real signal from stochastic jitter."
+      },
+      {
+        "wrong": "Compare a new system prompt + upgraded model + expanded `top_k=10` retrieval together in one experiment and attribute the score gain to the prompt.",
+        "why": "Varying multiple factors simultaneously confounds attribution, making it impossible to know which change helped, hurt, or wasted budget."
+      },
+      {
+        "wrong": "Report only `pass@5` as proof a financial workflow agent is ready to replace a baseline.",
+        "why": "`pass@5` measures whether the agent can get lucky once in five tries, hiding inconsistency; production reliability requires high `pass^k` or per-case consistency."
+      }
+    ],
+    "rule": "Use paired, single-factor comparisons on identical frozen inputs with enough repeated trials per case (`K`) to separate configuration delta from run-to-run variance within your token budget.",
+    "scenarios": [
+      "Prompt Variant A/B Under Fixed Budget",
+      "Stochastic Multi-Turn Agent Benchmarking",
+      "Retrieval vs Model Isolation Study"
+    ],
+    "examTip": "When budget is constrained and run-to-run variance exists, prefer **paired trials on the same stratified cases with `K >= 3` replicates** (and Batch API for 50% offline savings) over `K = 1` on a larger unpaired sample.",
+    "study": {
+      "plain": "Suppose you want to know whether new running shoes make a sprinter faster. Testing Shoe A on a windy uphill track once and Shoe B on a flat indoor track once tells you nothing—the track difference overwhelms the shoe difference. You test both shoes on the same athlete on the same track multiple times each. In AI evaluation, running Config A and Config B on the exact same frozen test cases multiple times gives you a clean, interpretable answer even on a tight budget.",
+      "analogy": "Paired multi-trial testing is like A/B testing two coffee grinders using the exact same bag of beans (`paired cases`), pulling three espresso shots per grinder (`K` trials) to ignore random tamp variation, and changing only the grinder—not the water temperature at the same time.",
+      "diagram": {
+        "type": "compare",
+        "title": "Confounded experiment vs interpretable paired multi-trial design",
+        "left": {
+          "title": "Uninterpretable Comparison",
+          "items": [
+            "Unpaired case sets (Mon vs Tue logs)",
+            "K = 1 trial per case (noise = signal)",
+            "Live un-mocked retrieval mutates mid-test",
+            "Prompt + model + top-k changed together",
+            "Unbounded synchronous spend blows budget"
+          ]
+        },
+        "right": {
+          "title": "Interpretable Paired Design",
+          "items": [
+            "Exact same N stratified cases for A and B",
+            "K >= 3 trials/case separates variance from delta",
+            "Frozen tool snapshots & fixed retrieval context",
+            "Single-factor isolation (ceteris paribus)",
+            "Sized N × K × 2 via Batch API (50% off)"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "Why paired comparisons beat larger independent samples",
+          "body": "**Evaluating Config A and Config B on the identical set of cases eliminates case-to-case difficulty variance and dramatically improves statistical power per dollar.**\n\nIn most Claude workloads, variation *between* test cases (easy FAQ vs messy multi-page PDF) is far larger than the real difference between two candidate prompts (e.g., +4% improvement). If Config A and Config B run on different random subsets, between-case noise swamps the treatment effect.\n\nA **paired design** computes the per-case difference `delta_i = score_B(case_i) - score_A(case_i)` on identical inputs—including **frozen retrieved chunks and deterministic tool fixtures**—so easy/hard case variation cancels out cleanly."
+        },
+        {
+          "h": "Separating configuration effect from run-to-run variance",
+          "body": "**Multiple trials per case (`K`) quantify stochastic jitter and distinguish true configuration gains from lucky single runs.**\n\nAgents with multi-turn tool loops, non-zero temperature, or dynamic reasoning paths exhibit **run-to-run variance**: the same prompt on the same case can succeed in 3 of 5 runs and fail in 2. Running `K = 1` cannot tell a +5% real improvement apart from +/-10% random noise.\n\nSizing `K` under a fixed budget (`2 × N × K` invocations):\n- Estimate baseline per-case trial variance on a small pilot (e.g., 15 cases × 5 trials).\n- If outputs are near-deterministic (single-turn `temperature=0` extraction), `K = 1–2` suffices and you can spend budget on broader `N`.\n- If outcomes fluctuate across trials (multi-step agents), trade total `N` down via **stratified sampling** of decisive/boundary cases so you can afford `K = 3–5` trials per case, reporting mean paired delta, per-case confidence intervals, `pass@k`, and `pass^k`."
+        },
+        {
+          "h": "Budgeting, confound control, and cost levers",
+          "body": "**Isolating one variable per experiment and leveraging offline Batch execution stretches a constrained evaluation budget twice as far.**\n\nKeep results interpretable without overspending:\n- **Single-variable isolation**: Change only the prompt, or only the model tier, or only retrieval depth per comparison; use a sequential or factorial matrix if multiple factors must be tuned.\n- **Sequential / early stopping on clear losers**: Run stratified boundary subsets first; if Config B fails a hard safety/schema floor by a wide margin at 30% spend, abort early.\n- **Message Batches API**: Offline evaluation comparisons rarely need real-time synchronous latency; batching delivers 50% lower token pricing, doubling `N × K` inside the same dollar cap."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Doubling total test cases with `K = 1` always beats running `K = 3` trials on a smaller paired set.",
+          "fact": "When individual agent runs are stochastic, `K = 1` mixes run-to-run noise with case effects; replicating `K` trials per paired case directly estimates within-case variance and sharpens the paired mean."
+        },
+        {
+          "myth": "Setting `temperature=0` guarantees zero run-to-run variance in tool-using agents.",
+          "fact": "External tool response timing, live search drift, non-deterministic tie-breaking, and multi-turn branching still introduce variance; freezing tool mocks and running multiple trials remains necessary."
+        },
+        {
+          "myth": "If `pass@3` is 96% for Config B vs 88% for Config A, Config B is more reliable in production.",
+          "fact": "`pass@3` only measures whether at least 1 of 3 tries worked; reliability in single-shot production requires comparing single-trial mean or `pass^3` (all 3 tries succeed)."
+        }
+      ],
+      "scenario": {
+        "title": "How a $60 budget settled a noisy agent prompt debate",
+        "story": "An engineering team had a $60 evaluation budget to decide between Prompt A (current production) and Prompt B (revised tool-routing rules) for a multi-step SQL analytics agent. Initially they planned to run Prompt A on 300 historic queries and Prompt B on 300 newer queries (`K = 1` via synchronous calls). On a quick dry run, the same query succeeded or failed inconsistently across runs (`+/-14%` variance), and live warehouse tables kept updating between A and B runs.\n\nThe staff architect stopped the unpaired run and redesigned the experiment within the same $60 ceiling. First, she froze a deterministic warehouse snapshot and selected a **paired** stratified sample of `N = 60` representative queries (heavy on multi-join ambiguity where the old prompt struggled). Second, she allocated `K = 4` trials per query (`2 × 60 × 4 = 480` runs) and submitted them via the **Message Batches API** for 50% cost reduction, staying comfortably under $50.\n\nThe paired multi-trial results were unambiguous: Prompt B improved mean per-query pass rate by `+9.2%` (95% CI `[+4.8%, +13.6%]`) and lifted `pass^4` consistency from 58% to 77%, giving the team statistical confidence to ship without exceeding budget."
+      },
+      "example": {
+        "title": "Paired multi-trial A/B analyzer separating delta from run-to-run variance",
+        "lang": "python",
+        "code": "import math\n\ndef analyze_paired_trials(cases: list[dict]) -> dict:\n    \"\"\"Each case holds paired trial lists: {'id': ..., 'a_scores': [0/1...], 'b_scores': [0/1...]}.\"\"\"\n    deltas = []\n    pass_all_a = pass_all_b = 0\n\n    for c in cases:\n        mean_a = sum(c[\"a_scores\"]) / len(c[\"a_scores\"])\n        mean_b = sum(c[\"b_scores\"]) / len(c[\"b_scores\"])\n        deltas.append(mean_b - mean_a)\n        pass_all_a += int(all(s == 1 for s in c[\"a_scores\"]))\n        pass_all_b += int(all(s == 1 for s in c[\"b_scores\"]))\n\n    n = len(deltas)\n    mean_delta = sum(deltas) / n\n    var = sum((d - mean_delta) ** 2 for d in deltas) / max(n - 1, 1)\n    se = math.sqrt(var / n)\n    ci95 = (round(mean_delta - 1.96 * se, 4), round(mean_delta + 1.96 * se, 4))\n\n    return {\n        \"n_cases\": n,\n        \"trials_per_case\": len(cases[0][\"a_scores\"]),\n        \"mean_paired_delta\": round(mean_delta, 4),\n        \"ci95\": ci95,\n        \"pass_all_k_a\": round(pass_all_a / n, 3),\n        \"pass_all_k_b\": round(pass_all_b / n, 3),\n    }",
+        "variants": {
+          "csharp": "public static object AnalyzePairedTrials(List<(double[] A, double[] B)> cases)\n{\n    var deltas = cases.Select(c => c.B.Average() - c.A.Average()).ToArray();\n    int n = deltas.Length;\n    double mean = deltas.Average();\n    double var = deltas.Sum(d => Math.Pow(d - mean, 2)) / Math.Max(n - 1, 1);\n    double se = Math.Sqrt(var / n);\n    double passAllA = (double)cases.Count(c => c.A.All(x => x == 1)) / n;\n    double passAllB = (double)cases.Count(c => c.B.All(x => x == 1)) / n;\n    return new { n, meanDelta = Math.Round(mean, 4), ciLow = Math.Round(mean - 1.96 * se, 4), ciHigh = Math.Round(mean + 1.96 * se, 4), passAllA, passAllB };\n}",
+          "typescript": "export function analyzePairedTrials(cases: Array<{ aScores: number[]; bScores: number[] }>) {\n  const deltas = cases.map((c) => c.bScores.reduce((x, y) => x + y, 0) / c.bScores.length - c.aScores.reduce((x, y) => x + y, 0) / c.aScores.length);\n  const n = deltas.length;\n  const meanDelta = deltas.reduce((x, y) => x + y, 0) / n;\n  const variance = deltas.reduce((acc, d) => acc + (d - meanDelta) ** 2, 0) / Math.max(n - 1, 1);\n  const se = Math.sqrt(variance / n);\n  const passAllA = cases.filter((c) => c.aScores.every((s) => s === 1)).length / n;\n  const passAllB = cases.filter((c) => c.bScores.every((s) => s === 1)).length / n;\n  return { nCases: n, meanDelta: +meanDelta.toFixed(4), ci95: [+(meanDelta - 1.96 * se).toFixed(4), +(meanDelta + 1.96 * se).toFixed(4)], passAllA, passAllB };\n}"
+        },
+        "notes": [
+          "Computing `mean_b - mean_a` *per case* removes between-case difficulty variation before calculating standard error `se`.",
+          "Averaging `K` trials per case shrinks stochastic noise in each `delta_i` by `1 / K` compared to single-trial evaluation.",
+          "Tracking `pass_all_k` (`pass^k`) alongside mean delta verifies whether Config B improved run-to-run consistency, not just peak luck."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Prompt Variant A/B Under Fixed Budget",
+          "title": "Sizing N and K within a $45 cap for a stochastic agent",
+          "context": "A team has a $45 API budget (~450 agent runs at real-time pricing, or ~900 runs via the Message Batches API) to compare Prompt A vs Prompt B on a multi-step tool-calling workflow. Pilot tests show individual queries have ~12% run-to-run pass variance even on identical inputs.",
+          "question": "Which experimental design gives the cleanest, budget-compliant comparison?",
+          "options": [
+            {
+              "text": "Run 225 random queries on Prompt A and 225 different random queries on Prompt B with 1 trial each synchronously.",
+              "trace": [
+                { "who": "app", "text": "Executes 450 unpaired real-time runs across 225+225 queries." },
+                { "who": "system", "text": "Between-query difficulty differences and 12% single-trial noise leave 95% CI spanning -6% to +11% (inconclusive)." }
+              ],
+              "result": "bad",
+              "verdict": "Wastes budget on unpaired variance and K=1 noise.",
+              "why": "Unpaired queries introduce huge case-difficulty noise, and `K = 1` cannot distinguish stochastic variance from prompt effect."
+            },
+            {
+              "text": "Run 10 queries × 22 trials each synchronously, ignoring long-tail categories.",
+              "trace": [
+                { "who": "app", "text": "Over-replicates just 10 cases." },
+                { "who": "system", "text": "Tiny `N = 10` cannot generalize to production diversity despite low within-case error." }
+              ],
+              "result": "bad",
+              "verdict": "Too few distinct cases (`N=10`) to generalize.",
+              "why": "Over-investing in `K = 22` on only 10 cases leaves massive sampling error across the broader task distribution."
+            },
+            {
+              "text": "Run Prompt A only on `temperature=0` and Prompt B on `temperature=0.5`, testing 200 paired cases once.",
+              "trace": [
+                { "who": "app", "text": "Confounders prompt change with temperature change and uses `K = 1`." },
+                { "who": "system", "text": "Cannot attribute any observed difference to the prompt." }
+              ],
+              "result": "bad",
+              "verdict": "Confounds prompt delta with temperature change.",
+              "why": "Changing temperature alongside prompt makes attribution impossible, and `K = 1` still ignores agent variance."
+            },
+            {
+              "text": "Select a stratified paired set of N = 90 frozen cases, run K = 5 trials per case per config (900 total runs) using the offline Message Batches API (single-turn eval harness / mocked tool replay) within the $45 cap, and analyze paired per-case deltas plus `pass^5`.",
+              "lang": "python",
+              "code": "N, K = 90, 5  # 2 * 90 * 5 = 900 batch runs (~$45 at 50% batch discount)\nreport = analyze_paired_trials(paired_batch_results)\nassert report[\"ci95\"][0] > 0 and report[\"pass_all_k_b\"] >= report[\"pass_all_k_a\"]",
+              "variants": {
+                "csharp": "var report = AnalyzePairedTrials(pairedBatchResults); // N=90, K=5 via Batch API",
+                "typescript": "const report = analyzePairedTrials(pairedBatchResults); // N=90, K=5 via Batch API"
+              },
+              "trace": [
+                { "who": "app", "text": "Submits paired 90-case × 5-trial batch jobs for Config A and Config B on identical frozen tool snapshots." },
+                { "who": "tool", "text": "Batch API completes 900 runs at 50% discount (~$45 total)." },
+                { "who": "system", "text": "Paired CI and `pass^5` cleanly separate Prompt B's +7.5% gain from trial noise." }
+              ],
+              "result": "good",
+              "verdict": "Balances paired N, replicated K, frozen inputs, and Batch budget.",
+              "why": "Pairing `N = 90` cases eliminates case-difficulty variance, `K = 5` trials isolate stochastic noise, and Batch pricing doubles sample capacity inside the $45 budget."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Pair stratified cases, replicate `K` trials per case to measure variance, and use Batch pricing on offline comparisons to double statistical power."
+        },
+        {
+          "scenario": "Retrieval vs Model Isolation Study",
+          "title": "Confounded benchmark hides which change caused the gain",
+          "context": "An engineer wants to prove that switching from Claude Haiku to Claude Sonnet improves contract clause extraction accuracy. In the benchmark report, Config B scored +11% higher—but Config B also increased RAG `top_k` from 4 to 10, used a rewritten system prompt, and ran against Tuesday's live search index while Config A ran Monday against an earlier index snapshot.",
+          "question": "What experimental redesign yields an interpretable comparison of the model upgrade?",
+          "options": [
+            {
+              "text": "Hold the system prompt, `top_k=4`, and a frozen retrieved-chunk snapshot constant across both models on the identical paired case set with repeated trials.",
+              "trace": [
+                { "who": "app", "text": "Freezes Monday's retrieved chunks and identical prompt/schema for both Haiku and Sonnet." },
+                { "who": "claude", "text": "Runs 3 paired trials per model on the exact same 80 contracts." },
+                { "who": "system", "text": "Reveals Sonnet adds only +2% over Haiku; +9% of the earlier jump actually came from `top_k=10`." }
+              ],
+              "result": "good",
+              "verdict": "Isolates the model effect cleanly via single-factor pairing.",
+              "why": "Freezing the prompt, `top_k`, and retrieved chunk snapshot ensures the measured paired delta reflects only the model difference."
+            },
+            {
+              "text": "Keep all four changes bundled in Config B and run 1,000 more queries to increase sample size.",
+              "trace": [
+                { "who": "app", "text": "Scales confounded experiment to 1,000 queries." },
+                { "who": "system", "text": "Precisely estimates the combined bundle, still unable to separate model cost from `top_k` or prompt value." }
+              ],
+              "result": "bad",
+              "verdict": "Larger sample size cannot fix confounded variables.",
+              "why": "Increasing `N` reduces random error, not experimental confounding; you still cannot tell whether paying for Sonnet was necessary."
+            },
+            {
+              "text": "Run Haiku with `top_k=10` and Sonnet with `top_k=4` to equalize total cost.",
+              "trace": [
+                { "who": "app", "text": "Alters retrieval depth asymmetrically between models." },
+                { "who": "system", "text": "Introduces a new confound comparing different context inputs." }
+              ],
+              "result": "bad",
+              "verdict": "Introduces asymmetric retrieval confounding.",
+              "why": "Giving Haiku more retrieved documents than Sonnet measures different context availability rather than model capability (unless explicitly designed as an end-to-end cost-matched system comparison after isolating components)."
+            },
+            {
+              "text": "Switch the evaluator from deterministic ground-truth matching to an uncalibrated LLM judge.",
+              "trace": [
+                { "who": "app", "text": "Replaces ground-truth checks with an uncalibrated judge." },
+                { "who": "system", "text": "Adds measurement error on top of experimental confounding." }
+              ],
+              "result": "bad",
+              "verdict": "Worsens measurement reliability without fixing confounds.",
+              "why": "Changing the scorer does not untangle simultaneous changes to model, prompt, and live retrieval index."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Isolate one configuration variable at a time over identical frozen retrieval/tool snapshots before paying for an expensive model upgrade."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why does a paired design outperform running Config A and Config B on separate random samples?",
+          "a": "Between-case difficulty variance cancels out when both configurations run on identical frozen cases, yielding narrower confidence intervals with fewer total calls."
+        },
+        {
+          "q": "When is `pass^k` a better decision metric than `pass@k`?",
+          "a": "Use `pass^k` when evaluating production reliability for single-execution workflows where the agent must succeed consistently every time, rather than succeeding at least once across `k` retries."
+        },
+        {
+          "q": "Why must retrieved chunks or tool outputs be frozen during a prompt or model A/B experiment?",
+          "a": "If live retrieval or external tools change between runs, performance differences reflect data drift or backend flakiness rather than the prompt or model configuration."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An architect compares Prompt X and Prompt Y on a complex coding agent whose baseline success fluctuates by +/-15% across repeated runs of the same task. With a budget for 400 total runs, which allocation yields the most interpretable comparison?",
+          "options": [
+            "200 unpaired tasks for X (1 trial each) and 200 different tasks for Y (1 trial each)",
+            "100 paired tasks with K = 2 trials each for X and Y, or 50 paired tasks with K = 4 trials each on stratified boundary tasks",
+            "400 tasks on X with 1 trial and 0 on Y, comparing against last quarter's average",
+            "10 paired tasks with K = 20 trials each using live un-mocked web search"
+          ],
+          "answer": 1,
+          "why": "Paired tasks remove between-task difficulty noise, and running multiple trials (`K = 2–4`) per task separates configuration effect from +/-15% run-to-run variance without collapsing `N` to 10."
+        },
+        {
+          "q": "A team reports `pass@5 = 97%` for a new agent prompt and recommends replacing production. On closer inspection, single-trial success is 68% and `pass^5` is 16%. What does this indicate?",
+          "options": [
+            "The prompt is deterministic and ready for high-stakes single-shot production",
+            "The evaluation judge suffers from position bias",
+            "The agent can solve tasks eventually with retries (`pass@5`) but has severe run-to-run inconsistency (`pass^5`), making single-shot reliability poor",
+            "Prompt caching is disabled in the test runner"
+          ],
+          "answer": 2,
+          "why": "A large gap between `pass@5` (at least 1/5 succeeds) and `pass^5` (all 5/5 succeed) exposes high stochastic variance where production users running once will fail ~32% of the time."
+        },
+        {
+          "q": "Which factor is most likely to invalidate an offline prompt comparison even when both prompts use identical test inputs?",
+          "options": [
+            "Using the Message Batches API instead of synchronous calls",
+            "Using `temperature=0` on both configurations",
+            "Reporting per-stratum deltas alongside the overall paired mean",
+            "Allowing live vector-database retrieval to execute independently during A and B runs while index updates occur"
+          ],
+          "answer": 3,
+          "why": "Live index updates alter the context supplied to A vs B, confounding prompt differences with retrieval differences; freeze retrieved context snapshots for prompt comparisons."
+        },
+        {
+          "q": "Under a strict dollar cap, why can shifting offline configuration experiments from synchronous API calls to the Message Batches API improve statistical power?",
+          "options": [
+            "The 50% Batch discount allows running twice as many paired cases or trials per case within the exact same dollar budget",
+            "Batch requests execute with zero stochasticity regardless of model",
+            "Batch responses bypass output token counting",
+            "Batch requests automatically run multi-turn MCP tool loops server-side"
+          ],
+          "answer": 0,
+          "why": "The Message Batches API reduces token pricing by 50% for async workloads (within a 24h window and single-turn payloads), letting teams double `N × K` under a fixed budget."
+        }
+      ]
+    }
+  },
+  {
+    "id": "4.5",
+    "domain": 4,
+    "title": "Root-cause isolation from logs and traces",
+    "summary": "When a production Claude system misbehaves, applying a prompt patch to a retrieval miss or upgrading the model for a silent tool error wastes weeks and leaves the defect intact. Architects inspect structured OpenTelemetry spans, retrieval payloads, tool responses, and `stop_reason` logs to isolate the failure among five distinct root causes—prompt failure, retrieval failure, hallucination, tool/subagent error, and model mismatch—before prescribing the targeted fix.",
+    "keyPoints": [
+      "Follow a deterministic trace-triage order: inspect **tool/subagent spans** first, then **retrieved context spans**, then **prompt-to-context fidelity (prompt failure vs hallucination)**, and finally **model capability/effort fit**.",
+      "Diagnose a **tool or subagent error** when logs show HTTP/timeout failures, missing `isError` flags, silent empty arrays masking upstream 503s, truncated payloads, or a coordinator omitting parent context when spawning a subagent.",
+      "Diagnose a **retrieval failure** when tools succeeded (`200 OK`) and Claude followed instructions faithfully, yet the ground-truth passage was never present in the retrieved `context` chunks (e.g., bad chunking, missing metadata filter, stale index).",
+      "Separate **prompt failure** (instructions were ambiguous, contradictory, or lacked edge-case/format rules so Claude followed a flawed spec) from **hallucination** (evidence was present or clearly absent, instructions forbade guessing, yet Claude fabricated claims/citations anyway).",
+      "Diagnose **model mismatch** only after verifying healthy tools, context, and unambiguous prompts—when logs show the selected tier or reasoning effort cannot execute the required multi-constraint logic or synthesis depth."
+    ],
+    "traps": [
+      {
+        "wrong": "Rewrite the system prompt with stronger wording ('Be 100% accurate!') whenever Claude gives a wrong answer on a RAG query.",
+        "why": "If the retriever never returned the relevant paragraph (a retrieval failure), stronger prompt wording cannot conjure missing facts—it may even worsen hallucination."
+      },
+      {
+        "wrong": "Upgrade from Sonnet to Opus immediately when an agent returns incomplete answers after a subagent timeout.",
+        "why": "Model tier cannot fix a **tool/subagent error** where a subagent silently swallowed a 504 timeout and returned `{}` without structured error propagation."
+      },
+      {
+        "wrong": "Label every wrong output where the model made a reasonable guess under an underspecified prompt as a 'model hallucination'.",
+        "why": "If the prompt forgot to define fallback behavior or allowed open extrapolation when data was missing, the root cause is a **prompt failure** (underspecification), fixed by clarifying rules and adding abstention criteria."
+      },
+      {
+        "wrong": "Inspect only the final assistant text in application logs when debugging multi-agent failures.",
+        "why": "Without per-turn `messages`, `tool_use`/`tool_result` spans, retrieved document IDs, and `stop_reason` traces, all five root causes look identical in the final user message."
+      }
+    ],
+    "rule": "Never tune a prompt or upgrade a model until trace inspection proves the right tools ran cleanly and the right evidence actually entered the context window.",
+    "scenarios": [
+      "RAG Policy Bot Trace Audit",
+      "Multi-Agent Subagent Failure Triage",
+      "Tier & Reasoning Effort Escalation Debug"
+    ],
+    "examTip": "Read the trace evidence line by line: empty/missing facts inside `retrieved_chunks` -> **retrieval failure**; silent `{}` or missing `isError`/context in `tool_result` -> **tool/subagent error**; fact absent + unprompted invention despite abstention rule -> **hallucination**; literal adherence to vague prompt -> **prompt failure**; clean context + clear prompt + reasoning collapse -> **model mismatch**.",
+    "study": {
+      "plain": "When a dish comes out of a restaurant kitchen tasting wrong, you do not automatically fire the chef. First you check if the supplier delivered spoiled ingredients (tool error), whether the pantry even stocked the spice (retrieval failure), whether the written recipe omitted salt (prompt failure), whether the cook guessed an ingredient off-menu (hallucination), or whether the station needed a master pastry chef instead of a prep cook (model mismatch).",
+      "analogy": "Trace root-cause isolation works like network packet troubleshooting from Layer 1 upward: confirm the link and API calls returned clean data (tools), verify the payload arrived at the host (retrieval), inspect the firewall/routing rules (prompt), check for forged packets (hallucination), and only then upgrade router hardware (model mismatch).",
+      "diagram": {
+        "type": "flow",
+        "title": "Five-way root-cause isolation tree from logs and traces",
+        "steps": [
+          {
+            "label": "1. Tool & Subagent Spans",
+            "note": "Check errors, silent empty returns, truncated args, lost handoff state",
+            "kind": "tool"
+          },
+          {
+            "label": "2. Retrieved Context Span",
+            "note": "Verify ground-truth evidence actually entered input context",
+            "kind": "step"
+          },
+          {
+            "label": "3. Prompt Spec Audit",
+            "note": "Check missing constraints, conflicting rules, or missing abstention",
+            "kind": "decision"
+          },
+          {
+            "label": "4. Hallucination Check",
+            "note": "Fact contradicted/absent despite clear abstention & evidence",
+            "kind": "decision"
+          },
+          {
+            "label": "5. Model Mismatch",
+            "note": "Healthy inputs + clear prompt, but tier/effort fails complex reasoning",
+            "kind": "end"
+          }
+        ],
+        "loop": {
+          "from": 4,
+          "to": 0,
+          "label": "Apply targeted fix & re-run trace regression"
+        }
+      },
+      "sections": [
+        {
+          "h": "Distinguishing tool/subagent errors and retrieval failures first",
+          "body": "**Data-pipeline failures (tool errors and retrieval misses) account for the majority of 'model mistakes' and must be ruled out before touching prompts or model tiers.**\n\nInspect upstream spans first:\n- **Tool or subagent error**: Look for non-200 status codes swallowed into empty arrays (`[]`), missing `isError: true` metadata on MCP responses, `stop_reason: \"max_tokens\"` truncating JSON arguments mid-call, or a coordinator invoking a subagent via `Task` without passing prior findings in its prompt (remember subagents have isolated context).\n- **Retrieval failure**: The retrieval tool returned `200 OK` with chunks, so no exception was logged—but reading the `retrieved_chunks` span shows the target paragraph was never fetched. Common culprits: top-`k` too small, metadata filters excluding active regions/dates, PDF tables split across chunk boundaries, or stale embeddings."
+        },
+        {
+          "h": "Separating prompt failures from hallucinations",
+          "body": "**A prompt failure occurs when Claude obeys an incomplete or ambiguous specification; a hallucination occurs when Claude contradicts or invents beyond explicit evidence and clear abstention rules.**\n\nCompare the system prompt + context directly against the model's completion:\n- **Prompt failure**: The prompt says 'Summarize key terms' without defining date normalization, fallback behavior when fields are absent, or JSON nullability—so Claude infers a default or formats inconsistently. **Fix**: Add explicit rules, nullable schemas, abstention instructions, or 2–3 targeted few-shot examples.\n- **Hallucination**: The context explicitly lacks Clause 14 (or states `$250`), the prompt explicitly instructs 'State `not_found` if absent and cite only retrieved IDs,' yet Claude invents `$500` or cites `DOC-99`. **Fix**: Enforce structured citation-span extraction, deterministic citation ID verification, or higher groundedness constraints."
+        },
+        {
+          "h": "Identifying genuine model mismatch",
+          "body": "**Diagnose model mismatch only when trace inspection proves tools succeeded, retrieval supplied complete facts, and prompts were unambiguous—yet the model still drops constraints.**\n\nSymptoms of **model mismatch** in logs:\n- A fast/lightweight tier (e.g., Haiku) handles single-criterion triage well but consistently breaks down when asked to reconcile 6 interacting policy clauses across 3 documents in one pass.\n- Thinking tokens are disabled or set to minimal effort on deep multi-step planning or code-dependency tracing.\n\n**Fix**: Upgrade that specific step to a higher capability tier (e.g., Sonnet/Opus), allocate native adaptive/extended thinking effort, or decompose the monolithic call into smaller sequential/subagent steps."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If the retrieval tool returned `200 OK` and 5 documents, retrieval succeeded and the error must be in Claude.",
+          "fact": "A `200 OK` search response with 5 irrelevant or stale chunks is still a retrieval failure; you must inspect the actual retrieved chunk text in the trace."
+        },
+        {
+          "myth": "Adding `isError: true` fixes tool failures automatically without changing subagent or coordinator logic.",
+          "fact": "Structured error flags are necessary so the coordinator knows an access failure happened vs a valid empty search result, enabling retry or partial-coverage reporting."
+        },
+        {
+          "myth": "Switching from Sonnet to Opus is the fastest way to cure hallucinations.",
+          "fact": "If retrieval omitted the source document or the prompt lacked explicit abstention rules and citation-span schemas, even Opus can guess under pressure."
+        }
+      ],
+      "scenario": {
+        "title": "Tracing the 'hallucinating' compliance bot back to two silent upstream bugs",
+        "story": "A financial advisory firm logged complaints that their Claude compliance assistant occasionally gave outdated 2024 tax thresholds and failed to apply client residency exemptions. On-call engineers assumed a model hallucination and spent three days rewriting system prompt warnings—and even tested upgrading from Sonnet to Opus—with zero improvement.\n\nWhen the principal architect pulled full OpenTelemetry trace spans for five failing requests, two non-prompt causes jumped out immediately. On three traces, `retrieve_tax_rules` returned `200 OK` with 5 chunks—all from `year: 2024` because the vector query passed `year` as an optional boost rather than a strict `year == 2026` metadata filter (**retrieval failure**). On the other two traces, the coordinator delegated exemption verification to `residency_subagent`, which hit an upstream CRM timeout and caught the exception by returning `{\"exemptions\": []}` with `isError: false`—causing the coordinator to treat a failed lookup as 'zero exemptions' (**tool/subagent error**).\n\nThe fixes required zero prompt tuning on Sonnet: enforcing a hard `year == 2026` pre-filter plus contextual chunk headers in the retriever, and updating the MCP/subagent contract to return `isError: true` with `errorCategory: \"transient\"` so the coordinator retries or reports an unavailable source instead of assuming zero exemptions."
+      },
+      "example": {
+        "title": "Trace log snippet isolating a silent tool error vs retrieval miss",
+        "lang": "json",
+        "code": "{\n  \"trace_id\": \"tr_9f41c2\",\n  \"turn_1\": {\n    \"tool_use\": { \"name\": \"search_policy\", \"input\": { \"query\": \"EU data residency\", \"top_k\": 4 } },\n    \"tool_result\": {\n      \"status\": 200,\n      \"isError\": false,\n      \"chunks\": [\n        { \"id\": \"pol-102\", \"region\": \"US\", \"text\": \"US customer backups remain in us-east-1.\" },\n        { \"id\": \"pol-108\", \"region\": \"US\", \"text\": \"US audit logs retained 7 years.\" }\n      ]\n    },\n    \"diagnosis_hint\": \"RETRIEVAL_FAILURE: status=200 but metadata filter omitted region=EU; EU chunk never entered context.\"\n  },\n  \"turn_2\": {\n    \"tool_use\": { \"name\": \"check_account_flags\", \"input\": { \"account_id\": \"acct_771\" } },\n    \"tool_result\": {\n      \"status\": 200,\n      \"isError\": false,\n      \"body\": { \"flags\": [], \"note\": \"upstream_timeout_fallback\" }\n    },\n    \"diagnosis_hint\": \"TOOL_ERROR: tool masked upstream timeout as valid empty list with isError=false.\"\n  }\n}",
+        "notes": [
+          "In `turn_1`, HTTP 200 masks a retrieval failure: missing `region: EU` metadata filtering kept EU rules out of Claude's context.",
+          "In `turn_2`, masking an `upstream_timeout_fallback` inside `isError: false` causes Claude to treat missing data as 'no flags present'.",
+          "Inspecting full `tool_result` payloads in traces isolates both root causes before wasting cycles on prompt rewrites."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Agent Subagent Failure Triage",
+          "title": "Coordinator skips required verification step after subagent call",
+          "context": "A travel-refund orchestrator handles complex cancellations. Trace logs show: (1) `user` asks to refund booking `BK-404` due to airline weather cancellation; (2) `orchestrator` calls `get_booking` which returns `{\"fare_class\": \"basic\", \"airline_cancel\": true}`; (3) `orchestrator` spawns `policy_subagent` with prompt `\"Check refund eligibility for booking BK-404\"` (without passing `airline_cancel: true` or giving `policy_subagent` access to `get_booking`); (4) `policy_subagent` replies `\"Basic fares are non-refundable\"` and the customer is wrongly denied.",
+          "question": "What is the root cause in the trace and the corrective action?",
+          "options": [
+            {
+              "text": "Hallucination; tell `policy_subagent` in its system prompt never to guess fare rules.",
+              "trace": [
+                { "who": "app", "text": "Adds anti-hallucination prose to `policy_subagent`." },
+                { "who": "claude", "text": "`policy_subagent` still lacks `airline_cancel: true` because it has isolated context." },
+                { "who": "system", "text": "Continues wrongly denying weather-cancelled basic fares." }
+              ],
+              "result": "bad",
+              "verdict": "Misattributes subagent context isolation to hallucination.",
+              "why": "`policy_subagent` correctly stated the general basic-fare rule; it was never given the `airline_cancel: true` fact from step 2."
+            },
+            {
+              "text": "Tool/subagent boundary error (incomplete context passing across isolated subagent context); update the orchestrator's delegation contract to pass structured prior findings (`fare_class`, `airline_cancel`) explicitly into `policy_subagent`'s prompt.",
+              "trace": [
+                { "who": "app", "text": "Orchestrator injects structured JSON `{fare_class: 'basic', airline_cancel: true}` in `Task` prompt." },
+                { "who": "claude", "text": "`policy_subagent` applies the airline-initiated cancellation exception accurately." },
+                { "who": "system", "text": "Full refund approved deterministically with zero model upgrade needed." }
+              ],
+              "result": "good",
+              "verdict": "Fixes isolated subagent context handoff directly.",
+              "why": "Subagents start with isolated context and no parent conversation history; passing structured findings explicitly resolves the missing-exception error."
+            },
+            {
+              "text": "Model mismatch; upgrade `policy_subagent` from Sonnet to Opus with max thinking effort.",
+              "trace": [
+                { "who": "claude", "text": "Opus still never receives `airline_cancel: true` in its prompt." },
+                { "who": "system", "text": "Pays 5x more per call while still denying the refund." }
+              ],
+              "result": "bad",
+              "verdict": "Higher intelligence cannot read omitted context.",
+              "why": "No model tier can infer a boolean flag stored only in the parent orchestrator's message history."
+            },
+            {
+              "text": "Retrieval failure; increase vector search `top_k` from 5 to 20 inside the orchestrator.",
+              "trace": [
+                { "who": "tool", "text": "Loads 20 policy chunks into the orchestrator, not into `policy_subagent`." },
+                { "who": "system", "text": "`policy_subagent` still misses `airline_cancel: true`." }
+              ],
+              "result": "bad",
+              "verdict": "Bloats orchestrator context without fixing subagent handoff.",
+              "why": "The booking status came from `get_booking` in the parent, not from a vector search miss."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Inspect subagent `Task` payloads in traces: isolated subagents only know what the orchestrator explicitly passes in their prompt."
+        },
+        {
+          "scenario": "Tier & Reasoning Effort Escalation Debug",
+          "title": "Isolating a trace failure across prompt, retrieval, and model",
+          "context": "A security engineering assistant analyzes 4-file pull requests to detect cross-file authorization bypasses. Trace inspection shows: (1) all 4 full files loaded cleanly into context with zero tool errors; (2) the system prompt provides explicit criteria, 2 cross-file few-shot examples, and a strict `tool_use` finding schema; (3) Claude Haiku (no thinking) repeatedly flags single-file syntax cleanly but misses multi-hop auth bypasses spanning `routes.ts -> middleware.ts -> policy.ts`.",
+          "question": "Which root cause does this trace isolate, and what corrective action fixes it?",
+          "options": [
+            {
+              "text": "Retrieval failure; switch from full-file loading to smaller 256-token vector chunks.",
+              "trace": [
+                { "who": "tool", "text": "Splits 4 complete files into fragmented 256-token chunks." },
+                { "who": "system", "text": "Breaks cross-file call tracing further." }
+              ],
+              "result": "bad",
+              "verdict": "Worsens cross-file visibility when full files already fit.",
+              "why": "All 4 files were already present in context; chunking would discard file continuity."
+            },
+            {
+              "text": "Prompt failure; remove the few-shot examples and ask Haiku to 'think very carefully'.",
+              "trace": [
+                { "who": "claude", "text": "Haiku without reasoning capability/tier headroom still drops 3-hop invariants." },
+                { "who": "system", "text": "Cross-file detection degrades further without examples." }
+              ],
+              "result": "bad",
+              "verdict": "Prompt tweaks cannot overcome tier reasoning limits.",
+              "why": "The prompt already had explicit criteria and few-shot examples; removing examples weakens grounding."
+            },
+            {
+              "text": "Model mismatch; route the cross-file security pass to Sonnet/Opus with allocated reasoning/thinking effort (keeping Haiku only for fast single-file lint triage).",
+              "trace": [
+                { "who": "app", "text": "Keeps Haiku for fast per-file checks, routes cross-file pass to Sonnet with thinking enabled." },
+                { "who": "claude", "text": "Traces `routes.ts -> middleware.ts -> policy.ts` bypass chain accurately." },
+                { "who": "system", "text": "Cross-file recall jumps from 42% to 93% within budget." }
+              ],
+              "result": "good",
+              "verdict": "Matches model capability and thinking effort to multi-hop synthesis.",
+              "why": "Once traces confirm clean tools, complete context, and explicit prompts, missed multi-hop reasoning points directly to model tier/effort mismatch."
+            },
+            {
+              "text": "Tool error; add an idempotency key to the read-only file loader.",
+              "trace": [
+                { "who": "tool", "text": "Read-only file loading already succeeded cleanly." },
+                { "who": "system", "text": "Zero effect on cross-file authorization analysis." }
+              ],
+              "result": "bad",
+              "verdict": "Irrelevant control on healthy read-only tools.",
+              "why": "File loading succeeded with zero errors; idempotency applies to side-effecting retries, not read analysis."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Only escalate model tier or thinking effort after traces verify that tools, context completeness, and prompt specifications are already healthy."
+        }
+      ],
+      "checks": [
+        {
+          "q": "In trace logs, what distinguishes a `retrieval failure` from a `hallucination`?",
+          "a": "In a `retrieval failure`, the ground-truth evidence never appeared in the `retrieved_chunks` span; in a `hallucination`, the evidence (or clear absence requiring abstention) was visible in context yet the model fabricated contrary claims."
+        },
+        {
+          "q": "Why should tool/subagent error spans be checked before auditing the system prompt?",
+          "a": "Silent upstream errors (such as timeouts returned as empty arrays with `isError: false` or omitted subagent handoff data) distort model behavior downstream regardless of prompt quality."
+        },
+        {
+          "q": "What trace evidence confirms a `model mismatch` rather than a `prompt failure`?",
+          "a": "All required context entered cleanly, tools succeeded, and the prompt already has clear criteria and few-shot examples, yet the lightweight tier or low effort setting fails multi-constraint reasoning."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "In a RAG system trace, `retrieve_kb` returned HTTP 200 with 6 chunks from a 2023 archive while the active 2026 policy document existed in the store without a date metadata filter. Claude summarized the 2023 chunks accurately as instructed. What is the root cause?",
+          "options": [
+            "Retrieval failure (missing freshness/date filter in retrieval)",
+            "Model mismatch requiring Opus",
+            "Hallucination",
+            "Prompt failure in the tone instructions"
+          ],
+          "answer": 0,
+          "why": "Claude faithfully summarized what entered its context; the failure occurred because the retriever fetched stale 2023 chunks instead of filtering for active 2026 policy."
+        },
+        {
+          "q": "Logs from a customer support agent show `lookup_order` timed out against the warehouse API, caught the exception, and returned `{\"orders\": []}` with `isError: false`. Claude then told the customer 'You have no orders on file.' How should you classify and fix this?",
+          "options": [
+            "Prompt failure; add an instruction telling Claude to double-check orders",
+            "Hallucination; switch to `temperature=0`",
+            "Retrieval failure; increase vector `top_k`",
+            "Tool error; return `isError: true` with `errorCategory: \"transient\"` and retryable metadata so the agent retries or escalates instead of treating failure as empty"
+          ],
+          "answer": 3,
+          "why": "Swallowing a timeout as a valid empty array masks an access failure as 'zero results'; structured `isError` reporting enables proper retry or graceful fallback."
+        },
+        {
+          "q": "A trace reveals that the retrieved context explicitly states `'Warranty period: 12 months'`, and the system prompt states `'Quote only exact figures from the provided context; do not infer.'` Yet Claude replied `'Warranty period: 24 months.'` Which root cause is shown?",
+          "options": [
+            "Tool timeout error",
+            "Hallucination",
+            "Retrieval metadata filter mismatch",
+            "Prompt underspecification"
+          ],
+          "answer": 1,
+          "why": "The exact figure (`12 months`) was present in context and the prompt explicitly forbade inference, yet the model fabricated `24 months`—a classic groundedness hallucination."
+        },
+        {
+          "q": "A structured extraction trace shows `document_text` contains `'Net total: TBD'` and the system prompt failed to specify how to handle non-numeric pending values or define `total` as nullable in the `tool_use` JSON schema. Claude invented `0.00` to satisfy the required number field. What is the primary root cause?",
+          "options": [
+            "Subagent crash recovery failure",
+            "Model tier mismatch",
+            "Prompt and schema specification failure (required non-nullable field forced fabrication)",
+            "Latency SLA timeout"
+          ],
+          "answer": 2,
+          "why": "Forcing a required numeric field without a nullable option or explicit `'TBD'` handling instruction corners the model into fabricating `0.00`."
+        }
+      ]
+    }
+  },
+  {
+    "id": "4.6",
+    "domain": 4,
+    "title": "Cost and latency optimization",
+    "summary": "Blindly cutting model tier or max tokens can shatter a system's quality floor while leaving the true cost or latency bottleneck untouched. Architects dissect token and timing telemetry—input vs output tokens, `cache_read_input_tokens` vs `cache_creation_input_tokens`, TTFT, serial tool-round trips, and thinking budgets—to target the dominant concentration point while verifying the quality floor holds on held-out evals.",
+    "keyPoints": [
+      "Always inspect **cache hit rates** (`cache_read_input_tokens / (input_tokens + cache_creation_input_tokens + cache_read_input_tokens)`): low hit rates usually trace back to dynamic timestamps, user IDs, or retrieved context placed *before* the `cache_control` breakpoint.",
+      "Identify whether cost is concentrated in **uncached input tokens** (huge prompts, bloated MCP tool catalogs, unpruned multi-turn tool outputs), **output/thinking tokens** (5x higher per-token price than input), or **model over-provisioning** (using Opus for simple routing/extraction).",
+      "Identify whether latency is concentrated in **TTFT** (huge uncached prompt prefill), **output token generation** (linear in generated tokens + thinking budget), or **serial network/tool round-trips** (sequential `tool_use` turns that could run in parallel).",
+      "Apply high-leverage optimizations **gated by your quality floor**: prefix stabilization + prompt caching, parallel tool execution, response shaping/pruning, tiered model routing (Haiku for triage/classify, Sonnet/Opus for complex synthesis), adaptive effort tuning, and Message Batches API (50% discount) for async workloads.",
+      "Never ship a cost or latency optimization without re-running the segmented regression suite to verify the stated quality floor remains intact."
+    ],
+    "traps": [
+      {
+        "wrong": "Embed `current_timestamp` and `request_id` at line 1 of the system prompt and set `cache_control: {\"type\": \"ephemeral\"}` at the end of the system prompt.",
+        "why": "Prompt caching uses exact prefix matching; changing a single token at the top invalidates the entire cache prefix on every call, triggering `cache_creation` write fees with 0% cache hits."
+      },
+      {
+        "wrong": "Swap an entire complex synthesis workflow from Sonnet to Haiku without tiered routing or eval checks to cut bills by 70%.",
+        "why": "Global downgrades frequently violate the quality floor on hard multi-step strata; route only eligible simple steps to Haiku or reduce unnecessary context/output waste first."
+      },
+      {
+        "wrong": "Focus exclusively on shrinking a 400-token system prompt when telemetry shows 85% of latency and spend comes from 6 sequential unpruned tool-result turns totaling 45,000 tokens.",
+        "why": "Optimizing a tiny fraction of tokens misses the dominant bottleneck (unpruned tool outputs and serial round trips)."
+      },
+      {
+        "wrong": "Use streaming (`stream=true`) expecting it to reduce total end-to-end token cost or total batch completion time.",
+        "why": "Streaming improves **perceived TTFT** for interactive UIs, not token spend or total completion latency of an asynchronous pipeline."
+      }
+    ],
+    "rule": "Read the telemetry breakdown first—fix cache-prefix invalidation, output/thinking bloat, serial tool turns, and model over-tiering where spend or latency actually concentrates—and validate every change against your quality floor.",
+    "scenarios": [
+      "Broken Cache Prefix Diagnosis",
+      "Multi-Turn Agent Latency & Spend Triage",
+      "Tiered Model Routing Under Quality Floor"
+    ],
+    "examTip": "Look at the numbers in telemetry: zero `cache_read` + high `cache_creation` -> dynamic token before `cache_control` breakpoint; high serial turn count -> parallelize independent `tool_use` calls; huge `output_tokens`/thinking on simple queries -> tune effort/schema brevity or route simple traffic to Haiku.",
+    "study": {
+      "plain": "Trying to cut AI costs by guessing is like trying to lower your utility bill by unplugging a phone charger while leaving all the windows open with the air conditioner running. Telemetry tells you exactly where tokens and seconds go: whether you keep paying to re-read the same prompt because a timestamp broke your cache, whether Claude is writing novels when you need JSON, or whether five slow tool calls are waiting in single file instead of running at once.",
+      "analogy": "Telemetry-driven optimization is like tuning a commercial kitchen: pre-prepping static ingredients (prompt caching) saves wait time on every order, firing appetizers and sides simultaneously (parallel tool calls) cuts ticket latency, and having line cooks handle simple salads while the head chef handles complex sauces (tiered routing) lowers cost without hurting food quality.",
+      "diagram": {
+        "type": "compare",
+        "title": "Telemetry signatures and targeted optimizations",
+        "left": {
+          "title": "Cost Drivers & Fixes",
+          "items": [
+            "Low cache hit rate -> Move dynamic vars after cache_control",
+            "Bloated tool results -> Trim payloads & prune old turns",
+            "Over-tiered simple calls -> Route triage/extract to Haiku",
+            "Verbose prose/thinking -> Constrain schema & effort level",
+            "Async workloads on live API -> Message Batches API (-50%)"
+          ]
+        },
+        "right": {
+          "title": "Latency Drivers & Fixes",
+          "items": [
+            "High TTFT -> Prompt caching cuts prefill latency",
+            "Serial tool turns -> Emit parallel tool_use in 1 turn",
+            "Slow generation -> Trim output tokens & cap thinking effort",
+            "Sync waiting on UI -> Stream responses for fast TTFT",
+            "Unbounded loops -> Cap turns & enforce early tool exit"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "Reading cache hit rates and token telemetry",
+          "body": "**Cache efficiency and input/output ratios immediately reveal whether a workload is paying full price for repeatable context.**\n\nInspect `usage` fields on Messages API responses:\n- **`cache_read_input_tokens` vs `cache_creation_input_tokens` vs `input_tokens`**: Healthy repeated workflows achieve 80–95% cache read share on shared tools, system prompts, and static reference docs. If `cache_creation_input_tokens` equals your prompt size on *every* call and `cache_read_input_tokens` is 0, a dynamic token (timestamp, session UUID, per-user RAG snippet) sits *before* your `cache_control` breakpoint—or traffic rate is lower than the cache TTL (5 min default; 1 hour extended TTL where supported).\n- **Output and thinking token share**: Because output tokens cost ~5x input tokens (and extended thinking counts as output tokens), verbose explanations or high `thinking` budgets on trivial tasks often dominate total spend even when input prompts look modest."
+        },
+        {
+          "h": "Eliminating latency bottlenecks in agent loops",
+          "body": "**End-to-end agent latency is usually governed by serial round-trip count and generated output length rather than raw single-call inference speed.**\n\nBreak latency into three parts:\n1. **Prefill / TTFT**: Grows with uncached input size; fixed by moving stable tools + instructions + shared docs behind `cache_control` breakpoints.\n2. **Generation time**: Scales linearly with output + thinking tokens; fixed by structured concise schemas, dropping redundant prose, and lowering reasoning effort on straightforward steps.\n3. **Round-trip orchestration**: An agent making 5 sequential `tool_use` turns incurs 5 full LLM prefill+decode cycles plus 5 network hops. Instructing/designing the coordinator to emit independent read tool calls in parallel (`1` turn instead of `4`), returning trimmed tool payloads, and scoping tool definitions to only relevant tools slashes both latency and cumulative context growth."
+        },
+        {
+          "h": "Protecting the quality floor with tiered routing and batching",
+          "body": "**Optimizations are valid only when verified against segmented quality floors on held-out evaluations.**\n\nHigh-impact architectural levers:\n- **Model cascade / tiered routing**: Use a fast, inexpensive tier (Haiku) for deterministic-adjacent classification, routing, or simple extraction, escalating only complex/ambiguous items to Sonnet/Opus.\n- **Prompt & tool pruning**: Strip 40 unused JSON fields from ERP `tool_result` responses down to the 5 needed fields before appending to `messages`.\n- **Batch processing**: Shift overnight reports, bulk document indexing, and non-blocking evaluations to the **Message Batches API** for a flat 50% cost reduction.\n- **Quality-floor verification**: Re-run segmented evals (including `p95` latency and minority categories) after every optimization—if a minority high-stakes segment dips below floor, revert or tighten routing criteria."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Adding `cache_control` anywhere in the request automatically caches the system prompt and tool schemas.",
+          "fact": "Prompt caching matches strictly from the start of the prefix (`tools` -> `system` -> `messages`); any dynamic variable placed before the breakpoint busts the cache on every call."
+        },
+        {
+          "myth": "Shorter input prompts always save more money than constraining output tokens.",
+          "fact": "Output tokens (including thinking tokens) are billed at ~5x the per-token rate of input tokens (and ~50x `cache_read` tokens), so cutting unnecessary verbosity or excessive thinking effort often yields larger savings and faster latency."
+        },
+        {
+          "myth": "Switching every call to Haiku is safe as long as average latency improves.",
+          "fact": "Cost and latency optimizations are constrained by the stated quality floor; violating accuracy or groundedness on complex segments disqualifies the optimization."
+        }
+      ],
+      "scenario": {
+        "title": "Fixing a 0% cache hit rate and 11-second support loop",
+        "story": "A SaaS company's billing-support agent cost $0.14 per conversation with a `p95` latency of 11.4 seconds—nearly double their $0.07 / 6s SLA ceiling. Before downgrading models, the architect analyzed 24 hours of API telemetry.\n\nTwo anomalies stood out immediately. First, despite configuring `cache_control` on an 18,000-token system prompt + policy manual, `cache_read_input_tokens` was **0** across 99% of calls because the request builder interpolated `Current UTC time: {iso_now}` and `Customer ID: {cust_id}` at the very top of the system prompt, busting the prefix on every turn. Second, for every ticket the agent executed 4 sequential `tool_use` turns (`get_customer`, then `get_invoices`, then `get_usage`, then `get_credit_rules`), each returning bloated 6,000-token JSON objects that accumulated across turns.\n\nThe architect moved dynamic customer/timestamp context into the final user message *after* the `cache_control` breakpoint, trimmed tool responses in a `PostToolUse` normalizer from 6,000 tokens to 450 relevant tokens, and enabled parallel `tool_use` for the three independent lookups. Cache hit rate jumped to 89%, cost dropped from $0.14 to $0.042, `p95` latency fell to 4.3 seconds, and held-out golden-set quality remained at 96.4% (above the 95% floor)."
+      },
+      "example": {
+        "title": "Prefix ordering for prompt caching and telemetry hit-rate audit",
+        "lang": "python",
+        "code": "def build_cached_request(static_policy: str, customer_ctx: str, user_query: str, tools: list) -> dict:\n    \"\"\"Keep immutable tools + policy BEFORE cache_control; dynamic data AFTER.\"\"\"\n    return {\n        \"model\": \"claude-sonnet-4-5-20250929\",\n        \"max_tokens\": 1024,\n        \"tools\": tools,\n        \"system\": [\n            {\n                \"type\": \"text\",\n                \"text\": static_policy,\n                \"cache_control\": {\"type\": \"ephemeral\"},\n            }\n        ],\n        \"messages\": [\n            {\n                \"role\": \"user\",\n                \"content\": f\"<customer_context>\\n{customer_ctx}\\n</customer_context>\\n\\n{user_query}\",\n            }\n        ],\n    }\n\ndef cache_hit_ratio(usage: dict) -> float:\n    read = usage.get(\"cache_read_input_tokens\", 0)\n    total_in = read + usage.get(\"cache_creation_input_tokens\", 0) + usage.get(\"input_tokens\", 0)\n    return round(read / max(total_in, 1), 4)",
+        "variants": {
+          "csharp": "public static double CacheHitRatio(long readTokens, long creationTokens, long inputTokens)\n{\n    long total = Math.Max(readTokens + creationTokens + inputTokens, 1);\n    return Math.Round((double)readTokens / total, 4);\n}\n// Place immutable tools + static system prompt with CacheControl before dynamic customer context in user messages.",
+          "typescript": "export function buildCachedRequest(staticPolicy: string, customerCtx: string, userQuery: string, tools: any[]) {\n  return {\n    model: \"claude-sonnet-4-5-20250929\",\n    max_tokens: 1024,\n    tools,\n    system: [{ type: \"text\" as const, text: staticPolicy, cache_control: { type: \"ephemeral\" as const } }],\n    messages: [{ role: \"user\" as const, content: `<customer_context>\\n${customerCtx}\\n</customer_context>\\n\\n${userQuery}` }],\n  };\n}\nexport function cacheHitRatio(u: { cache_read_input_tokens?: number; cache_creation_input_tokens?: number; input_tokens?: number }) {\n  const r = u.cache_read_input_tokens ?? 0;\n  const tot = Math.max(r + (u.cache_creation_input_tokens ?? 0) + (u.input_tokens ?? 0), 1);\n  return +(r / tot).toFixed(4);\n}"
+        },
+        "notes": [
+          "Placing `static_policy` with `cache_control` before dynamic `<customer_context>` in `messages` ensures exact prefix hits across all users.",
+          "`cache_hit_ratio` quickly flags broken prefixes when `cache_read_input_tokens` drops near 0 while `cache_creation_input_tokens` spikes.",
+          "Keeping `max_tokens` appropriately bounded avoids runaway output generation without truncating valid structured responses."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Broken Cache Prefix Diagnosis",
+          "title": "Zero cache hits despite 24k-token static reference manual",
+          "context": "A legal assistant includes a 24,000-token compliance manual and 12 tool definitions on every request, sending 40 requests/minute. Telemetry shows `cache_read_input_tokens: 0` and `cache_creation_input_tokens: 24,500` on every call, keeping monthly spend 4x above budget. Inspection of the request builder reveals `Session ID: <uuid>` and `User timezone: <tz>` are prepended to the first block of the `system` array before the manual and `cache_control` breakpoint.",
+          "question": "Which optimization cuts spend drastically with zero impact on the quality floor?",
+          "options": [
+            {
+              "text": "Move `Session ID` and `User timezone` out of the prefix into the user message (after the `cache_control` breakpoint on the static tools + compliance manual) and verify cache hit rate rises above 85%.",
+              "lang": "python",
+              "code": "req = build_cached_request(static_policy=MANUAL_24K, customer_ctx=f\"session={sid}, tz={tz}\", user_query=q, tools=TOOLS)\nassert cache_hit_ratio(resp.usage) >= 0.85",
+              "variants": {
+                "csharp": "var req = BuildCachedRequest(MANUAL_24K, $\"session={sid}, tz={tz}\", q, TOOLS);",
+                "typescript": "const req = buildCachedRequest(MANUAL_24K, `session=${sid}, tz=${tz}`, q, TOOLS);"
+              },
+              "trace": [
+                { "who": "app", "text": "Places immutable 12 tools + 24K manual with `cache_control: ephemeral` before dynamic user message." },
+                { "who": "claude", "text": "Request 1 creates cache; requests 2..N hit prefix at 90% input token discount." },
+                { "who": "system", "text": "Cache hit rate jumps from 0% to 92% with identical output quality and lower TTFT." }
+              ],
+              "result": "good",
+              "verdict": "Fixes prefix invalidation at zero quality cost.",
+              "why": "Moving per-request variables after the `cache_control` breakpoint lets all 40 req/min share the cached 24K prefix, slashing input spend and TTFT without altering prompt content."
+            },
+            {
+              "text": "Delete half of the compliance manual from the prompt so uncached input tokens drop by 50%.",
+              "trace": [
+                { "who": "app", "text": "Truncates manual content from 24K to 12K tokens." },
+                { "who": "system", "text": "Violates compliance accuracy floor on omitted sections while still paying 0% cache hits." }
+              ],
+              "result": "bad",
+              "verdict": "Breaks quality floor and misses the 0% cache bug.",
+              "why": "Removing authoritative policy sections causes accuracy failures while leaving the broken prefix cache unfixed."
+            },
+            {
+              "text": "Switch the real-time interactive legal assistant to the Message Batches API.",
+              "trace": [
+                { "who": "app", "text": "Queues live user questions into 24-hour asynchronous batches." },
+                { "who": "system", "text": "Breaks interactive UI latency SLA completely." }
+              ],
+              "result": "bad",
+              "verdict": "Misapplies async batching to a real-time interactive chat.",
+              "why": "The Batch API has no real-time SLA and can take up to 24 hours, violating interactive user latency requirements."
+            },
+            {
+              "text": "Change the `cache_control` TTL without moving `Session ID` and `User timezone`.",
+              "trace": [
+                { "who": "app", "text": "Extends TTL while keeping unique UUID at byte 0." },
+                { "who": "system", "text": "Every UUID still creates a distinct unused cache entry; hit rate remains 0%." }
+              ],
+              "result": "bad",
+              "verdict": "TTL cannot help when every prefix is unique.",
+              "why": "Cache hits require an exact prefix match; unique UUIDs at the start of the prompt prevent reuse regardless of TTL."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Place all immutable content (`tools`, static `system` instructions, shared reference docs) before `cache_control`, and all per-request variables after it."
+        },
+        {
+          "scenario": "Multi-Turn Agent Latency & Spend Triage",
+          "title": "Cutting p95 latency from 12.8s to under 5s without breaching quality floor",
+          "context": "A customer-order agent has a 5.5s `p95` latency SLA and a 94% quality floor. Telemetry shows `p95` is currently 12.8s: (a) 60% of incoming queries are simple order-status lookups routed through Opus with `high` thinking effort, generating 900 output/thinking tokens before answering; (b) on multi-item lookups, the agent calls `get_order`, waits, calls `get_shipment`, waits, then calls `get_policy`, taking 3 serial LLM round-trips; (c) each `tool_result` dumps 3,500 tokens of unused ERP fields.",
+          "question": "Which optimization package hits the 5.5s SLA and reduces cost while preserving the 94% quality floor?",
+          "options": [
+            {
+              "text": "Move all queries—including complex fraud disputes—to Haiku with `max_tokens=150` and zero regression testing.",
+              "trace": [
+                { "who": "app", "text": "Routes complex disputes to Haiku with 150-token cap." },
+                { "who": "system", "text": "Latency drops to 1.8s, but quality on complex disputes collapses to 74% (below 94% floor)." }
+              ],
+              "result": "bad",
+              "verdict": "Violates quality floor on complex tasks.",
+              "why": "Blindly downgrading complex multi-clause disputes breaks the stated 94% quality floor."
+            },
+            {
+              "text": "Enable streaming on the Opus responses without changing routing, thinking effort, tool parallelism, or payload size.",
+              "trace": [
+                { "who": "app", "text": "Streams tokens as they arrive." },
+                { "who": "system", "text": "TTFT improves slightly after serial tool turns, but `p95` completion remains 12.8s and spend stays unchanged." }
+              ],
+              "result": "bad",
+              "verdict": "Streaming does not fix E2E latency or token cost.",
+              "why": "Streaming leaves serial tool waits, unpruned tool results, and Opus thinking-token overhead completely intact."
+            },
+            {
+              "text": "Delete `get_policy` and `get_shipment` tools so the agent guesses shipping status from `get_order` alone.",
+              "trace": [
+                { "who": "claude", "text": "Guesses carrier delays without calling `get_shipment`." },
+                { "who": "system", "text": "Groundedness and accuracy drop below floor." }
+              ],
+              "result": "bad",
+              "verdict": "Sacrifices required data and triggers hallucinations.",
+              "why": "Removing necessary tools causes fabricated status answers instead of optimizing how tools are invoked and shaped."
+            },
+            {
+              "text": "Route simple status lookups to Haiku (low effort), keep Sonnet/Opus only for complex disputes, run independent `get_order`/`get_shipment`/`get_policy` calls in parallel, trim `tool_result` payloads to needed fields, and verify >=94% accuracy on the held-out golden set.",
+              "trace": [
+                { "who": "app", "text": "Haiku classifier routes 60% simple lookups directly; complex disputes keep higher tier." },
+                { "who": "tool", "text": "Independent lookups execute in 1 parallel turn and return 300-token trimmed summaries." },
+                { "who": "system", "text": "`p95` latency drops from 12.8s to 4.1s, spend drops 62%, and held-out eval scores 95.1%." }
+              ],
+              "result": "good",
+              "verdict": "Eliminates all three bottlenecks while protecting the quality floor.",
+              "why": "Tiered routing cuts over-provisioned thinking cost, parallel tool calls remove serial round-trip delay, payload trimming curbs context bloat, and golden-set testing confirms the 94% floor holds."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Combine tiered routing, parallel tool execution, and trimmed tool responses—and always re-verify the quality floor on held-out evals."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What is the most common reason `cache_read_input_tokens` stays at zero even when `cache_control` is configured?",
+          "a": "Dynamic per-request tokens (such as timestamps, UUIDs, or user-specific context) are placed before the `cache_control` breakpoint, breaking exact prefix matching."
+        },
+        {
+          "q": "Why do output and thinking tokens often dominate cost and latency optimization?",
+          "a": "Output tokens (including extended thinking) cost roughly 5x more per token than input tokens, and decoding time scales linearly with generated output length."
+        },
+        {
+          "q": "How do you safely use a lower-cost model tier like Haiku without violating a strict quality floor?",
+          "a": "Apply tiered routing (cascade) so Haiku handles verified simple/classification slices while complex reasoning escalates to Sonnet/Opus, then gate on segmented held-out evals."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "Telemetry for a daily 100k-request API integration shows 92% of tokens are billed as `cache_creation_input_tokens` and only 3% as `cache_read_input_tokens`. What is the first place an architect should inspect?",
+          "options": [
+            "Whether `stream=True` is enabled on the Messages API client",
+            "Whether dynamic variables (timestamps, request IDs, retrieved chunks) appear earlier in the prompt prefix than the `cache_control` breakpoint",
+            "Whether `temperature` is set to 0 vs 0.2",
+            "Whether JSON schema descriptions use camelCase instead of snake_case"
+          ],
+          "answer": 1,
+          "why": "High `cache_creation` with near-zero `cache_read` means the prefix changes between calls—almost always because dynamic values sit upstream of the `cache_control` marker."
+        },
+        {
+          "q": "A synchronous research agent spends 9.5 seconds of its 11-second `p95` latency performing four read-only lookups (`crm_profile`, `billing_ledger`, `ticket_history`, `entitlements`) sequentially across four LLM turns. What change cuts latency most directly without sacrificing accuracy?",
+          "options": [
+            "Lower `max_tokens` on the final summary from 800 to 200",
+            "Move the workload to the Message Batches API for interactive chat",
+            "Design the agent to invoke all four independent read-only tools in parallel within a single turn and trim unused response fields",
+            "Disable prompt caching on the system prompt"
+          ],
+          "answer": 2,
+          "why": "Executing four independent lookups in 1 parallel turn eliminates 3 full LLM prefill/decode round-trips and 3 sequential network waits without losing any retrieved data."
+        },
+        {
+          "q": "Nightly compliance audits analyze 40,000 stored transcripts overnight with a 12-hour SLA and zero real-time user waiting. Spend is concentrated in standard synchronous input/output pricing. Which optimization preserves identical quality at half the token cost?",
+          "options": [
+            "Submit the non-blocking audit jobs through the Message Batches API (50% cost reduction, 24h window) using 4-hour sub-batches if needed for SLA margin",
+            "Enable streaming on all 40,000 synchronous requests",
+            "Switch from structured `tool_use` schemas to free-text parsing",
+            "Increase `temperature` to 0.9 to shorten responses"
+          ],
+          "answer": 0,
+          "why": "Non-blocking overnight workloads are ideal for the Message Batches API, cutting token cost by 50% with zero quality degradation."
+        },
+        {
+          "q": "After replacing Opus with Haiku on a multi-step legal redlining service, cost falls 75% and latency halves—but segmented evaluation shows complex indemnity clause detection dropped from 95% to 71%, below the 92% quality floor. What is the right architectural response?",
+          "options": [
+            "Ship Haiku anyway because average latency improved by 50%",
+            "Raise `max_tokens` on Haiku so it writes longer indemnity notes",
+            "Disable evaluation gating on the indemnity segment",
+            "Revert global Haiku replacement and implement tiered routing (Haiku for simple formatting/triage, Sonnet/Opus for complex indemnity reasoning) verified against the 92% floor"
+          ],
+          "answer": 3,
+          "why": "An optimization that breaches the quality floor cannot ship; tiered routing captures cost savings on easy slices while preserving higher-tier accuracy on complex indemnity analysis."
+        }
+      ]
+    }
+  },
+  {
+    "id": "4.7",
+    "domain": 4,
+    "title": "Model version migration",
+    "summary": "Model snapshots deprecate on fixed schedules, and candidate model versions inevitably introduce behavioral drift—changes in formatting strictness, verbosity, refusal sensitivity, or tool-calling style. Architects govern migrations systematically by pinning immutable snapshot IDs in production, running segmented regression and calibration suites against deprecation deadlines, and choosing accurately among pinning, re-tuning prompts, re-baselining brittle evals, or deferring.",
+    "keyPoints": [
+      "Always **pin explicit dated model snapshot IDs** (or surface-specific versioned ARNs/endpoints on Bedrock, Vertex AI, or Foundry) in production configuration—never rely on unpinned floating aliases that silently inject unverified drift.",
+      "Choose **pin** as an immediate protective stance when a candidate version fails critical regressions and sufficient time remains before the deprecation/EOL date—buying controlled runway to remediate.",
+      "Choose **re-tune prompts** (or tighten structured `tool_use` schemas) when the candidate model shows fixable behavioral drift such as altered formatting, verbosity shifts, over-eager tool calling, or changed refusal sensitivity.",
+      "Choose **re-baseline evaluations** only after human expert review confirms the candidate model's outputs are equally valid or better—fixing brittle exact-match assertions or judges overfitted to the old model's phrasing (never lower quality thresholds to force a green build).",
+      "Choose **defer** (or initiate escalation/architecture adaptation) when candidate migration fails binding SLAs or quality floors and cannot be fixed via prompt/schema tuning within the immediate release window, while tracking hard deprecation cutoff dates and cloud-surface availability lag."
+    ],
+    "traps": [
+      {
+        "wrong": "Point production services to `-latest` model aliases so the application benefits from newer Claude releases automatically with zero maintenance.",
+        "why": "Floating aliases inject unvetted behavioral drift directly into live traffic, breaking brittle parsers, shifting refusal rates, and invalidating calibrated judges."
+      },
+      {
+        "wrong": "Lower the regression suite's passing threshold from 92% to 84% so the candidate model passes CI before the deprecation deadline.",
+        "why": "Lowering quality bars masks genuine production regressions; re-baselining is only valid when human review proves the candidate is actually right and the old eval metric was brittle."
+      },
+      {
+        "wrong": "Defer migration indefinitely even though the current model reaches end-of-life in 10 days.",
+        "why": "Pinned snapshots stop serving after deprecation/EOL cutoff dates; deferral is only viable while runway remains before EOL, otherwise prompt/architecture remediation is urgent."
+      },
+      {
+        "wrong": "Assume a new Anthropic API model snapshot is simultaneously available with identical IDs and features across Amazon Bedrock, Google Vertex AI, and Microsoft Foundry.",
+        "why": "Cloud marketplace surfaces have distinct model IDs, regional availability, and release lag; migration timelines must verify target surface availability first."
+      }
+    ],
+    "rule": "Pin production snapshots explicitly, diagnose candidate drift against human-verified quality vs brittle evals, and pick pin, re-tune, re-baseline, or defer strictly against hard deprecation timelines.",
+    "scenarios": [
+      "Scheduled Snapshot Deprecation Cutoff",
+      "Brittle Eval vs Genuine Regression Triage",
+      "Multi-Surface Cloud Migration Readiness"
+    ],
+    "examTip": "Check two variables in every migration scenario: (1) **Time left before EOL/deprecation** (can you pin/defer safely, or must you remediate now?) and (2) **Human inspection of the regression** (genuine quality/format drop -> **re-tune prompts/schemas**; cleaner valid output breaking string-match -> **re-baseline evals**).",
+    "study": {
+      "plain": "Upgrading a production AI model is not like patching a minor bug in a math library where `2 + 2` stays `4` forever. A newer, smarter Claude version might phrase answers more concisely, follow a rule more literally, or format markdown differently—breaking an old regex parser or an old string-matching test even when users love the answers. Good teams freeze their exact model version in production, test the upgrade early, and decide carefully whether to keep the old version a bit longer, adjust their prompts, or update outdated tests.",
+      "analogy": "Model migration is like upgrading a fleet's commercial autopilot before the legacy hardware loses support: you never swap firmware mid-flight automatically (`pin` versions); you run simulator checkrides (`regression suite`), retrain crew checklists if controls feel stiffer (`re-tune prompts`), update simulator grading if a cleaner landing profile fails an old rigid tolerance (`re-baseline evals`), and keep the legacy unit only while maintenance runway lasts (`defer` safely before EOL).",
+      "diagram": {
+        "type": "flow",
+        "title": "Model version migration triage and release workflow",
+        "steps": [
+          {
+            "label": "Pin Prod + Check EOL",
+            "note": "Immutable model ID; confirm target surface availability & cutoff",
+            "kind": "start"
+          },
+          {
+            "label": "Run Regression & Telemetry",
+            "note": "Segmented quality, groundedness, latency, cost & safety",
+            "kind": "tool"
+          },
+          {
+            "label": "Inspect Drift vs Human Truth",
+            "note": "Real quality drop vs format drift vs brittle eval assertions",
+            "kind": "decision"
+          },
+          {
+            "label": "Select Response",
+            "note": "Pin / Defer (if runway), Re-tune prompts, or Re-baseline evals",
+            "kind": "step"
+          },
+          {
+            "label": "Shadow & Canary Rollout",
+            "note": "Gradual traffic shift with automated rollback gates",
+            "kind": "end"
+          }
+        ],
+        "loop": {
+          "from": 3,
+          "to": 1,
+          "label": "Re-verify held-out suite after prompt or eval update"
+        }
+      },
+      "sections": [
+        {
+          "h": "Pinning snapshots and respecting deprecation timelines",
+          "body": "**Explicit version pinning decouples production stability from release calendars and prevents unannounced behavioral drift.**\n\nEvery production Claude service should specify an immutable snapshot identifier (plus surface-specific region/ARN when running on Amazon Bedrock, Google Vertex AI, or Microsoft Foundry). When Anthropic announces a deprecation window:\n\n1. **Audit dependencies**: Inventory every prompt, agent, and calibrated LLM-as-judge referencing the expiring snapshot.\n2. **Verify surface parity**: Confirm the candidate snapshot and required capabilities (e.g., prompt caching, structured outputs, adaptive thinking, region residency) are live on your deployment surface.\n3. **Start early**: Begin regression testing months before EOL so prompt re-tuning or architectural changes never happen in an emergency."
+        },
+        {
+          "h": "Choosing among pin, re-tune, re-baseline, and defer",
+          "body": "**Each migration outcome maps to a distinct evidence pattern in candidate regression results and timeline runway.**\n\nEvaluate failing slices carefully before acting:\n- **Pin**: Keep production locked on the current validated snapshot while investigating or scheduling remediation—appropriate whenever you have ample pre-deprecation runway and want zero user disruption today.\n- **Re-tune prompts / schemas**: Candidate fails due to behavioral drift—such as wrapping JSON in markdown fences, increased verbosity, stricter refusal on benign edge queries, or altered tool-calling frequency. Fix by updating system prompt instructions, replacing regex parsers with strict `tool_use` schemas, or updating few-shot examples, then re-running the held-out suite.\n- **Re-baseline evaluations**: Human audit proves the candidate's answers are *factually equal or superior*, and failures stem from brittle lexical checks (BLEU/ROUGE, exact phrasing) or a judge calibrated solely to the old model's style. Update the evaluation baseline/judge anchors cleanly—never weaken accuracy or safety standards.\n- **Defer**: Candidate violates a hard binding constraint (e.g., `p95` latency SLA or critical safety segment) even after initial tuning, and sufficient EOL runway remains to wait for the next patch or redesign architecture (splitting tasks, changing tier routing)."
+        },
+        {
+          "h": "Safe cutover with shadow evaluation and canary gates",
+          "body": "**Even a green offline regression suite should migrate production traffic via shadow runs and monitored canaries with automatic rollback.**\n\nExecute the final transition safely:\n- **Shadow traffic**: Mirror a percentage of live inputs asynchronously to the candidate snapshot (logging latency, token cost, schema validity, and judge scores) without exposing users.\n- **Canary rollout**: Shift 5% -> 25% -> 100% of live traffic while watching `stop_reason` distributions, tool-error rates, escalation volume, and user feedback.\n- **Instant rollback**: Keep the prior pinned snapshot ID in feature-flagged configuration until the deprecation deadline so any unforeseen edge drift reverts in seconds."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "A newer model version is always a strict drop-in replacement that improves every metric automatically.",
+          "fact": "Newer models can shift formatting conventions, conciseness, tool-call frequency, and refusal boundaries—breaking downstream parsers or prompting expectations if migrated unverified."
+        },
+        {
+          "myth": "If a candidate model fails existing CI tests, you should immediately drop the passing threshold or rewrite the tests.",
+          "fact": "Re-baselining tests is justified only after human expert inspection confirms the candidate outputs are valid and the old assertions were brittle; genuine regressions require prompt re-tuning or deferring."
+        },
+        {
+          "myth": "Deferring migration is always safe when a candidate model misses an SLA.",
+          "fact": "Deferral works only while sufficient timeline remains before the current snapshot's deprecation cutoff; close to EOL, teams must actively re-tune or re-architect rather than deferring into an outage."
+        }
+      ],
+      "scenario": {
+        "title": "Navigating a 90-day deprecation notice with mixed regression signals",
+        "story": "An enterprise analytics platform received a 90-day deprecation notice for its pinned Claude snapshot running on Amazon Bedrock. When the team evaluated the candidate replacement snapshot across their 300-case regression suite, two segments turned red: (1) SQL generation pass rate dropped 11% because the candidate model occasionally wrapped SQL queries inside markdown prose explanations, breaking a legacy regex extractor; and (2) executive narrative summaries failed legacy ROUGE-L similarity assertions by 16%.\n\nBefore panicking or deferring, the architect audited 30 failures from each segment with domain experts. On the SQL segment, the generated queries themselves were actually *more* accurate once unwrapped—the failure came from formatting drift coupled with a brittle parser (**re-tune prompts + enforce `tool_use` schema**). On the narrative summaries, analysts preferred the candidate's crisper executive wording over the boilerplate-heavy legacy phrasing (**re-baseline evaluations** after validating groundedness with a human-calibrated judge).\n\nThe team kept production pinned on the old snapshot for two weeks while adding a strict `execute_sql` `tool_use` schema to eliminate markdown prose completely and re-baselining the narrative evaluator to anchored groundedness checks. Shadow traffic and a 10% -> 100% canary rollout completed cleanly 45 days ahead of EOL."
+      },
+      "example": {
+        "title": "Migration readiness policy gate across deprecation timeline and failure type",
+        "lang": "json",
+        "code": "{\n  \"current_model\": \"claude-sonnet-4-20250514\",\n  \"deprecation_date\": \"2026-10-15\",\n  \"days_remaining\": 68,\n  \"candidate_model\": \"claude-sonnet-4-5-20250929\",\n  \"segment_results\": {\n    \"structured_extraction\": { \"delta\": \"-8.5%\", \"cause\": \"markdown_fence_drift\", \"action\": \"re_tune_prompt_and_enforce_tool_schema\" },\n    \"executive_summary\": { \"delta\": \"-12.0% ROUGE\", \"human_preference\": \"+14%\", \"cause\": \"brittle_lexical_metric\", \"action\": \"re_baseline_eval_with_calibrated_judge\" },\n    \"latency_p95\": { \"current_ms\": 3100, \"candidate_ms\": 2900, \"status\": \"pass\" }\n  },\n  \"migration_plan\": \"PIN_CURRENT_FOR_2_WEEKS -> RE_TUNE_AND_REBASELINE -> CANARY_CUTOVER\"\n}",
+        "notes": [
+          "Recording `days_remaining` before `deprecation_date` establishes whether temporary pinning or urgent remediation is required.",
+          "Separating `markdown_fence_drift` (re-tune + `tool_use` schema) from `brittle_lexical_metric` (human-verified eval re-baseline) avoids blanket rollbacks or lowered standards.",
+          "Pinning `current_model` during the 2-week fix window protects live traffic until canary cutover passes."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Brittle Eval vs Genuine Regression Triage",
+          "title": "Candidate passes human review but fails legacy string-match tests near EOL",
+          "context": "A customer-communications platform's current model deprecates in 25 days. The candidate snapshot meets latency, cost, and safety SLAs, and blind human editors rate 94% of candidate emails equal or clearer than production. However, the legacy CI suite fails by 18% because it uses exact substring and ROUGE-1 matching against 2-year-old template phrases that the candidate varies naturally.",
+          "question": "Which migration decision is most appropriate given the 25-day timeline?",
+          "options": [
+            {
+              "text": "Defer the migration indefinitely and leave production on the expiring snapshot.",
+              "trace": [
+                { "who": "app", "text": "Leaves expiring model ID in production past day 25." },
+                { "who": "system", "text": "Production calls begin failing with model-not-found errors on EOL date." }
+              ],
+              "result": "bad",
+              "verdict": "Deferring past a 25-day EOL causes an outage.",
+              "why": "With only 25 days before deprecation and a candidate that already wins human quality review, deferring risks hard downtime."
+            },
+            {
+              "text": "Validate the 94% human-approved slice on a calibrated semantic/policy judge, re-baseline the brittle lexical evaluation suite, and execute a canary rollout before day 25.",
+              "trace": [
+                { "who": "user", "text": "Audits regression failures; confirms candidate outputs satisfy every policy and clarity criterion." },
+                { "who": "app", "text": "Replaces brittle substring checks with deterministic policy/link checks + calibrated semantic rubric." },
+                { "who": "system", "text": "Candidate passes CI and completes 10% -> 100% canary rollout 10 days ahead of deprecation." }
+              ],
+              "result": "good",
+              "verdict": "Re-baselines brittle tests after human verification and ships on time.",
+              "why": "Because human review confirmed equal/better quality and SLAs hold, the failing CI signals come from brittle lexical tests rather than model regression—justifying an evidence-backed eval re-baseline."
+            },
+            {
+              "text": "Lower the ROUGE-1 passing score from 0.85 to 0.40 without auditing outputs or changing the metric.",
+              "trace": [
+                { "who": "app", "text": "Drops ROUGE threshold to 0.40 blindly." },
+                { "who": "system", "text": "Creates a broken gate that would also pass gibberish or policy violations in future releases." }
+              ],
+              "result": "bad",
+              "verdict": "Weakens future release protection instead of fixing the metric.",
+              "why": "Lowering a weak lexical threshold leaves future releases unprotected against actual semantic errors."
+            },
+            {
+              "text": "Force the candidate model via 15 few-shot examples to mimic every obsolete template word verbatim.",
+              "trace": [
+                { "who": "claude", "text": "Spends 2,500 extra input tokens per call forcing dated boilerplate phrasing." },
+                { "who": "system", "text": "Increases cost and degrades clarity that human editors preferred." }
+              ],
+              "result": "bad",
+              "verdict": "Wastes tokens optimizing for an outdated proxy metric.",
+              "why": "Optimizing prompts solely to satisfy a flawed lexical test sacrifices cost and quality instead of fixing the test."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "When human experts verify a candidate's quality is intact or improved, re-baseline brittle lexical evals rather than degrading prompts or deferring past EOL."
+        },
+        {
+          "scenario": "Scheduled Snapshot Deprecation Cutoff",
+          "title": "Formatting drift and stricter refusals surface 5 months before deprecation",
+          "context": "A healthcare intake team has 5 months remaining before their pinned snapshot on Vertex AI deprecates. Early regression testing on the candidate version shows two issues: (1) an extraction step wraps JSON in ````json` markdown fences 18% of the time (breaking `json.loads()`), and (2) benign clinical symptom descriptions trigger 7% over-refusal under the existing terse system prompt. Meanwhile, overall extraction field accuracy improved by +3% when parsed cleanly.",
+          "question": "Which migration response cleanly manages behavioral drift within the 5-month timeline?",
+          "options": [
+            {
+              "text": "Switch production to an unpinned `-latest` alias immediately so future patches auto-fix both issues.",
+              "trace": [
+                { "who": "app", "text": "Points Vertex endpoint to floating alias." },
+                { "who": "system", "text": "Exposes live healthcare intake to immediate 18% JSON parse crashes and unpredictable future drift." }
+              ],
+              "result": "bad",
+              "verdict": "Ships broken drift directly to production.",
+              "why": "Unpinned aliases push unverified formatting and refusal regressions straight into live clinical workflows."
+            },
+            {
+              "text": "Re-baseline the CI JSON parser test to ignore parsing failures during release gating.",
+              "trace": [
+                { "who": "app", "text": "Ignores 18% `json.loads()` exceptions in CI." },
+                { "who": "system", "text": "Allows malformed intake pipelines into production." }
+              ],
+              "result": "bad",
+              "verdict": "Hides a real integration breakage.",
+              "why": "Ignoring broken JSON parsing does not solve the behavioral drift; production consumers still crash."
+            },
+            {
+              "text": "Keep production pinned on the current snapshot temporarily while re-tuning: move JSON extraction to strict `tool_use` schema enforcement and clarify clinical-domain framing with few-shot examples in the system prompt, then re-verify on the full regression suite before canary rollout.",
+              "trace": [
+                { "who": "app", "text": "Keeps production pinned on validated Vertex snapshot while fixing candidate pipeline in staging." },
+                { "who": "tool", "text": "Enforces `extract_intake` `tool_use` schema (`tool_choice`) eliminating markdown fence drift." },
+                { "who": "claude", "text": "Updated clinical-context prompt + few-shot examples cuts false refusals from 7% to 0.2%." },
+                { "who": "system", "text": "Re-runs full regression suite (+3% extraction accuracy) and promotes via canary 3 months early." }
+              ],
+              "result": "good",
+              "verdict": "Pins safely during remediation and re-tunes prompts/schemas cleanly.",
+              "why": "Using the 5-month runway to keep production pinned while replacing free-text JSON with `tool_use` and refining clinical framing fixes both drift modes cleanly."
+            },
+            {
+              "text": "Defer all testing until 1 week before deprecation so Anthropic might change refusal behavior on its own.",
+              "trace": [
+                { "who": "app", "text": "Delays migration work until 7 days before EOL." },
+                { "who": "system", "text": "Leaves zero margin for prompt validation, clinical compliance sign-off, or canary testing." }
+              ],
+              "result": "bad",
+              "verdict": "Squanders migration runway and creates an emergency crunch.",
+              "why": "Waiting until days before EOL leaves no time for clinical compliance approval or staged rollouts."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Keep production pinned on the validated snapshot while re-tuning prompts and enforcing `tool_use` schemas to resolve behavioral drift well ahead of deprecation."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why should production deployments always pin an explicit dated model snapshot rather than a floating `-latest` alias?",
+          "a": "Pinning prevents unannounced model updates from injecting behavioral drift (such as formatting, verbosity, or refusal changes) into live production before regression testing completes."
+        },
+        {
+          "q": "What evidence justifies `re-baselining evaluations` versus `re-tuning prompts` during a migration?",
+          "a": "Re-tune prompts when the candidate causes genuine formatting, refusal, or instruction drift; re-baseline evaluations only when human review confirms the candidate's outputs are valid or better and failures stem from brittle legacy assertions."
+        },
+        {
+          "q": "When is `deferring` a model migration an invalid choice?",
+          "a": "Deferring is invalid when the current snapshot's deprecation/EOL date is imminent and waiting would carry past cutoff, or when no alternative mitigation is scheduled before EOL."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A team deploys a production financial classifier using an unpinned model alias. One morning, downstream schema validation fails on 12% of requests because outputs now include preamble prose before JSON. Which governance practice would have prevented the live outage?",
+          "options": [
+            "Lowering the evaluation suite pass bar from 95% to 80%",
+            "Increasing `temperature` to 0.8 for broader formatting diversity",
+            "Pinning an immutable dated model snapshot ID in production and gating candidate upgrades behind regression + canary checks",
+            "Disabling schema validation in production so prose-wrapped JSON is ignored"
+          ],
+          "answer": 2,
+          "why": "Pinning explicit snapshot IDs isolates live traffic from silent model updates until regression testing (and structured `tool_use` schemas) validate the candidate."
+        },
+        {
+          "q": "Six months before deprecation, a candidate model upgrade shows a 14% drop on a strict regex parser because the model switched from `YYYY/MM/DD` to ISO-8601 `YYYY-MM-DD`, while semantic extraction accuracy improved. Which response is best?",
+          "options": [
+            "Defer testing until 48 hours before deprecation",
+            "Keep production pinned briefly while re-tuning the prompt/enforcing a `tool_use` date format schema (or normalizing deterministically), re-verify the regression suite, and cut over via canary",
+            "Ship the candidate directly to 100% traffic because ISO-8601 is cleaner",
+            "Delete the date regression test from CI permanently"
+          ],
+          "answer": 1,
+          "why": "Pinning protects production immediately while updating the prompt/schema contract fixes the formatting drift cleanly ahead of the deprecation window."
+        },
+        {
+          "q": "A candidate model is due to replace an expiring model in 3 weeks. It passes safety, latency, cost, and blind human SME review (scoring higher than production), but fails an automated legacy BLEU similarity test against 3-year-old human answers. What should the architect do?",
+          "options": [
+            "Defer migration for 6 months past the EOL date",
+            "Add 20 few-shot examples solely to imitate 3-year-old phrasing quirks",
+            "Switch to a smaller model tier that happens to have shorter responses",
+            "Verify quality with calibrated groundedness/rubric checks, re-baseline the brittle BLEU evaluation suite, and execute canary rollout before EOL"
+          ],
+          "answer": 3,
+          "why": "Human SME verification confirms the candidate is superior; re-baselining brittle lexical tests removes the false alarm and lets migration finish safely before EOL."
+        },
+        {
+          "q": "An enterprise running Claude on Google Vertex AI needs to migrate ahead of a snapshot deprecation notice. Candidate regression results look promising on the Anthropic first-party API, but the team has not checked Vertex AI. What migration readiness gap could block their timeline?",
+          "options": [
+            "Model availability, surface-specific version identifiers, and feature parity can lag across cloud marketplace surfaces (Bedrock, Vertex AI, Foundry) compared to the first-party API",
+            "Vertex AI ignores `max_tokens` parameters on all Claude snapshots",
+            "Prompt caching is automatically disabled whenever you pin a model ID",
+            "Evaluations run on Vertex AI do not support `tool_use`"
+          ],
+          "answer": 0,
+          "why": "Cloud marketplace surfaces often lag first-party API releases and use distinct version identifiers and regional availability, so migration readiness must be validated on the target surface."
+        }
+      ]
+    }
+  }
+]

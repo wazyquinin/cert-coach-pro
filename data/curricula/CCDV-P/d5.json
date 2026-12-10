@@ -1,0 +1,1006 @@
+[
+  {
+    "id": "5.1",
+    "domain": 5,
+    "title": "Evaluation system design",
+    "summary": "Offline evaluation systems prevent prompt, model, and harness regressions before code ever reaches production. Strong evaluation engineering layers deterministic behavioral checks, curated golden sets, incident-driven regression suites, and separate retrieval vs. groundedness metrics into tiered CI/CD release gates—while continuously defending the suite against benchmark saturation, contamination, and real-world coverage drift.",
+    "keyPoints": [
+      "Layer offline evaluations into **deterministic behavioral checks** (schema validity, forbidden tool calls, turn/token ceilings, required invariants) plus **golden sets** (curated input/expected-behavior pairs across edge cases) and **regression suites** (incident-derived must-pass cases).",
+      "Measure **retrieval precision/recall** (`Precision@k`, `Recall@k`, `MRR`) separately from **generation groundedness** (claim faithfulness to cited chunks) so retrieval tuning and prompt tuning do not mask each other.",
+      "Design **tiered CI/CD evaluation gates**: fast PR-time checks (deterministic invariants + critical regression slice) block merges in minutes, while full golden suites and multi-trial **pass@k / pass^k** stability runs gate model or prompt promotion.",
+      "Use **`pass^k`** (consistency across all `k` trials) for mission-critical deterministic reliability, rather than judging an agent healthy on a single lucky `pass@1` or `pass@3` trial.",
+      "Prevent **benchmark saturation** (scores clustering near 99% where real regressions look like 0.2% noise) by retiring trivial items and promoting harder production edge cases.",
+      "Prevent **contamination and coverage gaps** by keeping held-out evaluation splits isolated from prompt few-shots or fine-tuning data, and continuously sampling emerging production failure cohorts."
+    ],
+    "traps": [
+      {
+        "wrong": "Use a single end-to-end answer-similarity score to evaluate a RAG pipeline across retrieval and generation.",
+        "why": "Lumping retrieval and generation into one score hides whether failures came from missing chunks (`Recall@k`) or unfaithful synthesis (`groundedness`), slowing iteration."
+      },
+      {
+        "wrong": "Keep the exact same 100 static golden examples unchanged for two years and copy failing examples straight into system-prompt few-shots.",
+        "why": "Static suites suffer saturation and coverage drift as user traffic evolves, and copying test cases into few-shots contaminates the eval—inflating scores without generalizing."
+      },
+      {
+        "wrong": "Promote a non-deterministic tool-using agent to production based on a single `pass@1` run or `pass@5` ('succeeded once out of five tries').",
+        "why": "An agent that succeeds 1 in 5 times (`pass@5`) fails 80% of real users; production reliability requires measuring multi-trial consistency (`pass^k`)."
+      },
+      {
+        "wrong": "Run a 45-minute full LLM-judged eval suite on every single documentation or CSS commit before PR merge.",
+        "why": "Slow, expensive blocking gates on unrelated PRs stall engineering velocity and pressure teams into bypassing CI gates."
+      }
+    ],
+    "rule": "Layer deterministic checks, golden sets, and incident regressions into tiered CI/CD gates—measuring retrieval separately from groundedness and rotating held-out production cohorts to defeat saturation and contamination.",
+    "scenarios": [
+      "CI/CD Prompt & Model Release Gate",
+      "Enterprise RAG Accuracy Audit",
+      "Multi-Turn Agent Stability Testing"
+    ],
+    "examTip": "Watch for three offline-eval pitfalls on the exam: (1) copying eval items into prompt few-shots (**contamination**), (2) keeping stale 99%-passing sets (**saturation**), and (3) conflating retrieval precision/recall with generation groundedness.",
+    "study": {
+      "plain": "An offline evaluation suite is like the automated test pyramid for an LLM system. Fast deterministic checks verify schemas and forbidden tool calls on every pull request; deeper golden sets and regression suites verify quality, retrieval accuracy, and multi-trial consistency before you ship a new prompt or Claude model snapshot—and you keep refreshing the test set with real production edge cases so the tests never go stale.",
+      "analogy": "If you give students the exact same 20 math problems every semester and put five of them on the study poster in the hallway, 99% test scores stop measuring real math skill (saturation and contamination). You need fresh, held-out problems matched to what actually shows up in real work.",
+      "diagram": {
+        "type": "flow",
+        "title": "Tiered Offline Evaluation & Suite Maintenance Loop",
+        "steps": [
+          {
+            "label": "PR Fast Gate",
+            "note": "Deterministic checks + critical regression slice (<3 min)",
+            "kind": "hook"
+          },
+          {
+            "label": "Release Candidate Gate",
+            "note": "Full golden set + pass^k trials + retrieval/groundedness",
+            "kind": "claude"
+          },
+          {
+            "label": "Promotion Decision",
+            "note": "Enforce hard regression floor & cost/latency bounds",
+            "kind": "app"
+          },
+          {
+            "label": "Suite Health Audit",
+            "note": "Add tail-sampled prod bugs; hold out few-shot splits",
+            "kind": "system"
+          }
+        ],
+        "loop": {
+          "from": 3,
+          "to": 1,
+          "label": "Continuous refresh prevents saturation & coverage gaps"
+        }
+      },
+      "sections": [
+        {
+          "h": "Designing golden sets, regression suites, and behavioral checks",
+          "body": "**Combine cheap deterministic behavioral assertions with curated golden sets and non-negotiable incident regression suites.**\n\nEffective evaluation suites are multi-tiered:\n\n- **Deterministic behavioral checks**: run code assertions directly on traces—valid JSON schema, required tool prerequisites (e.g., `verify_identity` called before `issue_refund`), prohibited tool arguments, and `stop_reason != \"max_tokens\"`.\n- **Golden sets**: stratified human-verified datasets covering normal, boundary, ambiguous, and unanswerable ('must abstain') inputs.\n- **Regression suites**: sanitized real failures captured from past incidents; these require a 100% (or strict floor) pass criterion before any release ships."
+        },
+        {
+          "h": "Separating retrieval metrics from groundedness and CI/CD release criteria",
+          "body": "**Score retrieval precision/recall independently of generation faithfulness, and gate CI/CD promotions on multi-dimensional release criteria.**\n\nIn knowledge-grounded systems, run retrieval-stage evals (`Recall@k`, `Precision@k`, `MRR` against ground-truth document IDs) separately from generation-stage evals (**groundedness / faithfulness**: what fraction of output claims are entailed by the provided chunks, plus **citation precision**). When an update lowers end-to-end accuracy, stage-separated metrics immediately tell you whether to fix chunking/reranking or system-prompt grounding rules.\n\nIn **CI/CD gates**, trigger fast deterministic + critical regression tests on PRs touching prompts, tools, or schemas. On release candidates (or Claude model snapshot upgrades), run the full golden suite across multiple trials (`pass^k` for reliability-critical flows) and block promotion if regression pass rate drops, safety invariants fail, or p95 tokens/latency breach thresholds."
+        },
+        {
+          "h": "Maintaining suite validity: contamination, saturation, and coverage gaps",
+          "body": "**Treat your evaluation dataset as living infrastructure that decays through contamination, saturation, and distribution drift.**\n\nThree failure modes silently invalidate offline evals over time:\n\n- **Contamination**: engineers inspect failing golden items and paste them directly into the system prompt's few-shot examples—making scores jump to 100% on the test set without improving unseen queries. Always partition a **strictly held-out split** never used for prompt tuning.\n- **Saturation**: once a suite exceeds ~97–99% pass rate, it loses signal to distinguish good changes from subtle regressions. Periodically graduate solved trivial cases into smoke tests and promote harder edge cases.\n- **Coverage gaps**: production traffic evolves (new product lines, new languages, new MCP tools). Regularly ingest tail-sampled production failures and rare cohorts so offline evals mirror real usage."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "A 98% golden-set pass rate proves the evaluation suite is high quality and trustworthy.",
+          "fact": "A 98% score often indicates **saturation** (cases are too easy) or **contamination** (few-shots overlap test cases), leaving you blind to real regressions."
+        },
+        {
+          "myth": "If a non-deterministic agent passes 1 out of 3 trials (`pass@3`), it is ready for production.",
+          "fact": "`pass@k` measures capability ceiling (can it ever solve it?), whereas production workflows require `pass^k` (does it solve it reliably every single time?)."
+        },
+        {
+          "myth": "Adding every failing eval example directly into the system prompt's few-shot block is best practice.",
+          "fact": "Tuning prompts directly on test items contaminates the benchmark; instead, synthesize generalizable boundary rules or use separate dev/held-out test splits."
+        }
+      ],
+      "scenario": {
+        "title": "Why a 99% golden suite missed a major RAG regression",
+        "story": "A legal-research startup ran a 200-item golden set in CI/CD before every release, and scores had climbed from 84% to 99% over eight months. Confidence was high—until a new compliance product launch triggered waves of hallucinated statutory citations in production.\n\nAn evaluation audit uncovered three textbook decay issues: (1) six months earlier, developers had copied 35 tricky golden-set questions straight into the prompt's few-shot library (**contamination**), (2) the remaining items covered basic definitions the latest Claude models solved effortlessly (**saturation**), and (3) the suite contained zero examples from the new EU regulatory corpus (**coverage gap**), while scoring only final text similarity instead of separating retrieval `Recall@k` from groundedness. The team rebuilt a strictly held-out split from sanitized production traffic, decoupled retrieval metrics from faithfulness checks, and restored real discriminative signal in CI."
+      },
+      "example": {
+        "title": "CI/CD evaluation gate checking deterministic invariants, retrieval, and pass^k",
+        "lang": "python",
+        "code": "def evaluate_release_gate(candidate_runs: list[dict], baseline: dict, k_trials: int = 3) -> dict:\n    \"\"\"Evaluates deterministic invariants, stage-separated RAG metrics, and pass^k consistency.\"\"\"\n    total = len(candidate_runs)\n    # Group multi-trial runs by eval_id to compute pass^k (all k trials must pass)\n    by_id: dict[str, list[dict]] = {}\n    for run in candidate_runs:\n        by_id.setdefault(run[\"eval_id\"], []).append(run)\n\n    pass_all_k = sum(\n        1 for trials in by_id.values()\n        if len(trials) >= k_trials and all(t[\"schema_ok\"] and t[\"grounded\"] and not t[\"forbidden_tool\"] for t in trials)\n    ) / len(by_id)\n\n    mean_recall_at_5 = sum(r[\"recall_at_5\"] for r in candidate_runs) / total\n    mean_groundedness = sum(1 for r in candidate_runs if r[\"grounded\"]) / total\n    regression_failures = [r[\"eval_id\"] for r in candidate_runs if r[\"is_regression\"] and not (r[\"schema_ok\"] and r[\"grounded\"])]\n\n    approved = (\n        len(regression_failures) == 0\n        and pass_all_k >= baseline[\"pass_all_k\"] - 0.01\n        and mean_recall_at_5 >= baseline[\"recall_at_5\"] - 0.01\n        and mean_groundedness >= baseline[\"groundedness\"] - 0.01\n    )\n    return {\n        \"approved\": approved,\n        \"pass_all_k\": round(pass_all_k, 4),\n        \"recall_at_5\": round(mean_recall_at_5, 4),\n        \"groundedness\": round(mean_groundedness, 4),\n        \"regression_failures\": regression_failures,\n    }",
+        "variants": {
+          "csharp": "record EvalRun(string EvalId, bool IsRegression, bool SchemaOk, bool Grounded, bool ForbiddenTool, double RecallAt5);\n\nobject EvaluateReleaseGate(List<EvalRun> runs, (double PassAllK, double RecallAt5, double Groundedness) baseline, int kTrials = 3)\n{\n    var byId = runs.GroupBy(r => r.EvalId).ToList();\n    double passAllK = (double)byId.Count(g => g.Count() >= kTrials && g.All(t => t.SchemaOk && t.Grounded && !t.ForbiddenTool)) / byId.Count;\n    double meanRecall = runs.Average(r => r.RecallAt5);\n    double meanGrounded = (double)runs.Count(r => r.Grounded) / runs.Count;\n    var regFailures = runs.Where(r => r.IsRegression && !(r.SchemaOk && r.Grounded)).Select(r => r.EvalId).Distinct().ToList();\n\n    bool approved = regFailures.Count == 0\n        && passAllK >= baseline.PassAllK - 0.01\n        && meanRecall >= baseline.RecallAt5 - 0.01\n        && meanGrounded >= baseline.Groundedness - 0.01;\n\n    return new { approved, pass_all_k = Math.Round(passAllK, 4), recall_at_5 = Math.Round(meanRecall, 4), groundedness = Math.Round(meanGrounded, 4), regression_failures = regFailures };\n}",
+          "typescript": "interface EvalRun {\n  evalId: string;\n  isRegression: boolean;\n  schemaOk: boolean;\n  grounded: boolean;\n  forbiddenTool: boolean;\n  recallAt5: number;\n}\n\nexport function evaluateReleaseGate(\n  runs: EvalRun[],\n  baseline: { passAllK: number; recallAt5: number; groundedness: number },\n  kTrials = 3\n) {\n  const byId = new Map<string, EvalRun[]>();\n  for (const r of runs) {\n    const list = byId.get(r.evalId) ?? [];\n    list.push(r);\n    byId.set(r.evalId, list);\n  }\n  let consistent = 0;\n  for (const trials of byId.values()) {\n    if (trials.length >= kTrials && trials.every((t) => t.schemaOk && t.grounded && !t.forbiddenTool)) consistent++;\n  }\n  const passAllK = consistent / byId.size;\n  const meanRecall = runs.reduce((s, r) => s + r.recallAt5, 0) / runs.length;\n  const meanGrounded = runs.filter((r) => r.grounded).length / runs.length;\n  const regressionFailures = [...new Set(runs.filter((r) => r.isRegression && !(r.schemaOk && r.grounded)).map((r) => r.evalId))];\n\n  const approved =\n    regressionFailures.length === 0 &&\n    passAllK >= baseline.passAllK - 0.01 &&\n    meanRecall >= baseline.recallAt5 - 0.01 &&\n    meanGrounded >= baseline.groundedness - 0.01;\n\n  return { approved, passAllK: Number(passAllK.toFixed(4)), recallAt5: Number(meanRecall.toFixed(4)), groundedness: Number(meanGrounded.toFixed(4)), regressionFailures };\n}"
+        },
+        "notes": [
+          "Requires zero failures on `is_regression` items (incident-derived invariants) before any release candidate can ship.",
+          "Computes `pass_all_k` (`pass^k`) across `k` repeated runs per eval case so intermittent agent flakiness fails the gate.",
+          "Evaluates `recall_at_5` and `groundedness` as separate release thresholds so retrieval regressions cannot be hidden by prompt tweaks."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "CI/CD Prompt & Model Release Gate",
+          "title": "Maintaining suite validity when golden scores hit 99.4%",
+          "context": "Your team's 150-case golden evaluation suite has scored 99.2–99.6% on every candidate prompt for four months, yet customer support still receives complaints about new multi-currency refund edge cases. Investigating reveals engineers copied several failing test cases into the prompt's few-shot examples earlier this quarter.",
+          "question": "Which combination of actions restores real evaluation validity?",
+          "options": [
+            {
+              "text": "Raise the CI release threshold from 98% to 99.5% while keeping the exact same 150 items.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Tightens gate threshold on saturated, contaminated dataset"
+                },
+                {
+                  "who": "system",
+                  "text": "CI blocks/passes on 1-item random noise while real multi-currency bugs still ship"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Tightening thresholds on a saturated suite measures noise.",
+              "why": "Raising a threshold on an easy, contaminated dataset cannot expose missing coverage areas like multi-currency refunds."
+            },
+            {
+              "text": "Create a strictly held-out test split (never used for prompt few-shots), retire trivial saturated items into fast smoke tests, and continuously promote tail-sampled production edge cases (including multi-currency refunds).",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Separates dev tuning set from held-out CI golden split"
+                },
+                {
+                  "who": "system",
+                  "text": "Adds sanitized production multi-currency & edge cohorts; baseline resets to informative 83%"
+                },
+                {
+                  "who": "hook",
+                  "text": "CI gate now reliably catches real regressions before deploy"
+                }
+              ],
+              "result": "good",
+              "verdict": "Cures contamination, saturation, and coverage gaps together.",
+              "why": "Partitioning a held-out split removes contamination, replacing trivial items cures saturation, and importing production edge cohorts closes coverage gaps."
+            },
+            {
+              "text": "Copy the new multi-currency customer complaints into both the system prompt few-shots and the golden test set.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Adds exact test items into system prompt few-shots"
+                },
+                {
+                  "who": "claude",
+                  "text": "Memorizes those exact cases in CI; fails slightly different currencies in prod"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Worsens benchmark contamination.",
+              "why": "Putting evaluation examples inside the prompt turns the test into an open-book memorization check rather than a measure of generalization."
+            },
+            {
+              "text": "Remove the offline CI evaluation gate and rely solely on manual QA spot-checks before Friday deploys.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Manual QA checks 5 prompts per week; regressions slip into prod regularly"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Abandons automated regression protection.",
+              "why": "Manual spot-checks cannot match the repeatability or coverage of an automated CI/CD evaluation suite."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Keep prompt-tuning examples strictly separate from held-out eval splits, and refresh saturated suites continuously with tail-sampled production edge cases."
+        },
+        {
+          "scenario": "Enterprise RAG Accuracy Audit",
+          "title": "Diagnosing a CI gate drop in a retrieval-grounded agent",
+          "context": "After upgrading your embedding pipeline and prompt template in one release candidate, your RAG end-to-end eval score dropped from 91% to 81%. Management wants to revert the prompt immediately so the new embeddings can ship on schedule.",
+          "question": "Which evaluation design determines accurately what caused the 10-point drop?",
+          "options": [
+            {
+              "text": "Revert the prompt blindly and ship the new embedding pipeline without stage-level metrics.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Ships new embedding pipeline without checking Recall@k"
+                },
+                {
+                  "who": "system",
+                  "text": "Production accuracy drops anyway because the embedding change caused the regression"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Guesses the culprit and ships a broken retriever.",
+              "why": "Without separating retrieval metrics from generation metrics, reverting the prompt blindly risks shipping the actual cause."
+            },
+            {
+              "text": "Ask Claude in a prompt to rate why its own answer scored lower.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Speculates plausibly without access to index recall stats"
+                },
+                {
+                  "who": "system",
+                  "text": "Produces unverified guesses instead of stage metrics"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Self-explanation cannot substitute for stage metrics.",
+              "why": "The model cannot compute `Recall@k` across your vector database or measure embedding drift."
+            },
+            {
+              "text": "Run the candidate with stage-separated evals: compare retrieval `Recall@k`/`MRR` against baseline separately from oracle-context `groundedness`.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Runs retrieval-only eval on new embeddings + oracle-chunk generation eval on new prompt"
+                },
+                {
+                  "who": "system",
+                  "text": "Recall@5 dropped 94%->78% (embedding bug); oracle groundedness improved 92%->95%"
+                },
+                {
+                  "who": "hook",
+                  "text": "Blocks embedding change, promotes safe prompt improvement cleanly"
+                }
+              ],
+              "result": "good",
+              "verdict": "Isolates retrieval regression from prompt improvement.",
+              "why": "Evaluating retrieval recall independently of generation groundedness (with oracle chunks) proves which component regressed and which improved."
+            },
+            {
+              "text": "Run 100 more trials on the same combined end-to-end score to reduce variance.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Repeats coupled end-to-end score 100 times"
+                },
+                {
+                  "who": "system",
+                  "text": "Confirms 81% reliably, still gives zero signal on retriever vs prompt"
+                }
+              ],
+              "result": "bad",
+              "verdict": "More samples of a coupled metric still hide the stage.",
+              "why": "Repeating an end-to-end metric narrows confidence intervals without disentangling retrieval vs generation."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Always measure retrieval (`Recall@k`, `Precision@k`) separately from generation groundedness using oracle-context runs so component changes never mask each other."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why should `pass^k` (consistency across all `k` trials) replace `pass@1` when gating reliability-critical agents?",
+          "a": "Because non-deterministic agents that succeed sporadically (`pass@k`) still fail real users frequently; `pass^k` verifies that the agent passes invariants reliably on every attempt."
+        },
+        {
+          "q": "What is the difference between benchmark saturation and benchmark contamination?",
+          "a": "Saturation happens when an eval suite becomes too easy (~98–100% scores) to detect subtle regressions; contamination happens when test items leak into prompt few-shots or training data, inflating scores without real generalization."
+        },
+        {
+          "q": "How do you structure fast vs. full CI/CD evaluation gates without blocking developer velocity?",
+          "a": "Run fast deterministic behavioral checks and a critical regression slice on every PR, and run the full golden suite, RAG stage metrics, and multi-trial `pass^k` checks on release candidates or model upgrades."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An engineering team builds a travel-booking agent and sets its CI release gate to `pass@5 >= 95%` (passing if at least 1 of 5 trials succeeds). After launch, users report a 30% failure rate. Why did the CI gate fail to catch this?",
+          "options": [
+            "`pass@5` measures whether the agent can succeed at least once in 5 tries rather than whether it succeeds consistently (`pass^k`) on a single user attempt",
+            "`pass@5` only checks JSON syntax and ignores tool calls",
+            "CI runners always execute Claude with temperature fixed at 1.0",
+            "Regression suites should never run more than 1 trial per test case"
+          ],
+          "answer": 0,
+          "why": "An agent with a 70% single-turn success rate passes `pass@5` >99% of the time yet fails 30% of production users; consistency metrics like `pass^k` catch reliability gaps."
+        },
+        {
+          "q": "To quickly boost CI scores on a tricky invoice-extraction benchmark, a developer copies 25 failing benchmark invoices directly into the system prompt's few-shot section. Which evaluation risk does this create?",
+          "options": [
+            "Latency budget inversion",
+            "Prompt cache prefix stabilization",
+            "Benchmark contamination (the suite now measures memorization of prompt examples rather than generalization to unseen invoices)",
+            "Tail-based sampling overflow"
+          ],
+          "answer": 2,
+          "why": "Putting evaluation cases directly into prompt few-shots contaminates the test set, masking overfitting and inflating CI pass rates."
+        },
+        {
+          "q": "Which metric pair cleanly separates retriever quality from Claude's citation faithfulness in a RAG evaluation pipeline?",
+          "options": [
+            "HTTP 200 rate and total output tokens",
+            "Per-tenant daily spend and user thumbs-up count",
+            "TTFT p95 and cache hit ratio",
+            "Retriever `Recall@k`/`Precision@k` against expected source IDs, paired with oracle-context generation `groundedness`"
+          ],
+          "answer": 3,
+          "why": "Measuring retriever `Recall@k`/`Precision@k` separately from generation `groundedness` on provided chunks isolates retrieval misses from synthesis hallucinations."
+        },
+        {
+          "q": "A 4-year-old 100-item golden suite passes at 99.5% on every PR, yet production support tickets show rising failures on newly launched product workflows. What maintenance practice fixes this?",
+          "options": [
+            "Delete all deterministic assertions so the score drops back to 80%",
+            "Retire trivial saturated cases to smoke checks and continuously add sanitized tail-sampled production edge cases from new workflows into a held-out golden split",
+            "Run the same 100 items twice per PR and average the scores",
+            "Lower the pass threshold from 99% to 90%"
+          ],
+          "answer": 1,
+          "why": "Refreshing saturated suites with new held-out production edge cohorts restores coverage and discriminative signal."
+        }
+      ]
+    }
+  },
+  {
+    "id": "5.2",
+    "domain": 5,
+    "title": "LLM-as-judge engineering",
+    "summary": "When outputs cannot be checked purely with deterministic code assertions, teams use LLM-as-judge evaluators to score quality, groundedness, or rubric adherence at scale. However, an uncalibrated judge silently encodes biases—such as favoring verbose answers, preferring its own model family, or drifting across model updates—so evaluation engineers must calibrate judges against human-labeled ground truth, enforce anchored rubrics, verify inter-rater reliability, and pin judge versions.",
+    "keyPoints": [
+      "Never grant CI/CD gating authority to an LLM judge until its verdicts are **calibrated against human-labeled ground truth** using agreement metrics like **Cohen's kappa (κ)**, **F1 on failure detection**, or **Spearman rank correlation**.",
+      "Measure **human-to-human inter-rater reliability (IRR)** first: if human experts only agree at κ = 0.45, your rubric is ambiguous and no LLM judge can calibrate cleanly until the rubric is tightened.",
+      "Design **decomposed, anchored rubrics** (explicit binary pass/fail sub-criteria with concrete boundary examples) rather than vague 1–5 holistic scales, and require **reasoning/evidence before the verdict**.",
+      "Mitigate **judge biases** systematically: swap/randomize candidate order in pairwise comparisons (**position bias**), penalize unnecessary padding explicitly (**verbosity bias**), and calibrate cross-family or pinned judges against human labels (**self-preference bias**).",
+      "Prevent **judge drift across model versions**: always **pin the judge model snapshot** and re-run a frozen human-labeled **judge-calibration canary set** before upgrading the judge model—otherwise a stricter/more lenient judge makes candidate metrics look like they changed when only the ruler moved.",
+      "Track **judge cost and throughput** separately: use fast deterministic checks before invoking an LLM judge, and run expensive judges on sampled/stratified cohorts or release gates."
+    ],
+    "traps": [
+      {
+        "wrong": "Use an uncalibrated 1–5 holistic LLM judge ('Rate helpfulness 1 to 5') to gate production releases on day one.",
+        "why": "Vague holistic scales invite massive variance, verbosity bias, and poor human alignment; uncalibrated judges silently approve bad prompts or block good ones."
+      },
+      {
+        "wrong": "Upgrade the LLM judge to a newly released model snapshot automatically via a floating alias without re-calibrating.",
+        "why": "Changing the judge model shifts scoring leniency (**judge drift**), corrupting historical trend lines and invalidating release thresholds."
+      },
+      {
+        "wrong": "Blame the LLM judge model immediately when judge-vs-human agreement is low, without checking human-to-human agreement.",
+        "why": "If human annotators themselves disagree on ambiguous edge cases, the underlying rubric—not the model's capability—is underspecified."
+      },
+      {
+        "wrong": "Keep raw candidate response length unconstrained in a pairwise judge without testing for verbosity bias.",
+        "why": "LLM judges systematically favor longer, heavily formatted answers even when concise answers are more accurate; length-bias checks and rubric penalties are essential."
+      }
+    ],
+    "rule": "Treat an LLM-as-judge like a calibrated measuring instrument: anchor decomposed rubrics, verify human IRR first, control position/verbosity/self-preference biases against human labels, and pin judge snapshots against a calibration set.",
+    "scenarios": [
+      "Calibrating a Clinical-Summary Judge",
+      "Upgrading an Evaluation Judge Snapshot",
+      "Mitigating Verbosity Bias in Code Review Evals"
+    ],
+    "examTip": "Remember the calibration chain on the exam: **tighten rubric until human-human IRR is strong -> measure judge-vs-human κ/F1 -> control bias (position, verbosity, self-preference) -> pin judge snapshot & re-calibrate before upgrading**.",
+    "study": {
+      "plain": "Using Claude to grade Claude's outputs is powerful—you can evaluate thousands of summaries or support replies in minutes instead of waiting weeks for human reviewers. But an LLM judge is just another software component with quirks: it might reward wordy fluff, favor answers from its own model family, or become stricter overnight if you silently swap its model snapshot. You calibrate the judge against real human experts first, lock down its rubric and model version, and verify the ruler hasn't drifted before trusting its scores.",
+      "analogy": "An LLM-as-judge is like an automated breathalyzer or lab scale: before you let it enforce legal penalties (CI/CD release gates), you test it against certified reference weights (human labels), verify technicians agree on how to read it (inter-rater reliability), check for systematic tilt (bias), and re-certify whenever you swap the hardware sensor (judge drift).",
+      "diagram": {
+        "type": "flow",
+        "title": "LLM-as-Judge Calibration & Drift Control Pipeline",
+        "steps": [
+          {
+            "label": "1. Anchored Rubric",
+            "note": "Binary sub-criteria + boundary examples; evidence before score",
+            "kind": "app"
+          },
+          {
+            "label": "2. Human IRR Baseline",
+            "note": "Verify 2+ human raters achieve strong κ on calibration set",
+            "kind": "user"
+          },
+          {
+            "label": "3. Bias & Alignment Audit",
+            "note": "Measure κ/F1 vs humans; test position swap & length bias",
+            "kind": "claude"
+          },
+          {
+            "label": "4. Pinned Release Gate",
+            "note": "Pin judge snapshot; re-calibrate before any judge upgrade",
+            "kind": "hook"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Rubric design and human inter-rater reliability (IRR)",
+          "body": "**Anchor every judge prompt in decomposed binary criteria with concrete examples, and validate that human annotators agree with each other first.**\n\nAsking a judge to score *'Overall quality from 1 to 5'* produces noisy, unrepeatable numbers because 3 vs. 4 means different things across inputs. Replace holistic scales with **decomposed checklists**—for example, separate binary verdicts for `(a) contains all required clinical facts`, `(b) zero unsupported extrapolations`, and `(c) concise under 120 words`—plus 2–3 labeled boundary examples showing exact pass/fail distinctions.\n\nBefore calibrating the model, have two independent human experts label 100–200 stratified examples and compute **human-to-human Cohen's kappa (κ)**. If humans only hit κ = 0.40, refine the rubric wording until human IRR is high (typically κ ≥ 0.70); otherwise you are calibrating the judge to noise."
+        },
+        {
+          "h": "Systematic judge biases and calibration against human labels",
+          "body": "**Test explicitly for verbosity, position, and self-preference bias, and withhold CI gating until judge-vs-human agreement meets target thresholds.**\n\nLLM judges exhibit well-known failure modes:\n\n- **Verbosity bias**: preferring long, bullet-heavy answers over crisp, accurate ones. Counteract this with explicit rubric rules penalizing filler/unasked detail and running a **length-controlled correlation check** on human-labeled pairs.\n- **Position bias**: in pairwise comparisons, preferring whichever candidate appears first (or second). Mitigate by evaluating every pair in **both orders `(A, B)` and `(B, A)`**, marking inconsistent flips as ties or routing them for review.\n- **Self-preference bias**: a model favoring outputs written in its own stylistic signature. Calibrate against human gold labels—and when evaluating candidate model `X`, avoid letting an uncalibrated `X` serve as sole judge.\n\nCompute **judge-vs-human Cohen's κ** and **failure-detection precision/recall** on the calibration set; only grant release-gating authority once agreement clears your bar."
+        },
+        {
+          "h": "Controlling judge drift across model versions",
+          "body": "**Pin your judge's exact model snapshot and re-run the human calibration canary set whenever you evaluate a new judge version.**\n\nIf your CI pipeline uses a floating model alias for the judge, an upstream model update can shift the judge's strictness overnight. Suddenly, every candidate prompt looks 6 points worse—or 6 points better—even though your production application didn't change (**judge drift**).\n\nTreat the judge itself as a versioned dependency: pin `judge_model_snapshot` and `judge_rubric_version` in source control. When upgrading to a newer judge snapshot, run both old and new judges side by side on the frozen human-labeled calibration dataset and verify κ, bias metrics, and baseline pass-rate delta before switching the CI ruler."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "A larger frontier model automatically makes a calibrated judge without human-labeled checks.",
+          "fact": "Stronger models can still exhibit verbosity bias, strictness shifts, or disagreement with domain-specific business rubrics unless calibrated against labeled ground truth."
+        },
+        {
+          "myth": "Asking the judge for a 1–10 numerical score gives finer-grained precision than binary pass/fail criteria.",
+          "fact": "Unanchored 1–10 scales create arbitrary middle-bucket drift (6 vs 7); decomposed binary checks with clear anchors deliver higher inter-rater reliability and actionable diagnostics."
+        },
+        {
+          "myth": "If a judge shows 85% raw percentage agreement with humans on a dataset that passes 90% of the time, it is well-calibrated.",
+          "fact": "With 90% base pass rate, a naive judge that always says 'PASS' gets 90% raw agreement while missing 100% of failures! Always use **Cohen's κ** and **fail-class F1**, not raw accuracy."
+        }
+      ],
+      "scenario": {
+        "title": "The verbosity-biased judge that broke customer-chat conciseness",
+        "story": "A fintech support team used an LLM judge to evaluate candidate prompts for their mobile chat assistant, scoring 'Helpfulness (1–5)'. Over three releases, judge scores climbed from 3.8 to 4.6—yet mobile user satisfaction dropped and average reading time doubled.\n\nWhen evaluation engineers audited 150 judge verdicts against senior support-lead labels, Cohen's κ was only 0.28. Plot analysis showed a strong positive correlation between response word count and judge score: the judge rewarded padded 300-word disclaimers over crisp 45-word answers that solved the user's question directly. Worse, the judge ran on a floating model alias that had quietly shifted leniency mid-quarter. The team replaced the 1–5 prompt with three binary rubric checks (correct resolution, policy accuracy, conciseness ≤ 80 words), verified human IRR at κ = 0.81, calibrated the pinned judge snapshot to κ = 0.78, and restored crisp replies."
+      },
+      "example": {
+        "title": "Calibrating a pinned LLM judge with Cohen's kappa and fail-class recall",
+        "lang": "python",
+        "code": "import anthropic\nimport json\n\nclient = anthropic.Anthropic()\nPINNED_JUDGE_MODEL = \"claude-sonnet-4-5-20250929\"  # Pin snapshot to prevent judge drift\n\nRUBRIC_TOOL = {\n    \"name\": \"record_judgement\",\n    \"description\": \"Record evidence-first binary evaluation against the anchored rubric.\",\n    \"input_schema\": {\n        \"type\": \"object\",\n        \"properties\": {\n            \"evidence_quote\": {\"type\": \"string\"},\n            \"factual_accuracy_pass\": {\"type\": \"boolean\"},\n            \"conciseness_pass\": {\"type\": \"boolean\"},\n            \"overall_pass\": {\"type\": \"boolean\"},\n        },\n        \"required\": [\"evidence_quote\", \"factual_accuracy_pass\", \"conciseness_pass\", \"overall_pass\"],\n    },\n}\n\ndef cohens_kappa(y_human: list[bool], y_judge: list[bool]) -> float:\n    n = len(y_human)\n    po = sum(h == j for h, j in zip(y_human, y_judge)) / n\n    p_h = sum(y_human) / n\n    p_j = sum(y_judge) / n\n    pe = p_h * p_j + (1 - p_h) * (1 - p_j)\n    return round((po - pe) / (1 - pe), 4) if pe < 1 else 1.0\n\ndef judge_calibration_item(question: str, answer: str) -> dict:\n    resp = client.messages.create(\n        model=PINNED_JUDGE_MODEL,\n        max_tokens=300,\n        system=\"Evaluate strictly using binary criteria: factual_accuracy_pass AND conciseness_pass (<=80 words, zero filler). Cite evidence first.\",\n        tools=[RUBRIC_TOOL],\n        tool_choice={\"type\": \"tool\", \"name\": \"record_judgement\"},\n        messages=[{\"role\": \"user\", \"content\": f\"Question: {question}\\nAnswer: {answer}\"}],\n    )\n    return resp.content[0].input",
+        "variants": {
+          "csharp": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nconst string PinnedJudgeModel = \"claude-sonnet-4-5-20250929\";\n\ndouble CohensKappa(IReadOnlyList<bool> yHuman, IReadOnlyList<bool> yJudge)\n{\n    double n = yHuman.Count;\n    double po = yHuman.Zip(yJudge, (h, j) => h == j).Count(eq => eq) / n;\n    double pH = yHuman.Count(x => x) / n;\n    double pJ = yJudge.Count(x => x) / n;\n    double pe = pH * pJ + (1 - pH) * (1 - pJ);\n    return pe < 1 ? Math.Round((po - pe) / (1 - pe), 4) : 1.0;\n}",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\n\nconst client = new Anthropic();\nconst PINNED_JUDGE_MODEL = \"claude-sonnet-4-5-20250929\";\n\nexport function cohensKappa(yHuman: boolean[], yJudge: boolean[]): number {\n  const n = yHuman.length;\n  const po = yHuman.filter((h, i) => h === yJudge[i]).length / n;\n  const pH = yHuman.filter(Boolean).length / n;\n  const pJ = yJudge.filter(Boolean).length / n;\n  const pe = pH * pJ + (1 - pH) * (1 - pJ);\n  return pe < 1 ? Number(((po - pe) / (1 - pe)).toFixed(4)) : 1.0;\n}\n\nexport async function judgeCalibrationItem(question: string, answer: string) {\n  const resp = await client.messages.create({\n    model: PINNED_JUDGE_MODEL,\n    max_tokens: 300,\n    system: \"Evaluate strictly using binary criteria: factual_accuracy_pass AND conciseness_pass (<=80 words, zero filler). Cite evidence first.\",\n    messages: [{ role: \"user\", content: `Question: ${question}\\nAnswer: ${answer}` }],\n  });\n  return resp;\n}"
+        },
+        "notes": [
+          "Pins `PINNED_JUDGE_MODEL` to an explicit snapshot date so upstream model updates cannot silently cause judge drift.",
+          "Uses forced `tool_choice` with `evidence_quote` before boolean fields (`factual_accuracy_pass`, `conciseness_pass`) so the judge grounds verdicts in observable evidence.",
+          "Computes `cohens_kappa` rather than raw accuracy to account for chance agreement under skewed pass/fail base rates."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Calibrating a Clinical-Summary Judge",
+          "title": "Fixing low judge-human agreement on a medical rubric",
+          "context": "You built an LLM judge to grade clinical discharge summaries on a 1–5 scale for 'clarity and safety'. On a 150-item calibration set, the judge agrees with your lead physician at only κ = 0.31. When you ask a second physician to label the same 150 summaries independently, the two physicians themselves only agree at κ = 0.36.",
+          "question": "What should your team fix before doing further judge prompt tuning or switching models?",
+          "options": [
+            {
+              "text": "Drop the second physician's labels and tune the judge solely to replicate every quirk of Physician 1.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Fits judge to single rater's subjective 1-5 preferences"
+                },
+                {
+                  "who": "system",
+                  "text": "Fails peer clinical audit because rules aren't codified or reproducible"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Overfits to uncodified subjective preference.",
+              "why": "In regulated clinical domains, evaluation criteria must be reproducible across reviewers rather than overfit to one undocumented rater."
+            },
+            {
+              "text": "Keep the 1–5 rubric and average the scores of three different LLM judges together.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Three judges each guess differently on ambiguous 3 vs 4 boundaries"
+                },
+                {
+                  "who": "system",
+                  "text": "Ensemble still disagrees with physicians because target labels have kappa = 0.36"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Ensembling cannot fix an ambiguous ground-truth rubric.",
+              "why": "When human experts themselves cannot agree on what a '3' vs '4' means, ensembling LLM judges only averages inconsistent interpretations."
+            },
+            {
+              "text": "Switch from Cohen's kappa to raw percentage agreement so the metric looks higher.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Reports 78% raw agreement on skewed data; hides clinical safety misses"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Cosmetic metric swap masks real disagreement.",
+              "why": "Changing how you report agreement does not resolve rubric ambiguity or improve clinical safety detection."
+            },
+            {
+              "text": "Replace the 1–5 holistic rubric with decomposed, concrete binary criteria and boundary examples, and re-verify human-to-human IRR (κ) first.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Physicians define explicit binary checks: medication_dose_exact, red_flag_symptoms_included, zero_unsupported_claims"
+                },
+                {
+                  "who": "user",
+                  "text": "Independent re-labeling yields human-to-human kappa = 0.82"
+                },
+                {
+                  "who": "claude",
+                  "text": "LLM judge calibrated against updated rubric reaches kappa = 0.79"
+                }
+              ],
+              "result": "good",
+              "verdict": "Fixes the ambiguous rubric blocking both humans and the judge.",
+              "why": "Low human-to-human IRR (κ = 0.36) proves the 1–5 rubric itself is underspecified; decomposing it into explicit binary criteria establishes a reliable target before calibrating the judge."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Always measure human-to-human inter-rater reliability first: when humans disagree, tighten the rubric into explicit binary criteria before calibrating the LLM judge."
+        },
+        {
+          "scenario": "Upgrading an Evaluation Judge Snapshot",
+          "title": "Diagnosing a sudden CI score drop after a judge update",
+          "context": "Your team's CI pipeline uses an LLM judge on a floating model alias to gate support-prompt deployments. On Tuesday, without changing any production prompt, three unrelated PRs suddenly fail the CI gate because their rubric pass rate dropped from 88% to 79%.",
+          "question": "Which root cause and engineering control addresses this cleanly?",
+          "options": [
+            {
+              "text": "Pin the judge to an explicit model snapshot in CI, verify Tuesday's drop on a frozen human-labeled calibration canary set (**judge drift**), and only adopt a new judge snapshot after side-by-side re-calibration.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Runs Monday vs Tuesday snapshots on frozen 200-item human calibration set"
+                },
+                {
+                  "who": "system",
+                  "text": "Confirms judge drift: newer snapshot penalizes terse valid replies differently"
+                },
+                {
+                  "who": "hook",
+                  "text": "Pins previous calibrated snapshot to unblock CI; updates rubric & baseline before migrating judge"
+                }
+              ],
+              "result": "good",
+              "verdict": "Eliminates unannounced judge drift via snapshot pinning.",
+              "why": "Pinning the judge model snapshot isolates candidate changes from ruler changes, and running the calibration canary set quantifies any strictness shift before adopting a new judge."
+            },
+            {
+              "text": "Lower the CI passing threshold permanently from 85% to 75% so the three PRs can merge today.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Drops release bar blindly without inspecting judge shift"
+                },
+                {
+                  "who": "system",
+                  "text": "Future regressions slip past weakened gate"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Weakens the quality bar without understanding judge drift.",
+              "why": "Arbitrarily dropping thresholds hides judge drift and breaks longitudinal comparisons."
+            },
+            {
+              "text": "Turn off the LLM judge in CI and keep only JSON syntax validation.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Removes semantic quality gate completely"
+                },
+                {
+                  "who": "system",
+                  "text": "Syntactically valid but policy-wrong replies ship unchecked"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Abandons semantic quality gating.",
+              "why": "JSON syntax validation cannot evaluate policy accuracy, tone, or groundedness."
+            },
+            {
+              "text": "Add a line to the candidate application prompt telling the application model to write longer explanations to please the judge.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Application outputs bloat to game judge leniency"
+                },
+                {
+                  "who": "system",
+                  "text": "Latency and token costs jump while actual quality degrades"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Games the drifted ruler and hurts user experience.",
+              "why": "Mutating the production prompt to appease an uncalibrated judge degrades production latency and conciseness."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Always pin judge model snapshots and validate judge upgrades against a frozen human-labeled calibration set to prevent silent judge drift."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why is Cohen's kappa (κ) preferred over raw percentage agreement when calibrating an LLM judge?",
+          "a": "Raw agreement looks artificially high on imbalanced datasets (e.g., 90% pass rate); Cohen's kappa adjusts for agreement expected by chance and exposes failure-detection gaps."
+        },
+        {
+          "q": "What should you check if an LLM judge has low agreement with human labels?",
+          "a": "Check human-to-human inter-rater reliability (IRR) first—if humans disagree, decompose and clarify the rubric before tuning the judge—and test for systematic position, verbosity, or self-preference biases."
+        },
+        {
+          "q": "How do you prevent judge drift across model updates?",
+          "a": "Pin the judge to an explicit model snapshot in CI/CD and validate any prospective judge upgrade side-by-side on a frozen human-labeled calibration set before updating baselines."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "On a 200-item calibration set where 92% of candidate responses pass human review, a new LLM judge approves every single response and reports 92% raw agreement with humans. Why should you reject this judge for CI gating?",
+          "options": [
+            "92% agreement is too expensive to compute in CI",
+            "LLM judges must always use a 1–10 numerical scale",
+            "Cohen's kappa is 0.0 and failure-class recall is 0%—the judge cannot detect bad responses at all",
+            "The judge needs a higher `temperature` setting to improve recall"
+          ],
+          "answer": 2,
+          "why": "High raw agreement under class imbalance hides total failure to catch regressions; Cohen's κ and fail-class F1 expose a rubber-stamp judge immediately."
+        },
+        {
+          "q": "A team notices its LLM judge consistently awards higher scores to 400-word explanations than to accurate 50-word answers. Which bias is occurring and how should they fix it?",
+          "options": [
+            "Verbosity bias; decompose the rubric with explicit conciseness constraints/penalties and validate length correlation against human labels",
+            "Position bias; swap system and user message roles",
+            "Self-preference bias; switch from JSON to XML output",
+            "Judge drift; increase `max_tokens` on the application prompt"
+          ],
+          "answer": 0,
+          "why": "Rewarding length over substance is verbosity bias; explicit rubric criteria penalizing filler and calibration against length-varied human labels correct it."
+        },
+        {
+          "q": "Before calibrating an LLM judge on a domain rubric, an evaluation engineer asks two subject-matter experts to score the same 100 outputs and finds human-to-human κ = 0.34. What does this indicate?",
+          "options": [
+            "The LLM judge model is too weak for the task",
+            "Pairwise comparison must be replaced by cosine similarity",
+            "The golden set has too many items",
+            "The rubric criteria are too vague or ambiguous and must be decomposed and anchored before calibrating any model"
+          ],
+          "answer": 3,
+          "why": "Human-to-human IRR sets the ceiling for judge calibration; low human κ means the rubric itself lacks unambiguous operational definitions."
+        },
+        {
+          "q": "Why should a CI/CD evaluation pipeline pin an explicit judge model snapshot (e.g., dated snapshot ID) instead of using an unpinned alias?",
+          "options": [
+            "Dated snapshots disable billing for evaluation runs",
+            "Unpinned aliases introduce **judge drift** when the underlying model changes, making historical pass-rate trends and release thresholds non-comparable",
+            "Explicit snapshots automatically fix position bias",
+            "Floating aliases cannot return structured tool calls"
+          ],
+          "answer": 1,
+          "why": "Pinning the judge snapshot keeps the measurement ruler constant across releases until you explicitly re-calibrate a newer judge version."
+        }
+      ]
+    }
+  },
+  {
+    "id": "5.3",
+    "domain": 5,
+    "title": "Online quality measurement",
+    "summary": "Offline golden sets cannot predict every real-world user query, document quirk, or live tool behavior—making online quality measurement essential for closing the production loop. Effective online evaluation combines stratified live-traffic sampling, session-randomized A/B testing with guardrail metrics, implicit and explicit user feedback loops, and quality metrics specifically matched to the task type (extraction, generation, agentic, or retrieval-grounded).",
+    "keyPoints": [
+      "Run **asynchronous online evaluation** on stratified live-traffic samples (keeping calibrated LLM judges and grounding checks out of the user-facing critical latency path).",
+      "In **online A/B testing**, randomize at the **user or session level** (never per-turn inside one conversation) and monitor **guardrail metrics** (latency, cost per task, refusal rate, human escalation rate) alongside primary outcome metrics.",
+      "Use **shadow / canary evaluation** on mirrored live traffic to validate new prompts or model snapshots before exposing real users to unverified changes.",
+      "Combine **explicit feedback** (thumbs up/down, user corrections) with **implicit behavioral signals** (accept/copy rate, immediate re-query rate, abandonment, escalation) because explicit feedback alone suffers severe selection bias.",
+      "Match online metrics strictly to **task type**: field-level schema/abstention accuracy for **extraction**, user acceptance/edit distance + rubric adherence for **generation**, end-to-end completion + turn/tool validity for **agentic**, and citation precision + unsupported-claim/unanswerable abstention rates for **retrieval-grounded**.",
+      "Close the **feedback-to-eval loop** by routing sampled low-score live interactions and user corrections to human labeling and promoting verified edge cases into offline golden sets."
+    ],
+    "traps": [
+      {
+        "wrong": "Run a heavy multi-step LLM-as-judge synchronously before returning every Claude response to the end user.",
+        "why": "Synchronous judging adds seconds of latency and doubles token spend on the critical path; online quality judges should run asynchronously on sampled traces."
+      },
+      {
+        "wrong": "Randomize an A/B test per individual API request inside multi-turn agent conversations.",
+        "why": "Switching prompts or models mid-conversation breaks context coherence and contaminates both variants; randomize consistently by `user_id` or `session_id`."
+      },
+      {
+        "wrong": "Rely exclusively on optional thumbs-up/thumbs-down buttons to measure production quality.",
+        "why": "Typically <2% of users click feedback buttons and dissatisfied users skew heavily—missing silent failures detectable through implicit signals like re-asks, edits, and escalations."
+      },
+      {
+        "wrong": "Evaluate a retrieval-grounded Q&A system online using only 'helpful tone' or average response length.",
+        "why": "Tone metrics miss citation fabrication and unsupported claims; online evaluation metrics must match the task type's real failure modes."
+      }
+    ],
+    "rule": "Evaluate live traffic asynchronously by task-appropriate metrics—using session-level A/B tests with cost/safety guardrails, implicit + explicit signals, and feedback pipelines back into offline golden sets.",
+    "scenarios": [
+      "Live A/B Test of a Coding & Writing Copilot",
+      "Online Grounding Audit for Enterprise Search",
+      "Multi-Turn Agent Feedback Loop"
+    ],
+    "examTip": "When choosing online evaluation designs on the exam, verify three things: (1) **async sampling** off the critical path, (2) **session/user-level randomization** with guardrail metrics for A/B tests, and (3) **metrics matched to the specific task type** (extraction vs generation vs agentic vs RAG).",
+    "study": {
+      "plain": "Passing offline tests before launch is only half the job—real users ask weird questions, upload messy files, and react in ways test sets never anticipated. Online quality measurement watches live production traffic asynchronously using task-specific metrics, runs clean A/B experiments at the session level, blends silent user clues (like re-asks or edits) with explicit ratings, and feeds real production surprises back into tomorrow's golden sets.",
+      "analogy": "Offline evals are crash-testing a car in a lab; online quality measurement is telemetry from real drivers on real roads—watching fuel economy, brake wear, and near-misses across weather conditions without making drivers wait at a checkpoint every mile.",
+      "diagram": {
+        "type": "hub",
+        "title": "Task-Matched Online Quality Metrics",
+        "center": {
+          "label": "Live Traffic",
+          "note": "Async stratified sample + session A/B"
+        },
+        "spokes": [
+          {
+            "label": "Extraction",
+            "note": "Schema valid %, null/abstention precision, downstream edit %"
+          },
+          {
+            "label": "Generation",
+            "note": "Accept/copy rate, user edit distance, async rubric pass %"
+          },
+          {
+            "label": "Agentic",
+            "note": "Task completion, turns/cost per win, tool error & escalation %"
+          },
+          {
+            "label": "Retrieval-Grounded",
+            "note": "Citation precision, groundedness sample, 'I don't know' accuracy"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Live-traffic sampling, shadow runs, and A/B testing",
+          "body": "**Keep online evaluation asynchronous via stratified live sampling, and enforce session-level assignment with strict guardrails in A/B experiments.**\n\nNever put an online quality judge in the synchronous user response path unless it is a fast deterministic safety/schema guardrail. Instead, stream a **stratified live sample** (plus 100% of explicit negative-feedback or escalated sessions) to an asynchronous evaluation worker running your calibrated judge.\n\nWhen testing a candidate prompt or model in an **online A/B test**, hash by **`user_id` or `session_id`** so multi-turn conversations stay on one variant. Define both **primary outcome metrics** (task resolution, accept rate) and **non-inferiority guardrail metrics** (p95 TTFT, cost per completed task, `refusal` rate, escalation rate) with pre-calculated sample sizes before declaring a winner."
+        },
+        {
+          "h": "Combining implicit and explicit feedback loops",
+          "body": "**Pair sparse explicit ratings with high-coverage implicit behavioral signals, and feed disagreements back into offline golden sets.**\n\nExplicit thumbs-up/down clicks cover only a tiny, self-selected slice of traffic. Augment them with **implicit signals** captured in product telemetry:\n\n- **Positive implicit signals**: user copies output, merges suggested diff, clicks 'apply', or ends session without follow-up complaints.\n- **Negative implicit signals**: immediate re-asking/rephrasing within 60 seconds, heavy manual editing of drafted output (high Levenshtein/diff edit distance), undo actions, or escalation to a human agent.\n\nClose the loop weekly by routing stratified low-scoring sessions and user-corrected outputs to human annotation, then promoting verified failures into your offline CI/CD golden and regression suites."
+        },
+        {
+          "h": "Selecting online metrics matched to task type",
+          "body": "**Choose online metrics that directly measure each workload's real failure mode rather than generic satisfaction scores.**\n\nDifferent Claude workloads fail differently in production:\n\n- **Extraction**: schema conformance, field-level correction rate by downstream users/systems, and proper null/abstention when source documents omit optional fields.\n- **Generation**: acceptance/copy rate, user edit distance before publishing, and async calibrated rubric adherence.\n- **Agentic**: end-to-end task completion rate, tool-call validity, turns and dollar cost per completed task, and zero-tolerance policy violations.\n- **Retrieval-grounded**: async sampled groundedness (claims supported by retrieved chunks), citation click/validity rate, and safe abstention on out-of-corpus questions."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Thumbs-up percentage on a chat widget is an unbiased measure of overall system quality.",
+          "fact": "Explicit feedback typically reflects <2% of sessions and skews toward extreme frustration or power users; implicit behavioral signals (edits, re-asks, completion, escalations) are essential for unbiased coverage."
+        },
+        {
+          "myth": "In a multi-turn assistant A/B test, randomizing each individual message 50/50 reaches statistical significance faster.",
+          "fact": "Per-message randomization mixes two system prompts or models inside one conversation, creating incoherent context and invalidating causal attribution."
+        },
+        {
+          "myth": "Once online monitoring is running, offline golden suites are no longer needed.",
+          "fact": "Online evaluation catches real-world drift *after* users see it; offline CI/CD gates stop known regressions *before* deployment. Both work together as a closed loop."
+        }
+      ],
+      "scenario": {
+        "title": "Why thumbs-up ratings stayed flat while a drafting assistant lost users",
+        "story": "An enterprise email-drafting copilot rolled out a verbose new prompt variant in an A/B test. Explicit thumbs-up rates stayed identical between Control and Treatment (around 74% among the 1.5% of users who voted), so the product manager prepared to ship Treatment to 100%.\n\nBefore shipping, the evaluation engineer checked the task-matched **implicit metrics** and **guardrails** segmented by `session_id`: Treatment users deleted or rewrote 42% of generated words before sending (edit distance nearly doubled vs Control's 18%), immediate 'make it shorter' follow-up prompts jumped 3.1x, and cost per drafted email rose 35%. The sparse thumbs-up widget had completely missed user friction. The team rejected Treatment, promoted `edit_distance` and `immediate_reask_rate` to primary online metrics for generation tasks, and added top edited drafts into their offline CI golden set."
+      },
+      "example": {
+        "title": "Session-consistent A/B assignment and task-matched online evaluator",
+        "lang": "python",
+        "code": "import hashlib\n\ndef assign_ab_variant(session_id: str, split_ratio: float = 0.5) -> str:\n    \"\"\"Deterministic session-level bucket prevents mid-conversation variant switching.\"\"\"\n    digest = hashlib.sha256(session_id.encode()).hexdigest()[:8]\n    return \"treatment\" if (int(digest, 16) / 0xFFFFFFFF) < split_ratio else \"control\"\n\ndef compute_online_quality_record(task_type: str, event: dict) -> dict:\n    \"\"\"Selects task-appropriate online metrics alongside universal guardrails.\"\"\"\n    guardrails = {\n        \"cost_usd\": event[\"cost_usd\"],\n        \"ttft_ms\": event[\"ttft_ms\"],\n        \"refusal\": event[\"stop_reason\"] == \"refusal\",\n        \"escalated\": event.get(\"escalated\", False),\n    }\n    if task_type == \"extraction\":\n        specific = {\"schema_valid\": event[\"schema_valid\"], \"downstream_field_override\": event[\"fields_overridden\"] > 0}\n    elif task_type == \"generation\":\n        specific = {\"accepted\": event[\"accepted\"], \"edit_ratio\": event[\"edited_chars\"] / max(1, event[\"generated_chars\"])}\n    elif task_type == \"agentic\":\n        specific = {\"task_completed\": event[\"task_completed\"], \"turns\": event[\"turn_count\"], \"tool_errors\": event[\"tool_errors\"]}\n    elif task_type == \"retrieval_grounded\":\n        specific = {\"citation_precision_sample\": event.get(\"async_citation_precision\"), \"reask_within_60s\": event[\"reasked_60s\"]}\n    else:\n        raise ValueError(f\"Unsupported task_type: {task_type}\")\n    return {\"variant\": assign_ab_variant(event[\"session_id\"]), \"guardrails\": guardrails, \"metrics\": specific}",
+        "variants": {
+          "csharp": "using System.Security.Cryptography;\nusing System.Text;\n\nstring AssignAbVariant(string sessionId, double splitRatio = 0.5)\n{\n    var hash = SHA256.HashData(Encoding.UTF8.GetBytes(sessionId));\n    var bucket = BitConverter.ToUInt32(hash, 0) / (double)uint.MaxValue;\n    return bucket < splitRatio ? \"treatment\" : \"control\";\n}\n\nobject ComputeOnlineQualityRecord(string taskType, OnlineEvent ev)\n{\n    var guardrails = new { cost_usd = ev.CostUsd, ttft_ms = ev.TtftMs, refusal = ev.StopReason == \"refusal\", escalated = ev.Escalated };\n    object specific = taskType switch\n    {\n        \"extraction\" => new { schema_valid = ev.SchemaValid, downstream_field_override = ev.FieldsOverridden > 0 },\n        \"generation\" => new { accepted = ev.Accepted, edit_ratio = (double)ev.EditedChars / Math.Max(1, ev.GeneratedChars) },\n        \"agentic\" => new { task_completed = ev.TaskCompleted, turns = ev.TurnCount, tool_errors = ev.ToolErrors },\n        \"retrieval_grounded\" => new { citation_precision_sample = ev.AsyncCitationPrecision, reask_within_60s = ev.Reasked60s },\n        _ => throw new ArgumentException($\"Unsupported task_type: {taskType}\")\n    };\n    return new { variant = AssignAbVariant(ev.SessionId), guardrails, metrics = specific };\n}",
+          "typescript": "import { createHash } from \"crypto\";\n\nexport function assignAbVariant(sessionId: string, splitRatio = 0.5): \"treatment\" | \"control\" {\n  const hex = createHash(\"sha256\").update(sessionId).digest(\"hex\").slice(0, 8);\n  return parseInt(hex, 16) / 0xffffffff < splitRatio ? \"treatment\" : \"control\";\n}\n\nexport function computeOnlineQualityRecord(taskType: string, event: any) {\n  const guardrails = {\n    cost_usd: event.cost_usd,\n    ttft_ms: event.ttft_ms,\n    refusal: event.stop_reason === \"refusal\",\n    escalated: Boolean(event.escalated),\n  };\n  const metricsByType: Record<string, unknown> = {\n    extraction: { schema_valid: event.schema_valid, downstream_field_override: event.fields_overridden > 0 },\n    generation: { accepted: event.accepted, edit_ratio: event.edited_chars / Math.max(1, event.generated_chars) },\n    agentic: { task_completed: event.task_completed, turns: event.turn_count, tool_errors: event.tool_errors },\n    retrieval_grounded: { citation_precision_sample: event.async_citation_precision, reask_within_60s: event.reasked_60s },\n  };\n  if (!(taskType in metricsByType)) throw new Error(`Unsupported task_type: ${taskType}`);\n  return { variant: assignAbVariant(event.session_id), guardrails, metrics: metricsByType[taskType] };\n}"
+        },
+        "notes": [
+          "Hashes `session_id` (not per-turn request ID) so multi-turn conversations stay consistently assigned to one variant.",
+          "Tracks universal cost, TTFT, refusal, and escalation guardrails alongside task-specific outcome metrics.",
+          "Maps each task type (`extraction`, `generation`, `agentic`, `retrieval_grounded`) to its true online quality signal."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Live A/B Test of a Coding & Writing Copilot",
+          "title": "Designing a valid online A/B test for a multi-turn copilot",
+          "context": "Your team wants to A/B test a new system prompt for a multi-turn document-drafting assistant. A junior engineer proposes randomizing 50/50 on every individual API turn and picking whichever variant receives higher thumbs-up clicks.",
+          "question": "Which A/B testing design produces trustworthy causal results?",
+          "options": [
+            {
+              "text": "Randomize 50/50 per API turn and declare a winner after the first 30 thumbs-up clicks.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Turn 1 hits Control; Turn 2 follow-up hits Treatment"
+                },
+                {
+                  "who": "claude",
+                  "text": "Prompt tone and formatting shift abruptly mid-conversation"
+                },
+                {
+                  "who": "system",
+                  "text": "Contaminated sessions + underpowered biased clicks give false winner"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Breaks session coherence and relies on sparse biased clicks.",
+              "why": "Per-turn randomization contaminates multi-turn context, and 30 voluntary clicks lack statistical power and ignore implicit friction."
+            },
+            {
+              "text": "Randomize consistently at the `user_id`/`session_id` level, evaluate task-matched implicit + explicit outcomes (accept rate, edit distance, immediate re-asks) plus cost/latency/refusal guardrails until sample-size targets are met.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Assigns entire user/session deterministically to Control or Treatment"
+                },
+                {
+                  "who": "system",
+                  "text": "Captures accept rate, edit ratio, re-ask rate, cost/task, and refusal guardrails"
+                },
+                {
+                  "who": "hook",
+                  "text": "Promotes Treatment only after primary metric improves with zero guardrail regression"
+                }
+              ],
+              "result": "good",
+              "verdict": "Clean causal attribution with implicit + guardrail coverage.",
+              "why": "Session/user-level assignment preserves multi-turn integrity, implicit signals capture 100% of users, and guardrails prevent shipping expensive or unsafe wins."
+            },
+            {
+              "text": "Run a synchronous calibrated LLM judge on 100% of live traffic before displaying each reply to the user.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Generates draft in 1.8s"
+                },
+                {
+                  "who": "app",
+                  "text": "Blocks user UI for another 2.4s while LLM judge scores draft"
+                },
+                {
+                  "who": "system",
+                  "text": "User abandonment spikes from doubled latency"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Synchronous online judging doubles user-facing latency.",
+              "why": "Online LLM judges belong in asynchronous sampled workers, never blocking user response delivery."
+            },
+            {
+              "text": "Skip A/B testing completely because the offline golden set already scored 92%.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Ships straight to 100% production"
+                },
+                {
+                  "who": "system",
+                  "text": "Real users dislike verbose style; regression goes unmeasured"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Offline sets cannot guarantee live user behavior.",
+              "why": "Offline benchmarks miss live user interaction dynamics like edit friction and follow-up re-asks."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Randomize online LLM A/B tests by user or session, measure task-appropriate implicit signals alongside explicit ratings, and enforce cost/latency/safety guardrails."
+        },
+        {
+          "scenario": "Online Grounding Audit for Enterprise Search",
+          "title": "Selecting online metrics for a retrieval-grounded Q&A assistant",
+          "context": "An internal enterprise knowledge assistant retrieves Confluence and Jira chunks to answer employee questions. Management currently tracks only HTTP 200 rate and user-reported 'politeness' scores, missing subtle citation fabrications in production.",
+          "question": "Which online quality measurement pipeline accurately monitors this RAG system without slowing down users?",
+          "options": [
+            {
+              "text": "Compute exact F1 string match against human-written reference answers on every live query.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Looks up pre-written reference answer for novel live question"
+                },
+                {
+                  "who": "system",
+                  "text": "No human reference answers exist for live ad-hoc employee queries"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Live production traffic has no pre-written reference answers.",
+              "why": "Reference-based exact match works on offline golden sets, not open-ended live queries."
+            },
+            {
+              "text": "Measure average response character length and assume longer answers are better grounded.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Produces 400-word fabricated policy summary"
+                },
+                {
+                  "who": "system",
+                  "text": "Dashboard shows green 'high quality' while hallucinations spread"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Length correlates negatively with grounded conciseness.",
+              "why": "Longer responses often contain more unsupported extrapolations, not better grounding."
+            },
+            {
+              "text": "Run an asynchronous calibrated grounding judge on a stratified live sample (plus 100% of re-asked/thumbs-down queries) measuring citation precision, unsupported-claim rate, and zero-retrieval abstention accuracy, feeding misses back to golden sets.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Streams stratified live trace sample + re-asks to async grounding worker"
+                },
+                {
+                  "who": "claude",
+                  "text": "Async judge checks whether every claim is entailed by retrieved chunks"
+                },
+                {
+                  "who": "system",
+                  "text": "Surfaces 6% unsupported-claim spike on Jira tickets; exports examples to human review & offline evals"
+                }
+              ],
+              "result": "good",
+              "verdict": "Measures live RAG faithfulness asynchronously and closes the eval loop.",
+              "why": "Async stratified sampling keeps user latency untouched while measuring true RAG failure modes (unsupported claims, bad citations, unanswerable handling) and feeding misses into offline evals."
+            },
+            {
+              "text": "Ask users a mandatory 5-question survey after every search query before letting them click links.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Closes search tool out of annoyance with blocking popups"
+                },
+                {
+                  "who": "system",
+                  "text": "Adoption collapses and remaining responses are rushed random clicks"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Blocking surveys destroy UX and yield noisy data.",
+              "why": "Mandatory blocking surveys frustrate users and produce low-quality click-through noise."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "For live retrieval-grounded systems, run asynchronous calibrated judges on stratified samples and implicit failure signals to measure citation precision, unsupported claims, and safe abstention."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why must online A/B tests for multi-turn agents randomize by `user_id` or `session_id` rather than per API request?",
+          "a": "Randomizing per request switches prompts or models mid-conversation, breaking contextual coherence and invalidating causal comparisons between variants."
+        },
+        {
+          "q": "Why should online evaluation combine implicit behavioral signals with explicit thumbs-up/down ratings?",
+          "a": "Explicit feedback covers only a tiny, self-selected minority of traffic; implicit signals (edit distance, immediate re-asks, acceptance/copy, abandonment, human escalation) capture silent friction across 100% of users."
+        },
+        {
+          "q": "Which online metrics best match extraction vs. agentic workloads?",
+          "a": "Extraction focuses on schema validity, downstream field overrides, and null/abstention precision; agentic workloads focus on end-to-end task completion, turns/cost per completed task, tool errors, and safety/escalation guardrails."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A team deploys an asynchronous online quality monitor for an AI document-extraction pipeline. Which pair of production metrics best reflects extraction quality?",
+          "options": [
+            "Response word count and average reading grade level",
+            "Number of `cache_creation_input_tokens` per hour",
+            "User emoji reactions and session duration",
+            "Schema-compliance rate, downstream human field-override rate, and abstention precision when source fields are absent"
+          ],
+          "answer": 3,
+          "why": "Extraction succeeds when outputs match the schema, require minimal human corrections downstream, and abstain cleanly rather than fabricating missing fields."
+        },
+        {
+          "q": "During an online A/B test of a support agent, Variant B raises explicit thumbs-up ratings by 2% among voters, but increases cost per resolved ticket by 45% and human escalation rate by 18%. What should the team do?",
+          "options": [
+            "Ship Variant B immediately because the primary thumbs-up metric improved",
+            "Reject or iterate on Variant B because it breached unit-economic and escalation guardrail metrics despite sparse voter positivity",
+            "Delete the escalation and cost metrics from the A/B dashboard",
+            "Switch randomization from session-level to per-turn to gather more votes"
+          ],
+          "answer": 1,
+          "why": "Guardrail metrics (cost per task, escalation rate, latency, safety) prevent shipping changes that look good on sparse explicit votes while degrading real economics and resolution."
+        },
+        {
+          "q": "Why should calibrated LLM-as-judge evaluations on live traffic run asynchronously on stratified samples rather than synchronously inline?",
+          "options": [
+            "Asynchronous sampled judging avoids adding seconds of latency and 2x token cost to every live user interaction while still measuring production drift",
+            "Anthropic APIs prohibit calling Claude twice in one minute",
+            "Synchronous judges cannot read JSON responses",
+            "Async evaluation guarantees 100% zero hallucination in production"
+          ],
+          "answer": 0,
+          "why": "Running online judges asynchronously on stratified samples preserves low TTFT/E2E latency and controls cost while surfacing live quality trends."
+        },
+        {
+          "q": "How do top production teams connect online quality measurement back to offline CI/CD evaluation?",
+          "options": [
+            "By resetting the offline golden set to empty every month",
+            "By copying raw unredacted user prompts straight into the production system prompt",
+            "By sampling low-scoring live interactions, user edits, and escalations, having humans label sanitized examples, and promoting them into offline golden and regression suites",
+            "By replacing CI/CD gates with thumbs-down counts"
+          ],
+          "answer": 2,
+          "why": "Feeding sanitized live failure cohorts and user corrections through human labeling into offline golden/regression suites continuously closes coverage gaps."
+        }
+      ]
+    }
+  }
+]

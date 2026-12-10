@@ -1,0 +1,859 @@
+[
+  {
+    "id": "1.1",
+    "domain": 1,
+    "title": "Prompt Construction",
+    "summary": "First-pass prompt quality determines whether Claude produces an executive-ready draft or generic filler that requires five rounds of rework. Effective business prompts explicitly supply the role, audience, internal context Claude cannot know on its own, source material, constraints, and target output format.",
+    "keyPoints": [
+      "Structure business prompts around five elements: `Role & Audience`, `Internal Context`, `Specific Task`, `Source Material`, and `Format & Constraints`.",
+      "Identify and supply the context Claude does not have by default—such as company terminology, prior stakeholder decisions, budget ceilings, internal politics, and fiscal calendars.",
+      "State both positive requirements (what to include, tone, length, structure) and negative constraints (what to exclude, claims not to extrapolate, jargon to avoid).",
+      "Ground requests in concrete source material (uploaded docs, pasted notes, or connected files) so Claude synthesizes your facts rather than inventing generic industry norms.",
+      "Match tone, reading level, and structure to the intended audience—a frontline FAQ, a steering committee memo, and a client email require different framing.",
+      "Treat the first prompt as a clear work brief (the **Description** competency of 4D AI Fluency), not a cryptic search query."
+    ],
+    "traps": [
+      {
+        "wrong": "Write a short, open-ended prompt first and plan to shape the output through casual follow-up chats.",
+        "why": "Starting without audience, context, and constraints forces Claude to guess defaults, anchoring the thread on generic framing you then have to undo."
+      },
+      {
+        "wrong": "Assume Claude knows your organization's internal acronyms, fiscal quarters, or decision history without being told.",
+        "why": "Claude has general world knowledge, not your private workplace context; omitted internal context leads to plausible-sounding but misaligned assumptions."
+      },
+      {
+        "wrong": "Rely solely on telling Claude to 'write professionally and thoroughly' instead of specifying format, length, and exclusions.",
+        "why": "'Professional and thorough' is ambiguous and usually yields bloated prose; concrete constraints (word count, section headings, bullets vs prose) make quality verifiable."
+      },
+      {
+        "wrong": "Upgrade to a heavier model or raise effort level when a prompt omits basic audience and source inputs.",
+        "why": "A stronger model cannot deduce unstated business constraints or private priorities; fixing missing context in the prompt solves the root cause directly."
+      }
+    ],
+    "rule": "Generic or off-target first draft → supply the internal context, audience, source material, and format constraints Claude lacks by default.",
+    "scenarios": [
+      "Operations & Project Management",
+      "Marketing & Communications",
+      "Consulting & Client Proposals"
+    ],
+    "examTip": "When a stem describes a competent user getting generic, wrong-audience, or wrongly scoped first responses, check which hidden workplace context or constraint was left out of the prompt before blaming the model.",
+    "study": {
+      "plain": "Claude is smart, but it cannot read your mind or see inside your company's head. When you ask for a 'vendor update email' with no extra detail, Claude has to guess who is reading it, what went wrong last month, how formal your leadership team is, and how long it should be. A well-constructed prompt hands Claude the exact briefing packet a new colleague would need on day one.",
+      "analogy": "Think of briefing a skilled freelance writer who just walked into your office: they know how to write, but unless you tell them who the client is, what happened on last week's call, what cannot be promised, and that you need a one-page memo by noon, they will write something polished for the wrong company.",
+      "diagram": {
+        "type": "hub",
+        "title": "The 5 parts of a fit-for-purpose business prompt",
+        "center": {
+          "label": "Fit-for-Purpose Prompt",
+          "note": "Briefs Claude like a day-one colleague",
+          "kind": "core"
+        },
+        "spokes": [
+          {
+            "label": "Role & Audience",
+            "note": "Who Claude acts as and who will read the output"
+          },
+          {
+            "label": "Internal Context",
+            "note": "Org facts, history & acronyms Claude lacks by default"
+          },
+          {
+            "label": "Source Material",
+            "note": "Uploaded docs, notes, or data to ground every claim"
+          },
+          {
+            "label": "Specific Task",
+            "note": "Exact job to do, scope boundaries & decision goal"
+          },
+          {
+            "label": "Format & Constraints",
+            "note": "Length, headings, tone, and what to exclude"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "What Claude does not know by default",
+          "body": "**The single biggest source of weak business drafts is omitting private organizational context that feels obvious to you.**\n\nWhen you work inside a company every day, you carry dozens of invisible assumptions: what \"Project Atlas\" means, that Q1 starts in February, that the CFO dislikes speculative ROI projections, or that an outage affected only European enterprise accounts. Claude knows none of this unless it sits in the prompt, Project Knowledge, or a connected file.\n\nBefore sending a prompt, ask: *\"If I handed this request to a sharp contractor who joined five minutes ago, what internal facts would they immediately ask me?\"* Putting those facts upfront eliminates guesswork and prevents Claude from filling gaps with generic textbook assumptions."
+        },
+        {
+          "h": "Structuring role, audience, task, and constraints",
+          "body": "**Clear structure turns a vague wish into a testable specification.**\n\nA reliable prompt separates four concerns cleanly:\n\n- **Role and Audience**: Define the perspective and reader (e.g., *\"Act as an Operations Lead writing for non-technical regional store managers\"*). Audience determines vocabulary, level of detail, and what gets emphasized.\n- **Objective and Scope**: State what the deliverable must accomplish and where it stops (e.g., *\"Summarize the Q3 vendor SLA breaches and recommend two remediation options; do not propose contract termination\"*).\n- **Source Grounding**: Point Claude to the attached notes, policy PDF, or spreadsheet and instruct it to rely strictly on those facts rather than outside assumptions.\n- **Format and Constraints**: Specify exact structure (executive summary + 3-row table + next steps), length cap (e.g., under 350 words), tone, and explicit exclusions."
+        },
+        {
+          "h": "Why positive and negative constraints both matter",
+          "body": "**Telling Claude what to leave out is just as important as telling it what to include.**\n\nWithout negative constraints, Claude defaults to being comprehensive—adding background introductions, generic caveats, or next-quarter ideas you never asked for. Explicit guardrails keep the output tight and safe for its intended channel:\n\n- **Scope boundaries**: *\"Cover only onboarding delays in the EMEA region; exclude hiring volume figures.\"*\n- **Fact discipline**: *\"If a metric is missing from the attached meeting notes, write `[TBD]` instead of estimating.\"*\n- **Tone exclusions**: *\"Use plain operational language; avoid marketing buzzwords or apologetic filler.\"*\n\nCombining positive format targets with negative guardrails produces a first draft you can actually evaluate against clear pass/fail criteria."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Longer prompts always perform better than concise prompts.",
+          "fact": "Unfocused walls of text bury key rules. Structured prompts with clear labels (Context, Task, Constraints, Format) outperform long rambling paragraphs."
+        },
+        {
+          "myth": "If you tell Claude 'be concise and executive-ready', it knows your company's exact format.",
+          "fact": "Different teams define 'executive-ready' differently—some want a 5-bullet BLUF memo, others want a 2-page narrative with a risk table. Always specify the exact shape you want."
+        },
+        {
+          "myth": "Adding a role ('Act as a McKinsey consultant') replaces the need for internal context and source files.",
+          "fact": "A role shapes tone and framing, not facts. Without your source notes and constraints, a persona only produces more confident generic prose."
+        }
+      ],
+      "scenario": {
+        "title": "The generic vendor escalation memo",
+        "story": "Priya, an operations manager at a logistics company, needed to brief her VP of Procurement on recurring late deliveries from a regional freight carrier before a renewal call. In a hurry, she typed: \"Write an executive memo about carrier delays and recommend next steps.\" Claude produced a polished four-paragraph essay discussing global supply chain pressures, generic KPI frameworks, and a suggestion to replace the carrier immediately.\n\nNone of that worked. The VP already knew supply-chain basics, switching carriers mid-peak season was contractually impossible until April, and the memo missed the three specific warehouse SLA misses from Priya's weekly log. Priya rewrote the prompt with clear headings: Audience (VP of Procurement), Internal Context (peak season lock-in until April; goal is service-credit negotiation, not termination), Source Material (pasted 6-week delay log), and Format & Constraints (250-word BLUF summary, 3-column table of missed SLAs, 2 negotiation options only). The next response was ready for final review in one pass."
+      },
+      "example": {
+        "title": "Worked example: structured business prompt for a vendor review memo",
+        "lang": "prompt",
+        "code": "ROLE & AUDIENCE\nYou are an Operations Manager preparing a pre-meeting brief for our VP of Procurement (non-technical, prefers direct bottom-line-up-front memos).\n\nINTERNAL CONTEXT (NOT IN SOURCES)\n- We are locked into our current freight carrier contract until April 1 due to peak-season exclusivity.\n- Our goal for Thursday's call is negotiating service credits and weekly check-ins—NOT threatening termination.\n- Our internal SLA threshold is 97% on-time arrival.\n\nTASK & SOURCE MATERIAL\nUsing ONLY the pasted 6-week warehouse delay log below, summarize performance gaps and propose two realistic negotiation asks.\n\n[Paste 6-week delay log here]\n\nOUTPUT FORMAT & CONSTRAINTS\n- Length: Maximum 250 words.\n- Structure: 1) 2-sentence executive summary, 2) Markdown table (Week | Hub | On-Time % | Gap vs 97%), 3) Two bulleted negotiation asks.\n- Constraints: Do not include generic industry background. If a hub's root cause is not stated in the log, mark it \"Cause not logged\" rather than guessing.",
+        "notes": [
+          "The prompt supplies internal rules Claude could never guess—especially the April 1 contract lock-in and the 97% internal SLA.",
+          "Explicit negative constraints ('NOT threatening termination', 'Do not include generic industry background') prevent off-limits recommendations and filler.",
+          "The `[Cause not logged]` fallback stops Claude from inventing explanations for missing cells."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Operations & Project Management",
+          "title": "Fixing an off-target stakeholder update",
+          "context": "A project manager asks Claude: \"Summarize our Q3 ERP rollout status for leadership\" and attaches raw sprint notes. Claude returns a 900-word technical breakdown of database tickets that confuses the steering committee and recommends delaying go-live by two months—even though the go-live date is legally mandated.",
+          "question": "Which prompt revision directly addresses the root cause so the first draft is fit for purpose?",
+          "options": [
+            {
+              "text": "Switch to a higher-reasoning model and ask Claude to \"write more clearly for business readers.\"",
+              "lang": "prompt",
+              "code": "Summarize our Q3 ERP rollout status for leadership. Please write more clearly for business readers.",
+              "trace": [
+                { "who": "user", "text": "Submits vague prompt on higher-tier model with raw sprint notes." },
+                { "who": "claude", "text": "Uses smoother language, but still guesses go-live flexibility and includes ticket-level details." },
+                { "who": "system", "text": "Steering committee still cannot use the memo because key business constraints were never supplied." }
+              ],
+              "result": "bad",
+              "verdict": "Better phrasing, same missing business constraints.",
+              "why": "Changing models or saying 'write clearly' does not tell Claude the go-live date is fixed or which format leadership expects."
+            },
+            {
+              "text": "Ask Claude to shorten its previous 900-word draft to 200 words without changing the prompt inputs.",
+              "trace": [
+                { "who": "user", "text": "\"Make that shorter—under 200 words.\"" },
+                { "who": "claude", "text": "Compresses the original technical ticket summary and keeps the recommendation to delay go-live." },
+                { "who": "system", "text": "Output is shorter but still recommends an impossible schedule delay." }
+              ],
+              "result": "bad",
+              "verdict": "Compresses flawed framing instead of fixing it.",
+              "why": "Shortening an unaligned draft preserves the wrong framing and impossible recommendation."
+            },
+            {
+              "text": "Specify the steering committee audience, state that the go-live date is legally fixed, require business-impact milestones only, and set a 250-word Red/Amber/Green table format.",
+              "lang": "prompt",
+              "code": "Audience: Non-technical Steering Committee.\nContext: Go-live date (Oct 15) is legally fixed; do not suggest delaying it.\nTask: Summarize Q3 ERP readiness from the attached notes.\nFormat: 3-bullet executive takeaway + Red/Amber/Green milestone table (max 250 words). Exclude ticket IDs.",
+              "trace": [
+                { "who": "user", "text": "Sends structured prompt with fixed-date constraint, audience, and RAG table format." },
+                { "who": "claude", "text": "Translates sprint notes into business milestones, keeps Oct 15 fixed, and outputs a crisp 220-word RAG table." },
+                { "who": "app", "text": "PM verifies milestone numbers against sprint notes and shares the brief." }
+              ],
+              "result": "good",
+              "verdict": "Supplies missing internal constraints and exact format.",
+              "why": "Giving Claude the non-negotiable deadline, non-technical audience, and exact table format removes all three specification gaps in one pass."
+            },
+            {
+              "text": "Instruct Claude to act as a Fortune 500 Chief Information Officer and re-run the same attached notes.",
+              "trace": [
+                { "who": "user", "text": "\"Act as a Fortune 500 CIO and summarize our Q3 ERP rollout status for leadership.\"" },
+                { "who": "claude", "text": "Adopts executive tone, but still has no knowledge of the fixed legal deadline or desired table structure." },
+                { "who": "system", "text": "Output sounds authoritative yet still proposes a schedule extension." }
+              ],
+              "result": "bad",
+              "verdict": "Persona alone cannot supply private constraints.",
+              "why": "A CIO persona changes tone, not private business rules such as a legally mandated launch date."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Always supply the private constraints, audience level, and output structure Claude cannot infer from raw attachments alone."
+        },
+        {
+          "scenario": "Marketing & Communications",
+          "title": "Grounding a product launch FAQ",
+          "context": "A communications lead needs a customer-facing FAQ for a new subscription tier launching next week. She uploads the approved internal product spec sheet and wants Claude to avoid inventing unapproved discount promises or unsupported roadmap features.",
+          "question": "Which prompt design best ensures the first draft stays accurate and ready for review?",
+          "options": [
+            {
+              "text": "Ask Claude to write a comprehensive 15-question FAQ covering everything customers usually ask about SaaS pricing upgrades.",
+              "trace": [
+                { "who": "user", "text": "\"Write a 15-question customer FAQ for our new subscription tier using common SaaS practices.\"" },
+                { "who": "claude", "text": "Generates 15 polished questions, inventing a 14-day free trial and annual 20% discount not in the spec." },
+                { "who": "system", "text": "Legal flags unauthorized pricing claims before publication." }
+              ],
+              "result": "bad",
+              "verdict": "Invents unapproved commercial terms.",
+              "why": "Asking for 'everything customers usually ask' encourages Claude to fill gaps with generic industry offers rather than sticking to your spec."
+            },
+            {
+              "text": "Specify the customer audience and friendly tone, instruct Claude to answer strictly from the uploaded spec sheet, and tell it to list unanswered questions as `[Needs Product Confirmation]`.",
+              "lang": "prompt",
+              "code": "Role/Audience: Customer communications writer for existing SMB subscribers (warm, clear, jargon-free).\nSource: Use ONLY the attached approved tier spec sheet.\nTask: Draft an 8-question FAQ covering eligibility, billing timing, and migration.\nConstraints: Do not invent discounts, trial periods, or roadmap dates. If a detail is absent from the spec, write [Needs Product Confirmation].",
+              "trace": [
+                { "who": "user", "text": "Uploads approved spec sheet with strict source-only rule and fallback marker." },
+                { "who": "claude", "text": "Drafts 8 customer-friendly Q&As grounded in the spec and flags 2 missing billing edge cases with [Needs Product Confirmation]." },
+                { "who": "app", "text": "Comms lead resolves the 2 flagged items with Product instead of hunting for hidden fabrications." }
+              ],
+              "result": "good",
+              "verdict": "Enforces source grounding and surfaces gaps safely.",
+              "why": "Combining audience framing, explicit exclusions, and a missing-info placeholder prevents invented promises and makes human review effortless."
+            },
+            {
+              "text": "Tell Claude to draft the FAQ without attaching the spec yet so you can brainstorm ideal customer messaging first.",
+              "trace": [
+                { "who": "user", "text": "\"Draft an ideal FAQ for our new tier; I'll plug in exact prices later.\"" },
+                { "who": "claude", "text": "Produces generic answers whose feature promises clash with actual product tiers." },
+                { "who": "system", "text": "Heavy rewriting required once real spec is introduced." }
+              ],
+              "result": "bad",
+              "verdict": "Unanchored draft creates avoidable rework.",
+              "why": "Withholding available source material forces Claude to invent product behavior you later have to strip out."
+            },
+            {
+              "text": "Paste only the bulleted feature list and ask Claude to 'use good judgment' on refund and billing questions.",
+              "trace": [
+                { "who": "user", "text": "Uploads partial feature list and asks Claude to 'use good judgment' on billing." },
+                { "who": "claude", "text": "Guesses standard proration and refund policies that contradict company finance rules." },
+                { "who": "system", "text": "Draft fails compliance check." }
+              ],
+              "result": "bad",
+              "verdict": "'Use good judgment' invites policy hallucination.",
+              "why": "Claude cannot guess private refund or billing policies; omitting policy inputs while asking for 'good judgment' guarantees invented rules."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Pair source-only grounding with an explicit fallback marker (such as `[Needs Confirmation]`) so missing facts surface cleanly instead of becoming guesses."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why should you explicitly include 'context Claude does not have by default' in a business prompt?",
+          "a": "Claude knows general domain concepts but cannot know your private deadlines, internal acronyms, stakeholder sensitivities, or contractual boundaries; without them, it fills gaps with generic assumptions."
+        },
+        {
+          "q": "What is the role of negative constraints in prompt construction?",
+          "a": "They state what to exclude (such as unverified projections, off-limits recommendations, or technical ticket IDs), preventing bloated or off-policy sections."
+        },
+        {
+          "q": "If a first draft misses the mark because it is written for engineers instead of board members, what prompt element was underspecified?",
+          "a": "Audience (and accompanying tone/format constraints), which governs vocabulary, abstraction level, and deliverable structure."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An HR lead asks Claude to draft an internal return-to-office policy update, but Claude includes US federal holiday examples and suggests a 4-day mandate when the company is UK-based and moving to a 3-day hybrid model. What is the primary fix?",
+          "options": [
+            "Switch to a higher-tier model and ask it to be more accurate.",
+            "Add the missing internal context (UK workforce, 3-day hybrid decision, effective date) and audience constraints to the prompt.",
+            "Ask Claude to rewrite the draft using a formal legal persona.",
+            "Tell Claude to verify its own policy assumptions before responding."
+          ],
+          "answer": 1,
+          "why": "Claude lacked private company facts (location, hybrid policy, effective date). Model tier, persona, or self-verification cannot supply private context you never stated."
+        },
+        {
+          "q": "Which addition to a prompt best prevents Claude from inventing numbers when summarizing messy quarterly project notes?",
+          "options": [
+            "\"Make sure the executive summary sounds confident and complete.\"",
+            "\"Act as a senior financial analyst with 15 years of experience.\"",
+            "\"Include at least five quantitative KPIs for every department.\"",
+            "\"Use only figures present in the attached notes; mark any missing metric as [Data Needed].\""
+          ],
+          "answer": 3,
+          "why": "Source-only grounding paired with an explicit missing-data marker gives Claude a safe outlet when numbers are absent; demanding five KPIs or confident tone actually increases fabrication risk."
+        },
+        {
+          "q": "A marketing coordinator writes: 'Write a campaign brief for our spring webinar.' Claude produces a generic 1,200-word outline aimed at enterprise CIOs instead of small retail owners, with no budget section. Which prompt structure solves this in one pass?",
+          "options": [
+            "Role/Audience (small retail owners), Context (product & goal), Task (campaign brief), Format & Constraints (max 400 words, required Budget & Channels sections, exclude enterprise jargon).",
+            "Ask Claude to ask five general questions about marketing before writing.",
+            "Tell Claude 'Write a much better, shorter campaign brief for spring.'",
+            "Run the exact same prompt three times and combine the best paragraphs."
+          ],
+          "answer": 0,
+          "why": "Explicitly specifying the target audience, context, required sections, word limit, and exclusions resolves all three failures simultaneously."
+        },
+        {
+          "q": "When briefing Claude to summarize an uploaded customer interview transcript for a sales team, why should you include negative constraints alongside positive formatting instructions?",
+          "options": [
+            "Negative constraints automatically unlock code-executed analysis.",
+            "Negative constraints are only required when using Incognito mode.",
+            "They prevent Claude from adding unwanted filler, extrapolating unstated commitments, or including sensitive sections outside scope.",
+            "They double the size of Claude's context window for uploaded PDFs."
+          ],
+          "answer": 2,
+          "why": "Negative constraints explicitly bound scope and prevent common default behaviors like extrapolating unstated commitments or padding with generic background."
+        }
+      ]
+    }
+  },
+  {
+    "id": "1.2",
+    "domain": 1,
+    "title": "Task Decomposition and Sequencing",
+    "summary": "Complex deliverables—such as multi-department plans, RFP responses, or large document syntheses—collapse when crammed into a single mega-prompt. Task decomposition splits big work into staged prompts with validation checkpoints between steps, matching prompting strategy to each task type.",
+    "keyPoints": [
+      "Use a single well-structured prompt for self-contained tasks (one memo, one summary), and decompose into staged prompts when a deliverable has distinct phases, large inputs, or branching decisions.",
+      "Place **human validation checkpoints** between stages—for example, approving an extracted fact sheet or outline before drafting 15 pages of final prose.",
+      "Adapt prompting strategy by task type: extraction/classification needs strict schemas and source rules, synthesis needs thematic grouping with citations, computation needs code-executed analysis, and creative/strategic drafting benefits from outline-first iteration.",
+      "In recurring multi-stage workflows, store shared standards and templates inside a `claude.ai` **Project** so each stage builds cleanly without repeating boilerplate.",
+      "Sequencing prevents attention dilution and error compounding: catching a flawed assumption at Stage 1 takes 30 seconds instead of ruining a 20-page Stage 3 deliverable."
+    ],
+    "traps": [
+      {
+        "wrong": "Cram research synthesis, quantitative analysis, outline design, and final polished copy into one giant prompt to 'save turns'.",
+        "why": "All-in-one mega-prompts dilute attention across competing instructions and hide early errors inside polished final prose."
+      },
+      {
+        "wrong": "Skip reviewing intermediate outlines or extracted fact tables so Claude can generate the full deliverable faster.",
+        "why": "Without a human validation checkpoint between stages, any missed requirement or misread source propagates into every downstream section."
+      },
+      {
+        "wrong": "Decompose trivial single-step requests (like rewriting a 3-sentence email) into four separate prompt stages.",
+        "why": "Over-decomposing simple tasks wastes time and fragments context unnecessarily; a single structured prompt handles self-contained tasks better."
+      },
+      {
+        "wrong": "Use the exact same freeform brainstorming prompt style for exact data extraction and executive strategy drafting.",
+        "why": "Different task types require different strategies: strict source-anchored schemas for extraction, code execution for math, and structured checkpoints for long synthesis."
+      }
+    ],
+    "rule": "Large or multi-phase deliverable → decompose into staged prompts with a human validation checkpoint before full drafting.",
+    "scenarios": [
+      "Consulting & Client Proposals",
+      "Operations & Project Management",
+      "Finance & Executive Briefing"
+    ],
+    "examTip": "Look for stems where a mega-prompt dropped half the requirements or built a full report on a shaky premise—the answer introduces staged sequencing with a human checkpoint after outline or extraction.",
+    "study": {
+      "plain": "If you ask Claude to read 40 pages of meeting transcripts, calculate budget totals, pick a strategy, and write a finished board presentation in one breath, something important will get glossed over. Breaking the work into stages—first extract facts, then check them, then outline, then draft—lets you steer at each turn and catch mistakes while they are still cheap to fix.",
+      "analogy": "Building a house without inspecting the foundation first means tearing down finished walls later. A quick checkpoint between pouring the foundation (extracting facts), framing (the outline), and finishing (the final memo) keeps every stage solid.",
+      "diagram": {
+        "type": "flow",
+        "title": "Staged decomposition with validation checkpoints",
+        "steps": [
+          {
+            "label": "1. Extract & Analyze",
+            "note": "Pull facts from sources; run code-executed math"
+          },
+          {
+            "label": "Checkpoint ✓",
+            "note": "Human verifies facts & gaps before drafting",
+            "kind": "gate"
+          },
+          {
+            "label": "2. Structure Outline",
+            "note": "Align sections, thesis & audience depth"
+          },
+          {
+            "label": "Checkpoint ✓",
+            "note": "Human approves flow & scope",
+            "kind": "gate"
+          },
+          {
+            "label": "3. Draft & Adapt",
+            "note": "Generate Artifact / Skill output per approved plan"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "When a single prompt works vs when to decompose",
+          "body": "**Decompose when a task has distinct cognitive phases, multiple bulky sources, or high rework cost—keep simple tasks in one prompt.**\n\nA single structured prompt is ideal when the input is modest, the criteria are unambiguous, and reviewing the whole output takes under two minutes (such as drafting a meeting agenda or summarizing a two-page memo).\n\nSwitch to staged prompts when:\n\n- **Inputs span multiple documents or modalities** (e.g., interview transcripts + financial CSV + policy handbook).\n- **Downstream steps depend on upstream choices** (e.g., agreeing on the core risks before writing an executive mitigation plan).\n- **Rework would be expensive** (e.g., a 10-section RFP response or multi-audience rollout kit)."
+        },
+        {
+          "h": "Designing validation checkpoints between stages",
+          "body": "**A validation checkpoint pauses Claude between phases so you verify truth and direction before it writes final prose.**\n\nHigh-leverage checkpoints sit at natural handoffs:\n\n1. **Fact & Requirement Extraction Gate**: Have Claude list every requirement, metric, and source gap in a concise table. You confirm nothing was misread or omitted.\n2. **Outline & Emphasis Gate**: Have Claude propose section headings, key claims per section, and word budgets. You adjust priorities before drafting.\n3. **Draft & Adaptation Gate**: Generate the full Artifact, then spin off audience-specific versions (executive summary vs team checklist) only after the core facts are locked.\n\nExplicitly ending Stage 1 with *\"Stop after the extraction table and wait for my approval before drafting\"* prevents Claude from rushing ahead into full prose."
+        },
+        {
+          "h": "Matching prompting strategy to task type",
+          "body": "**Each phase of a complex deliverable works best with a prompting strategy tailored to that task type.**\n\n- **Fact extraction & categorization**: Use strict field definitions, source citations, and explicit missing-value rules.\n- **Quantitative analysis**: Route spreadsheets through code-executed analysis so totals and percentages are computed rather than predicted.\n- **Strategic options & trade-offs**: Ask for 2–3 distinct options with pros, cons, and assumptions before picking one to expand.\n- **Multi-document synthesis**: Summarize or extract each source with a consistent template first, then synthesize across the structured summaries rather than dumping everything raw into one final ask.\n\nIn a `claude.ai` **Project**, saving your stage templates and brand standards in Project Instructions turns an ad-hoc sequence into a repeatable team workflow."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Multi-step prompting is slower than writing one huge prompt.",
+          "fact": "Fixing a flawed 1,500-word mega-prompt output usually takes three or four frustrating rounds; two short checkpoints take less total time and yield far higher accuracy."
+        },
+        {
+          "myth": "Claude will automatically pause for confirmation if you ask for a big deliverable.",
+          "fact": "Unless you instruct Claude to stop after a specific stage (e.g., 'Present only the outline and pause for approval'), it will try to complete the entire deliverable in one response."
+        },
+        {
+          "myth": "Every stage of a project has to happen in the same long chat thread.",
+          "fact": "Once Stage 1 produces a verified extraction table or approved outline, carrying that clean output into a focused Stage 2 chat—or storing it in Project Knowledge—keeps context sharp."
+        }
+      ],
+      "scenario": {
+        "title": "The 40-page RFP that missed mandatory compliance items",
+        "story": "Marcus, a consulting engagement manager, uploaded a 40-page client RFP alongside four internal capability decks and asked Claude in one prompt: \"Write a winning proposal response covering all RFP requirements, pricing assumptions, and delivery timeline.\" Claude returned a fluent 1,800-word draft, but skipped three mandatory security questionnaires buried on page 29 and used an outdated implementation timeline.\n\nMarcus switched to a three-stage workflow inside a dedicated Client Proposal Project. Stage 1 extracted every mandatory requirement and deadline from the RFP into a numbered checklist, pausing for Marcus to confirm completeness. Stage 2 mapped each checklist item to the four capability decks and flagged two unanswered client questions. Only after Marcus approved that mapping did Stage 3 draft each proposal section against the locked checklist. Every mandatory item was covered, and review time dropped in half."
+      },
+      "example": {
+        "title": "Worked example: 3-stage Project workflow for a multi-market launch plan",
+        "lang": "markdown",
+        "code": "### Stage 1 Prompt — Extract & Validate (Pause Here)\nRead the 3 attached regional readiness notes (NA, EMEA, APAC). Extract into a table:\n`Region | Launch Blocker | Owner | Target Fix Date | Source Quote`\nDo NOT draft the launch plan yet. Stop after the table so I can verify completeness.\n\n--- [Human Checkpoint: Confirm blockers & fill missing dates] ---\n\n### Stage 2 Prompt — Outline & Trade-Offs (Pause Here)\nUsing the verified table above, propose a 1-page executive outline with:\n1) Shared global milestones, 2) Two phasing options (simultaneous vs staggered launch) with pros/cons.\nWait for my option choice before writing.\n\n--- [Human Checkpoint: Pick staggered launch option] ---\n\n### Stage 3 Prompt — Draft Deliverable Artifact\nGenerate the final Launch Readiness Brief as an Artifact using the approved staggered-launch outline. Keep under 600 words and preserve the exact dates from Stage 1.",
+        "notes": [
+          "Stages 1 and 2 explicitly instruct Claude to stop and wait, creating enforceable human checkpoints.",
+          "Separating extraction (Stage 1) from decision framing (Stage 2) and prose generation (Stage 3) prevents early errors from propagating.",
+          "Different task types use different formats: a strict source-quoted table in Stage 1, trade-off comparison in Stage 2, and a polished Artifact in Stage 3."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Consulting & Client Proposals",
+          "title": "Preventing missed requirements in a multi-source brief",
+          "context": "A consultant must synthesize five client interview transcripts, a survey CSV, and a strategic roadmap PDF into a board recommendation deck outline. When she uploads everything and asks for the finished narrative in a single prompt, Claude omits findings from two interviews and misstates survey totals.",
+          "question": "Which decomposition plan fixes both omissions and math errors reliably?",
+          "options": [
+            {
+              "text": "Repeat the single prompt while adding 'Be extra thorough and double-check all five transcripts and numbers.'",
+              "trace": [
+                { "who": "user", "text": "Re-sends all 7 files in one prompt with 'be extra thorough'." },
+                { "who": "claude", "text": "Produces another long narrative; still under-weights the middle transcripts and estimates percentages in text." },
+                { "who": "system", "text": "Key interview quotes and exact survey totals remain unreliable." }
+              ],
+              "result": "bad",
+              "verdict": "Exhortation does not fix overloaded single-pass synthesis.",
+              "why": "Asking Claude to 'be extra thorough' does not change the cognitive overload of mixing multi-doc extraction, math, and prose in one turn."
+            },
+            {
+              "text": "Ask Claude to write the final narrative first, then read the five transcripts afterward to see what was missed.",
+              "trace": [
+                { "who": "user", "text": "Generates full narrative first, then hunts for missing points manually." },
+                { "who": "claude", "text": "Delivers polished prose with gaps baked in." },
+                { "who": "app", "text": "Consultant spends hours patching paragraphs across the whole document." }
+              ],
+              "result": "bad",
+              "verdict": "Reverses discovery and drafting, maximizing rework.",
+              "why": "Drafting before verifying source extraction embeds omissions into finished paragraphs that are tedious to untangle."
+            },
+            {
+              "text": "Split into five separate chats with no shared structure, then paste all five outputs into a random chat without checking.",
+              "trace": [
+                { "who": "user", "text": "Generates 5 inconsistent summaries in separate formats plus raw survey text." },
+                { "who": "claude", "text": "Struggles to reconcile mismatched structures and unverified survey estimates." },
+                { "who": "system", "text": "Final outline still contains inconsistent numbers." }
+              ],
+              "result": "bad",
+              "verdict": "Fragments work without checkpoints or exact analysis.",
+              "why": "Splitting without consistent structure or checkpoints between stages still leaves calculation errors and inconsistent coverage."
+            },
+            {
+              "text": "Decompose into staged steps: extract key themes per transcript in a structured table, compute survey metrics via code-executed analysis, review the combined fact base at a checkpoint, and only then draft the outline.",
+              "lang": "markdown",
+              "code": "Step 1: Per-transcript structured extraction (Theme | Quote | Interviewee)\nStep 2: Code-executed analysis on survey CSV for exact percentages\nStep 3: Human checkpoint to confirm combined findings\nStep 4: Draft board deck outline from verified summary",
+              "trace": [
+                { "who": "user", "text": "Runs Stage 1 structured extraction and Stage 2 code-executed survey analysis." },
+                { "who": "tool", "text": "Code execution computes exact survey percentages across all rows." },
+                { "who": "user", "text": "Checkpoint: verifies all 5 interviewees and exact numbers are present, then triggers Stage 4 outline." },
+                { "who": "claude", "text": "Builds a balanced, accurate deck outline grounded in every verified source." }
+              ],
+              "result": "good",
+              "verdict": "Matches strategy to each task type with a clean checkpoint.",
+              "why": "Separating structured extraction, exact computation, human verification, and outline synthesis prevents both transcript omissions and math guesswork."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Decompose multifaceted deliverables by task type—extraction, exact analysis, human checkpoint, then synthesis."
+        },
+        {
+          "scenario": "Operations & Project Management",
+          "title": "Knowing when NOT to over-decompose",
+          "context": "An operations specialist needs to turn a 10-line list of warehouse shift changes into a clear 150-word Slack announcement for supervisors. Her colleague suggests setting up a four-stage prompt pipeline with separate extraction, outline, critique, and final formatting turns.",
+          "question": "What is the best approach for this task?",
+          "options": [
+            {
+              "text": "Use a single well-structured prompt specifying audience, key shift changes, tone, and 150-word format, then do a quick human read before posting.",
+              "lang": "prompt",
+              "code": "Audience: Warehouse floor supervisors on Slack.\nTask: Turn these 10 shift-change notes into a clear announcement.\nFormat: 1-sentence headline + bulleted changes by shift + effective date. Max 150 words. Keep all times exact.",
+              "trace": [
+                { "who": "user", "text": "Sends one structured prompt with the 10 lines and exact Slack format." },
+                { "who": "claude", "text": "Outputs a crisp 125-word Slack post with accurate shift times." },
+                { "who": "user", "text": "Checks all times in 20 seconds and posts." }
+              ],
+              "result": "good",
+              "verdict": "Right-sized single prompt for a self-contained task.",
+              "why": "A short, unambiguous 10-line transformation does not need multi-stage pipelines; one structured prompt plus human verification is fast and reliable."
+            },
+            {
+              "text": "Run all four stages anyway because every business prompt should be decomposed into at least three turns.",
+              "trace": [
+                { "who": "user", "text": "Spends 10 minutes approving an outline for a 150-word Slack post." },
+                { "who": "system", "text": "Over-engineering adds delay with zero quality gain." }
+              ],
+              "result": "bad",
+              "verdict": "Over-decomposes a trivial task.",
+              "why": "Decomposition solves complexity and attention dilution; applying four stages to a 10-line message wastes effort."
+            },
+            {
+              "text": "Paste the 10 lines without formatting rules and let Claude pick whatever length and tone it wants.",
+              "trace": [
+                { "who": "user", "text": "Sends unformatted notes with no audience or length constraint." },
+                { "who": "claude", "text": "Writes a 400-word formal email instead of a scannable Slack update." },
+                { "who": "system", "text": "Requires manual trimming before posting." }
+              ],
+              "result": "bad",
+              "verdict": "Skips prompt structure entirely.",
+              "why": "Avoiding unnecessary stages does not mean skipping basic prompt structure—audience and format still matter."
+            },
+            {
+              "text": "Create a new claude.ai Project and custom Skill specifically for this one-time shift announcement.",
+              "trace": [
+                { "who": "user", "text": "Builds permanent Project infrastructure for a one-off post." },
+                { "who": "system", "text": "Unnecessary setup overhead for a non-recurring task." }
+              ],
+              "result": "bad",
+              "verdict": "Confuses one-off tasks with recurring workflows.",
+              "why": "Projects and Skills pay off for recurring workflows, not one-off short communications."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Match decomposition depth to task complexity: use a single structured prompt for small self-contained tasks and staged checkpoints for large multifaceted work."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Where should human validation checkpoints sit in a decomposed workflow?",
+          "a": "Between major phases—especially right after extracting facts/requirements from sources and after approving an outline, before Claude drafts full prose."
+        },
+        {
+          "q": "Why should prompting strategy change across stages of a large deliverable?",
+          "a": "Extraction needs strict schemas and source citations, math needs code-executed analysis, options exploration needs structured trade-offs, and final drafting needs audience and format specs."
+        },
+        {
+          "q": "When is single-prompt execution better than multi-stage decomposition?",
+          "a": "When the input is small, the goal is single-purpose, and the full output can be verified quickly in one pass (such as a short Slack update or one-page agenda)."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An operations team asks Claude in a single prompt to read three quarterly audit PDFs, calculate vendor compliance rates, decide which two vendors to penalize, and draft three customized vendor letters. Two letters cite the wrong compliance rate and one skips an audit exception. What change fixes the workflow?",
+          "options": [
+            "Ask Claude to write longer letters so every exception has room to appear.",
+            "Break the workflow into staged prompts: extract exceptions per PDF, compute rates via code-executed analysis, review at a human checkpoint, then draft letters.",
+            "Run the same mega-prompt in an Incognito chat so memory does not interfere.",
+            "Switch from inline chat to an Artifact without changing the prompt stages."
+          ],
+          "answer": 1,
+          "why": "Decomposing extraction, exact computation, human verification, and drafting prevents attention dilution and ensures compliance rates and exceptions are verified before writing."
+        },
+        {
+          "q": "Which instruction best enforces a validation checkpoint at the end of Stage 1 in a multi-step prompt workflow?",
+          "options": [
+            "\"Think carefully about the outline before writing the report.\"",
+            "\"Do your best to verify every requirement as you draft the full memo.\"",
+            "\"Produce only the extracted requirements table and pause for my confirmation before drafting any sections.\"",
+            "\"Write the full report and add a checklist at the bottom so I can review it.\""
+          ],
+          "answer": 2,
+          "why": "Explicitly instructing Claude to stop after the intermediate table prevents it from generating full downstream prose before you validate the foundation."
+        },
+        {
+          "q": "A marketing director runs a recurring monthly competitive digest involving five steps: source intake, fact extraction, trend synthesis, executive formatting, and stakeholder adaptation. Which setup best supports this sequenced workflow?",
+          "options": [
+            "Store shared voice, extraction template, and formatting standards in a dedicated Project, then run the staged prompts with checkpoints each month.",
+            "Start a brand-new blank chat each month and re-paste all formatting rules into one mega-prompt.",
+            "Let Claude guess the structure each month based on last month's memory alone.",
+            "Skip the extraction step and ask Claude to summarize trends straight from raw URLs."
+          ],
+          "answer": 0,
+          "why": "A dedicated Project holds stable rules and templates while staged prompts with checkpoints keep each monthly run accurate and repeatable."
+        },
+        {
+          "q": "Why is asking Claude to perform multi-document synthesis by extracting each document into a uniform summary first superior to pasting five long PDFs into one prose prompt?",
+          "options": [
+            "It eliminates the need to verify any claims against the original PDFs.",
+            "It forces Claude to use a faster model tier automatically.",
+            "It allows Claude to ignore document dates and conflicting claims.",
+            "It normalizes structure across sources and prevents important details in middle documents from being overlooked."
+          ],
+          "answer": 3,
+          "why": "Consistent per-document extraction surfaces every source's facts cleanly and reduces position/attention loss before cross-document synthesis."
+        }
+      ]
+    }
+  },
+  {
+    "id": "1.3",
+    "domain": 1,
+    "title": "Prompt Diagnosis and Iteration",
+    "summary": "When Claude produces a weak response, random re-wording wastes turns. Prompt diagnosis attributes the exact output symptom to one of four specification gaps—missing context, ambiguous instruction, absent constraint, or wrong strategy for the task type—and decides whether to iterate in-thread, restart fresh, or switch capability.",
+    "keyPoints": [
+      "Diagnose before editing: map the visible symptom in the output to the specific specification gap (`missing context`, `ambiguous instruction`, `absent constraint`, or `wrong strategy`).",
+      "Iterate in the same conversation when the thread is clean and the fix is additive or targeted (e.g., adjusting tone, tightening length, adding one constraint).",
+      "Edit the original prompt or restart in a fresh chat when the conversation has anchored on wrong assumptions, accumulated contradictory corrections, or mixed unrelated topics.",
+      "Change approach or capability when prose prompting itself is the wrong tool—such as switching to `code-executed analysis` for exact math, `Research` for live cited sourcing, or a `Project` for recurring standards.",
+      "Give concrete, actionable revision feedback (what to change, why, and an example of the target output) rather than vague complaints like 'this isn't good, try again'."
+    ],
+    "traps": [
+      {
+        "wrong": "Keep nudging a long, messy conversation after four failed corrections have already polluted the context.",
+        "why": "Contradictory turns anchor Claude on earlier mistakes; starting fresh with a clean, corrected prompt is faster and cleaner."
+      },
+      {
+        "wrong": "Blame prompt wording and rewrite prose instructions when Claude miscalculates column sums in a large spreadsheet.",
+        "why": "That is a wrong-strategy/capability gap: arithmetic over tables belongs in code-executed analysis, not text prediction."
+      },
+      {
+        "wrong": "Reply 'Make it better' or 'Try again' without diagnosing what specifically failed.",
+        "why": "Vague feedback forces Claude to guess which dimension (accuracy, tone, scope, or structure) disappointed you."
+      },
+      {
+        "wrong": "Restart the whole chat from scratch just to tweak one minor detail like changing bullets to a numbered list.",
+        "why": "Small, localized adjustments belong in a quick follow-up turn; restarting throws away good verified progress."
+      }
+    ],
+    "rule": "Weak output → diagnose the exact gap (context, ambiguity, constraint, or strategy), then iterate for small fixes, restart when context is polluted, or switch capability when text prompting isn't enough.",
+    "scenarios": [
+      "HR & People Analytics",
+      "Marketing & Communications",
+      "Operations & Project Management"
+    ],
+    "examTip": "In diagnosis questions, match the symptom to the cause: wrong assumptions = missing context; inconsistent format = ambiguous instruction; bloated/off-limits content = absent constraint; wrong math or stale thread = wrong strategy or time to restart.",
+    "study": {
+      "plain": "When a recipe turns out too salty, you don't throw away the stove—you check whether you forgot an ingredient, misread 'teaspoon' vs 'tablespoon', or used a microwave when you needed an oven. Fixing prompts works the same way: read the bad output for clues about what was missing or unclear, then choose between a quick tweak, a clean restart, or a better tool.",
+      "analogy": "Giving directions to a lost driver works better when you say 'Take exit 14 north instead of south' rather than 'Drive better!'—and if they are already twenty miles down the wrong highway, turning around onto a clean route beats patching turn-by-turn forever.",
+      "diagram": {
+        "type": "compare",
+        "title": "Iterate in-thread vs Restart fresh vs Change approach",
+        "left": {
+          "title": "Iterate in-thread (targeted fix)",
+          "tone": "good",
+          "items": [
+            "Core facts & framing are mostly right",
+            "Gap is small: tone, length, or format tweak",
+            "Thread is short and unpolluted",
+            "Give specific delta: 'Cut intro; convert section 2 to a 3-column table'"
+          ]
+        },
+        "right": {
+          "title": "Restart fresh or switch capability",
+          "tone": "warn",
+          "items": [
+            "3+ failed retries created conflicting instructions",
+            "Initial framing anchored on wrong audience or goal",
+            "Wrong strategy: exact math needs code execution, not prose",
+            "Fix: clean rewritten prompt in new chat, or move to Project/Skill"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "The four specification gaps behind weak outputs",
+          "body": "**Every underperforming prompt fails for one of four diagnosable reasons.**\n\n- **Missing context**: Output sounds polished but misses internal realities, uses wrong terminology, or assumes wrong priorities because Claude wasn't given the background.\n- **Ambiguous instruction**: Output varies wildly between runs or interprets a broad verb (like *\"analyze\"* or *\"improve\"*) differently from what you meant.\n- **Absent constraint**: Output is too long, includes unapproved speculation, or drifts into topics you wanted excluded because no boundary was set.\n- **Wrong strategy or capability**: You asked for one huge deliverable in one shot instead of staging it, or asked prose Claude to perform exact arithmetic across a CSV instead of enabling code-executed analysis."
+        },
+        {
+          "h": "Diagnostic table: reading output symptoms accurately",
+          "body": "**Let the exact flaw in Claude's draft tell you which fix to apply.**\n\n- *Symptom: \"Invented assumptions about our budget or team structure.\"* → **Missing context**; add internal constraints and source docs.\n- *Symptom: \"Section layout changes every time I run this.\"* → **Ambiguous instruction**; supply an explicit template or 1–2 short examples.\n- *Symptom: \"Includes legal caveats and marketing fluff I didn't ask for.\"* → **Absent constraint**; add explicit length caps and exclusions.\n- *Symptom: \"Subtotals are slightly off\" or \"Ignored items in the middle of a 30-page doc.\"* → **Wrong strategy**; switch to code-executed analysis or staged per-section decomposition."
+        },
+        {
+          "h": "Knowing when to iterate, restart, or change approach",
+          "body": "**Good operators know when patching a chat stops paying off.**\n\n**Iterate** when the foundation is solid and you only need a surgical adjustment—such as shortening a bullet list, shifting from formal to conversational tone, or adding one missing column to an Artifact.\n\n**Restart (or edit the initial message)** when the chat has accumulated conflicting corrections (*\"No, don't use table A—wait, keep the dates from earlier—actually drop section 3\"*). Claude reads the whole messy history on every turn, so old dead ends keep pulling at new answers. Starting a clean chat with a consolidated, improved prompt takes seconds and removes all contradiction.\n\n**Change approach** when prompting tweaks won't overcome a structural mismatch—move recurring prompts into a Project, use a Skill for standardized formatting, or enable code execution for exact data work."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If a prompt fails once, you should always start a brand-new chat immediately.",
+          "fact": "If 80% of the output is strong and only formatting or one section needs tuning, a targeted follow-up turn is faster than rebuilding from zero."
+        },
+        {
+          "myth": "Adding 'NEVER make mistakes' or ALL-CAPS emphasis fixes strategic or capability mismatches.",
+          "fact": "ALL-CAPS warnings cannot turn text prediction into exact spreadsheet math or rescue a 5-turn polluted thread."
+        },
+        {
+          "myth": "Iteration means repeating your request with slightly nicer wording until Claude gets lucky.",
+          "fact": "Effective iteration diagnoses the gap and supplies concrete feedback—or a short before/after example—so Claude knows precisely what changed."
+        }
+      ],
+      "scenario": {
+        "title": "Five rounds of patching a polluted onboarding prompt",
+        "story": "Hannah, an HR operations partner, asked Claude to draft a welcome guide for new remote engineers. Her initial prompt was just one sentence, so the first draft read like a generic Silicon Valley blog post. Over five follow-up turns, Hannah tried patching it piecemeal: \"Actually we're a healthcare company,\" then \"Don't mention stock options,\" then \"Make it a checklist,\" then \"Wait, keep the IT setup paragraphs from draft two.\" By turn six, Claude was mixing checklist fragments with contradictory benefits language from earlier turns.\n\nHannah stepped back and diagnosed two issues: missing internal context in turn one, and a polluted conversation history by turn six. Instead of sending a seventh patch, she opened a clean chat, pasted the verified IT setup dates and healthcare benefits summary, defined the target checklist format with a 400-word cap, and excluded stock-option references upfront. The clean restart delivered a publishable draft on the first turn."
+      },
+      "example": {
+        "title": "Worked example: diagnosing a broken prompt and choosing the right fix",
+        "lang": "prompt",
+        "code": "=== ORIGINAL PROMPT ===\n\"Review these 200 customer survey rows and tell me our satisfaction trends and top issues.\"\n\n=== OUTPUT SYMPTOMS ===\n1. Claude gives approximate percentages ('around 40% mentioned billing') that don't match Excel.\n2. It invents priority rankings without knowing our product tiers.\n3. After 3 follow-up corrections, the thread mixes old and new theme labels.\n\n=== DIAGNOSIS ===\n- Symptom 1 = Wrong strategy (prose estimation used instead of code-executed analysis).\n- Symptom 2 = Missing context (no product tier definitions or scoring rubric).\n- Symptom 3 = Polluted thread (contradictory follow-ups anchored old labels).\n\n=== FIX: FRESH CHAT + CODE-EXECUTED ANALYSIS + EXPLICIT RUBRIC ===\n\"Using code-executed analysis on the attached survey CSV:\n1. Calculate exact counts and percentages of responses by category (Billing, Onboarding, Reliability, Other) and by plan tier (Starter vs Enterprise).\n2. Exclude blank comments from denominator and show both N and %.\n3. Pull 2 verbatim quotes per top-3 category. Wait for my review before drafting executive recommendations.\"",
+        "notes": [
+          "Notice how each symptom maps cleanly to a different cause rather than blaming 'Claude being bad at surveys'.",
+          "Because the old thread had mixed theme labels across three corrections, restarting in a fresh chat prevents label bleed.",
+          "Switching to code-executed analysis fixes exact percentages permanently, while a checkpoint separates analysis from recommendations."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "HR & People Analytics",
+          "title": "Diagnosing a bloated, inconsistent training summary",
+          "context": "A learning lead asks Claude: \"Look at our Q2 workshop feedback notes and write a helpful report for managers.\" The first output is 1,400 words long, uses inconsistent rating labels, and includes sensitive facilitator compensation comments that were buried in the raw notes.",
+          "question": "Which diagnosis and next step best resolves all three problems?",
+          "options": [
+            {
+              "text": "Attribute it to missing model capability; switch models and re-run the exact same prompt.",
+              "trace": [
+                { "who": "user", "text": "Runs 'write a helpful report for managers' on a higher-tier model." },
+                { "who": "claude", "text": "Still outputs a long report with guessed rating labels and quotes the sensitive facilitator comment." },
+                { "who": "system", "text": "Same gaps persist because no length cap, rubric, or exclusions were given." }
+              ],
+              "result": "bad",
+              "verdict": "Misattributes specification gaps to model capability.",
+              "why": "A different model cannot know your length limit, standard rating scale, or which topics are confidential."
+            },
+            {
+              "text": "Diagnose absent constraints (length & sensitive-topic exclusion) and ambiguous instructions (rating labels); add a 300-word cap, exact rating definitions, and an instruction to exclude facilitator pay notes.",
+              "lang": "prompt",
+              "code": "Audience: People managers.\nTask: Summarize Q2 workshop feedback using ONLY themes and ratings.\nConstraints: Max 300 words. Use exact rating scale (1=Needs Work, 2=Meets, 3=Exceeds). Exclude any comments about facilitator pay or internal HR staffing.",
+              "trace": [
+                { "who": "user", "text": "Supplies rating scale, 300-word limit, and explicit exclusion for facilitator pay." },
+                { "who": "claude", "text": "Outputs a crisp 275-word summary with consistent 1–3 labels and zero pay details." },
+                { "who": "app", "text": "Learning lead verifies themes against notes and shares with managers." }
+              ],
+              "result": "good",
+              "verdict": "Pinpoints absent constraints and ambiguity cleanly.",
+              "why": "Naming the exact word cap, standardized rating rubric, and exclusion rule fixes every symptom directly."
+            },
+            {
+              "text": "Keep the 1,400-word draft and reply only: 'This isn't quite right—please make it more manager-friendly.'",
+              "trace": [
+                { "who": "user", "text": "\"Please make it more manager-friendly.\"" },
+                { "who": "claude", "text": "Softens tone slightly, leaves length over 1,000 words, and keeps facilitator pay notes." },
+                { "who": "system", "text": "Vague feedback leaves core flaws untouched." }
+              ],
+              "result": "bad",
+              "verdict": "Vague iteration fails to identify the real gaps.",
+              "why": "'Manager-friendly' does not tell Claude to cut 1,100 words, standardize rating labels, or omit pay notes."
+            },
+            {
+              "text": "Add 'NEVER include inappropriate content and ALWAYS keep things brief' in all caps at the end of the original prompt.",
+              "trace": [
+                { "who": "user", "text": "Appends all-caps general warning without defining 'inappropriate' or 'brief'." },
+                { "who": "claude", "text": "Guesses 'brief' means 700 words and doesn't know facilitator pay comments were the forbidden topic." },
+                { "who": "system", "text": "Ambiguity remains unresolved." }
+              ],
+              "result": "bad",
+              "verdict": "Emphasis is not a substitute for concrete criteria.",
+              "why": "All-caps rules without naming what to exclude or defining exact length remain ambiguous."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Map each output flaw to its specification gap—ambiguous labels need explicit definitions, and unwanted content or length needs explicit constraints."
+        },
+        {
+          "scenario": "Operations & Project Management",
+          "title": "Iterate vs restart vs switch approach",
+          "context": "An analyst has spent six turns trying to get Claude to summarize quarterly regional sales from an uploaded CSV in plain chat. Turn 1 missed APAC, Turn 2 fixed APAC but mis-summed EMEA revenue, Turn 4 used old Q1 category names, and Turn 6 is now mixing Q1 and Q2 labels while the revenue totals still do not match Excel.",
+          "question": "What should the analyst do next?",
+          "options": [
+            {
+              "text": "Send Turn 7 listing every previous mistake again and tell Claude to double-check its mental arithmetic.",
+              "trace": [
+                { "who": "user", "text": "Sends Turn 7 correcting Turn 6's labels and arithmetic in the same thread." },
+                { "who": "claude", "text": "Context holds 6 conflicting definitions and still estimates column sums in prose." },
+                { "who": "system", "text": "Numbers remain off and old category names bleed back in." }
+              ],
+              "result": "bad",
+              "verdict": "Continues fighting a polluted thread with the wrong strategy.",
+              "why": "Both context pollution (6 conflicting turns) and strategy mismatch (prose math on a CSV) remain unfixed."
+            },
+            {
+              "text": "Paste the CSV directly into an Artifact and ask Claude to format it nicer without re-calculating.",
+              "trace": [
+                { "who": "user", "text": "Formats unverified numbers into a nicer Artifact table." },
+                { "who": "system", "text": "Presents inaccurate totals in a polished layout—worse for decision-makers." }
+              ],
+              "result": "bad",
+              "verdict": "Polishes wrong numbers instead of fixing computation.",
+              "why": "Formatting flawed numbers into an Artifact hides errors behind clean visual design."
+            },
+            {
+              "text": "Start a fresh chat, upload the CSV cleanly, specify Q2 category rules upfront, and enable code-executed analysis so totals are computed programmatically.",
+              "lang": "prompt",
+              "code": "Using code-executed analysis on the attached Q2 sales CSV:\n- Use ONLY Q2 region/category mappings (APAC, EMEA, NA).\n- Compute exact total revenue and % share per region.\n- Output a clean summary table for verification.",
+              "trace": [
+                { "who": "user", "text": "Opens fresh chat with clean prompt, Q2 mapping, and code-executed analysis." },
+                { "who": "tool", "text": "Code execution reads all CSV rows and calculates exact totals matching Excel." },
+                { "who": "claude", "text": "Presents clean Q2 table with zero Q1 label bleed." }
+              ],
+              "result": "good",
+              "verdict": "Clears polluted context and switches to exact computation.",
+              "why": "Restarting clears six turns of conflicting labels, and switching to code-executed analysis eliminates prose arithmetic errors."
+            },
+            {
+              "text": "Turn on Incognito mode in the existing conversation so Claude forgets Turn 1–5.",
+              "trace": [
+                { "who": "app", "text": "Incognito cannot be toggled retroactively to erase turns already inside an active thread." },
+                { "who": "system", "text": "Conflicting conversation history persists." }
+              ],
+              "result": "bad",
+              "verdict": "Misunderstands what Incognito mode does.",
+              "why": "Incognito mode controls session history/memory saving for new chats; it does not wipe prior turns inside a messy thread or fix prose math."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "When a thread is tangled with contradictory fixes AND the task needs exact math, restart cleanly and switch to code-executed analysis."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What are the four specification gaps used to diagnose an underperforming prompt?",
+          "a": "Missing context, ambiguous instruction, absent constraint, and wrong strategy (or capability) for the task type."
+        },
+        {
+          "q": "When should you restart in a fresh chat instead of sending another follow-up turn?",
+          "a": "When multiple conflicting corrections have polluted the conversation context or the thread started on a fundamentally wrong framing or strategy."
+        },
+        {
+          "q": "What makes iteration feedback effective vs ineffective?",
+          "a": "Effective feedback names the exact delta (what to change, why, or a concrete example); ineffective feedback gives vague complaints like 'make it better'."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A sales enablement lead asks Claude to 'improve our discovery call script.' Claude replaces technical discovery questions with generic small-talk openers and stretches the script from 5 minutes to 20 minutes. Which two specification gaps explain this output?",
+          "options": [
+            "Wrong model tier and disabled memory",
+            "Ambiguous instruction ('improve') and absent constraints (5-minute time cap and preserving technical questions)",
+            "Missing code-executed analysis and stale connectors",
+            "Over-decomposition and missing Incognito mode"
+          ],
+          "answer": 1,
+          "why": "'Improve' is ambiguous without criteria, and omitting the 5-minute cap and keep-technical-questions boundary allowed Claude to lengthen and rewrite the core structure."
+        },
+        {
+          "q": "After two turns, a drafted policy FAQ has the right facts and structure, but uses overly formal legal phrasing instead of plain employee language. What is the best next action?",
+          "options": [
+            "Start a brand-new Project from scratch and upload all HR handbooks again.",
+            "Keep the clean thread and send a targeted follow-up: 'Keep all facts and section structure identical; rewrite in plain, supportive everyday language at an 8th-grade reading level.'",
+            "Enable code-executed analysis to recalculate the FAQ readability.",
+            "Ask Claude 'Why did you write this so formally?' without specifying the desired tone."
+          ],
+          "answer": 1,
+          "why": "Because the facts and structure are solid and the thread is clean, a single surgical follow-up preserving facts while shifting tone is fastest and most reliable."
+        },
+        {
+          "q": "A finance coordinator asks Claude in a standard chat to reconcile 450 expense rows and compute variance percentages. Several totals are slightly wrong even after re-prompting 'be 100% accurate with math.' What is the true cause?",
+          "options": [
+            "Polluted memory from another finance project",
+            "Missing role persona in the opening line",
+            "Wrong strategy/capability—exact tabular calculations require code-executed analysis rather than prose prediction",
+            "The prompt was decomposed into too many stages"
+          ],
+          "answer": 2,
+          "why": "Rewording prose prompts cannot make next-token text prediction act like a deterministic calculator; code-executed analysis is the right capability for exact spreadsheet math."
+        },
+        {
+          "q": "When a conversation has accumulated four rounds of contradictory edits ('actually ignore B, keep A, no wait bring back C'), why is starting a fresh chat with one consolidated prompt better than sending correction #5?",
+          "options": [
+            "Fresh chats automatically apply higher effort levels than existing chats.",
+            "Correction #5 would hit an automatic 5-turn limit in claude.ai.",
+            "Fresh chats bypass organizational data-protection rules.",
+            "Claude re-reads the entire conversation on every turn, so old conflicting instructions continue pulling on the output until cleared."
+          ],
+          "answer": 3,
+          "why": "Because prior turns stay in context, contradictory edits create competing signals; consolidating the final rules into a clean fresh prompt removes the noise."
+        }
+      ]
+    }
+  }
+]

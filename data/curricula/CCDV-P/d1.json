@@ -1,0 +1,1074 @@
+[
+  {
+    "id": "1.1",
+    "domain": 1,
+    "title": "Multi-Agent Orchestration",
+    "summary": "Production multi-agent systems fail most often at inter-agent boundaries: leaked raw transcripts, serial dispatch bottlenecks, missing partial-failure semantics, and unguarded mutations. Mastering supervisor/worker hierarchies, parallel subagent dispatch, strict context-isolation boundaries, and deterministic human-in-the-loop approval flows keeps multi-agent fleets predictable and auditable.",
+    "keyPoints": [
+      "Prefer a **supervisor/worker (hub-and-spoke)** topology over peer-to-peer agent chatter so routing, coverage verification, retry policy, and audit logging live in one authoritative coordinator.",
+      "Dispatch independent workers **in parallel** (emitting multiple subagent tool calls in a single supervisor turn) to avoid serializing wall-clock latency across independent investigations.",
+      "Enforce strict **context-isolation boundaries**: pass structured input payloads (task scope, constraints, IDs) into workers and return compact, schema-validated summaries plus provenance rather than raw worker transcripts.",
+      "Propagate **typed partial failures** from workers (`status`, `error_category`, `retryable`, `partial_findings`) so the supervisor can degrade gracefully or re-delegate instead of crashing or hallucinating missing coverage.",
+      "Place **human-in-the-loop (HITL) approval gates** deterministically in the harness (`PreToolUse` or state-machine pause) before irreversible or high-blast-radius side effects, while letting low-risk read-only paths run unimpeded."
+    ],
+    "traps": [
+      {
+        "wrong": "Forward each worker's full multi-turn tool-call transcript into the supervisor and sibling subagents so nothing is lost.",
+        "why": "Dumping raw worker traces floods the supervisor's context window, triggers lost-in-the-middle degradation, and destroys prompt-cache stability across turns."
+      },
+      {
+        "wrong": "Let specialized subagents invoke or message one another directly in a mesh to reduce supervisor hops.",
+        "why": "Peer-to-peer delegation creates cyclic loops, untraceable fan-out spikes, and fragmented error handling with no single owner for coverage or budget."
+      },
+      {
+        "wrong": "Use a system-prompt rule asking the supervisor to 'pause and ask the user before deleting records' as your HITL control.",
+        "why": "Prompt instructions are probabilistic and fail under prompt injection or long-context drift; irreversible mutations require deterministic harness or hook gates."
+      },
+      {
+        "wrong": "Dispatch three independent research or verification subagents one after another across three supervisor turns.",
+        "why": "Sequential turns multiply end-to-end latency by N without improving quality; independent branches belong in a single parallel dispatch turn."
+      }
+    ],
+    "rule": "Centralize control in a supervisor, isolate worker context behind structured contracts, parallelize independent branches, and enforce HITL approvals in harness code.",
+    "scenarios": [
+      "Multi-Tenant Enterprise Support & Operations Fleet",
+      "High-Throughput Hybrid RAG & Grounded Synthesis Platform"
+    ],
+    "examTip": "When a multi-agent scenario shows ballooning token spend, duplicate work, or uncontained mutations, look for missing context isolation, serial instead of parallel dispatch, or prompt-only approval gates.",
+    "study": {
+      "plain": "Running multiple agents in production is like managing a surgical team: one lead coordinator assigns clear tasks to specialists, keeps each specialist focused on only the files they need, collects concise structured reports back, and enforces a hard physical sign-off before anyone makes an irreversible cut.",
+      "analogy": "Think of an incident commander on an outage bridge: the database specialist and network specialist investigate in parallel in separate channels and report back structured findings, while the commander owns the timeline and requires explicit change-control sign-off before failing over primary DNS.",
+      "diagram": {
+        "type": "hub",
+        "title": "Supervisor / Worker Orchestration with Isolation & HITL",
+        "center": {
+          "label": "Supervisor Agent",
+          "note": "Decomposes goal, verifies coverage, handles partial failure"
+        },
+        "spokes": [
+          { "label": "Worker A (Parallel)", "note": "Isolated context + 3–5 read tools -> structured JSON summary" },
+          { "label": "Worker B (Parallel)", "note": "Isolated context + scoped MCP -> provenance + error metadata" },
+          { "label": "HITL Gate (Harness)", "note": "Deterministic pause before irreversible external mutation" },
+          { "label": "Typed Error Aggregator", "note": "Separates retryable timeouts from valid empty results" }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Supervisor/worker hierarchies vs. peer-to-peer meshes",
+          "body": "**Centralizing orchestration in a supervisor prevents cyclic loops, budget runaways, and fragmented error recovery.**\n\nIn a **supervisor/worker (hub-and-spoke)** design, the supervisor owns task decomposition, tool/agent selection, budget tracking, and final synthesis. Workers never spawn arbitrary peers without bounded depth or message each other directly. By contrast, peer-to-peer meshes make distributed tracing hard to correlate, allow infinite ping-pong delegations when two agents disagree, and leave nobody accountable for deciding when coverage is good enough to stop.\n\nKeep workers narrow: each worker receives an `AgentDefinition` with 3–5 role-specific tools and a clear termination contract. When a worker hits a boundary outside its remit, it returns a structured escalation reason to the supervisor rather than improvising cross-domain calls."
+        },
+        {
+          "h": "Parallel subagent dispatch and context-isolation boundaries",
+          "body": "**Emit independent worker calls in a single supervisor turn while keeping each worker's intermediate noise out of the parent context.**\n\nBecause subagents start with a fresh, isolated context window, they do not inherit the supervisor's history automatically—and that isolation is a production feature, not a bug. The supervisor passes only the **minimal structured brief** (entities, IDs, time bounds, output schema) needed for the subtask. Inside the worker, verbose grep outputs, 40-field API payloads, and retry chatter stay encapsulated.\n\nWhen subtasks have no data dependency (for example, checking billing ledger, entitlement logs, and recent deployments for the same tenant), the supervisor should emit all `Task` or worker tool calls in **one assistant turn** so the harness executes them concurrently via `asyncio.gather` / `Promise.all` and returns all results together."
+        },
+        {
+          "h": "Inter-agent communication and partial-failure contracts",
+          "body": "**Define strict typed envelopes between agents so missing data never silently looks like negative proof.**\n\nA classic multi-agent production bug occurs when a worker encounters a downstream timeout or permission error and returns `\"No issues found\"` or an empty list. The supervisor then treats an access failure as verified clearance. Instead, require every worker output envelope to distinguish:\n\n- **`status`**: `\"ok\" | \"partial\" | \"failed\"`\n- **`findings`**: schema-validated facts with source IDs and timestamps\n- **`gaps` / `error`**: structured `error_category` (`transient`, `permission`, `validation`, `empty_result`) and `retryable` boolean\n\nWith explicit status envelopes, the supervisor can retry only failed workers, re-delegate with narrower scope, or surface explicit coverage caveats to the user."
+        },
+        {
+          "h": "Deterministic human-in-the-loop (HITL) approval flows",
+          "body": "**Enforce human approval in harness state machines and `PreToolUse` hooks rather than relying on polite model prompts.**\n\nHigh-stakes actions—issuing refunds above a threshold, modifying production IAM rules, or emailing external recipients—require deterministic pauses. In production, a `PreToolUse` hook (or workflow state transition) intercepts the outgoing mutation, persists a pending approval checkpoint with the exact proposed parameters and diff, and returns a blocked/pending status to the agent loop. Once an authorized human approves via out-of-band UI or Slack callback, the harness resumes the checkpointed run and executes the exact approved payload."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Sharing one unified conversation history across all agents improves team coordination.",
+          "fact": "Shared raw transcripts cause quadratic token growth, cross-agent instruction confusion, and attention dilution; structured handoff contracts preserve facts at a fraction of the tokens."
+        },
+        {
+          "myth": "More specialized subagents always yield better production reliability.",
+          "fact": "Every agent hop adds serialization latency, prompt overhead, and a new boundary where context can be dropped; split into subagents only when context isolation, parallelization, or least-privilege tool scoping pays for the hop."
+        },
+        {
+          "myth": "Asking Claude to confirm with the user in prose is equivalent to an approval gate.",
+          "fact": "Prose confirmation still allows the model to invoke the mutating tool on the same or subsequent turn if tricked by injected data; deterministic hooks must block execution until signed approval arrives."
+        }
+      ],
+      "scenario": {
+        "title": "The silent coverage gap in a parallel due-diligence fleet",
+        "story": "An enterprise compliance platform deployed a supervisor agent with three workers: `sanctions_worker`, `litigation_worker`, and `corporate_registry_worker`. Originally, the supervisor called them sequentially and passed the full raw JSON responses of each prior worker into the next worker's prompt. End-to-end latency averaged 38 seconds, and whenever `litigation_worker` hit a court-API 503 timeout, its prompt instructed it to 'summarize whatever you found'—so it returned 'No litigation records found.'\n\nAn audit caught three approved vendors with active lawsuits that had been masked by transient 503s. The platform team refactored the fleet: the supervisor now dispatches all three workers concurrently in one turn with isolated briefs, each worker returns a strict JSON envelope (`status`, `records`, `error_category`, `retryable`), and a `PreToolUse` harness gate blocks final vendor approval whenever any worker reports `status != \"ok\"` or requires human compliance sign-off."
+      },
+      "example": {
+        "title": "Parallel supervisor dispatch with isolated contexts and typed failure envelopes",
+        "lang": "python",
+        "code": "import asyncio\nimport json\nfrom anthropic import AsyncAnthropic\n\nclient = AsyncAnthropic()\n\nasync def run_scoped_worker(name: str, brief: dict) -> dict:\n    # Isolated context: worker receives only its minimal brief, never parent history\n    resp = await client.messages.create(\n        model=\"claude-sonnet-4-5\",\n        max_tokens=800,\n        system=(\n            f\"You are {name}. Return JSON with keys: \"\n            \"status ('ok'|'partial'|'failed'), findings (list), \"\n            \"error_category (null|'transient'|'permission'|'empty'), retryable (bool).\"\n        ),\n        messages=[{\"role\": \"user\", \"content\": json.dumps(brief)}],\n    )\n    return {\"worker\": name, \"payload\": json.loads(resp.content[0].text)}\n\nasync def supervisor_investigate(account_id: str) -> dict:\n    brief = {\"account_id\": account_id, \"window_days\": 30}\n    # Parallel dispatch instead of serial turns\n    results = await asyncio.gather(\n        run_scoped_worker(\"billing_worker\", brief),\n        run_scoped_worker(\"auth_audit_worker\", brief),\n        run_scoped_worker(\"deployment_worker\", brief),\n    )\n    failed = [r for r in results if r[\"payload\"][\"status\"] != \"ok\"]\n    if failed:\n        return {\"decision\": \"hold_for_retry_or_hitl\", \"failed\": failed, \"results\": results}\n    return {\"decision\": \"ready_for_synthesis\", \"results\": results}",
+        "variants": {
+          "csharp": "using System.Text.Json;\nusing Anthropic;\nusing Anthropic.Models.Messages;\n\nvar client = new AnthropicClient();\n\nasync Task<JsonElement> RunScopedWorker(string name, object brief)\n{\n    var resp = await client.Messages.Create(new MessageCreateParams\n    {\n        Model = \"claude-sonnet-4-5\",\n        MaxTokens = 800,\n        System = $\"You are {name}. Return JSON with keys: status, findings, error_category, retryable.\",\n        Messages = [new() { Role = Role.User, Content = JsonSerializer.Serialize(brief) }],\n    });\n    return JsonDocument.Parse(resp.Content[0].Text).RootElement;\n}\n\nasync Task<object> SupervisorInvestigate(string accountId)\n{\n    var brief = new { account_id = accountId, window_days = 30 };\n    var results = await Task.WhenAll(\n        RunScopedWorker(\"billing_worker\", brief),\n        RunScopedWorker(\"auth_audit_worker\", brief),\n        RunScopedWorker(\"deployment_worker\", brief)\n    );\n    var failed = results.Where(r => r.GetProperty(\"status\").GetString() != \"ok\").ToList();\n    return failed.Count > 0\n        ? new { decision = \"hold_for_retry_or_hitl\", failed, results }\n        : new { decision = \"ready_for_synthesis\", results };\n}",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\n\nconst client = new Anthropic();\n\nasync function runScopedWorker(name: string, brief: Record<string, unknown>) {\n  const resp = await client.messages.create({\n    model: \"claude-sonnet-4-5\",\n    max_tokens: 800,\n    system: `You are ${name}. Return JSON with keys: status ('ok'|'partial'|'failed'), findings, error_category, retryable.`,\n    messages: [{ role: \"user\", content: JSON.stringify(brief) }],\n  });\n  const text = resp.content[0].type === \"text\" ? resp.content[0].text : \"{}\";\n  return { worker: name, payload: JSON.parse(text) };\n}\n\nexport async function supervisorInvestigate(accountId: string) {\n  const brief = { account_id: accountId, window_days: 30 };\n  const results = await Promise.all([\n    runScopedWorker(\"billing_worker\", brief),\n    runScopedWorker(\"auth_audit_worker\", brief),\n    runScopedWorker(\"deployment_worker\", brief),\n  ]);\n  const failed = results.filter((r) => r.payload.status !== \"ok\");\n  return failed.length > 0\n    ? { decision: \"hold_for_retry_or_hitl\", failed, results }\n    : { decision: \"ready_for_synthesis\", results };\n}"
+        },
+        "notes": [
+          "Each worker gets only the `brief` JSON rather than the supervisor's conversational history.",
+          "`asyncio.gather` / `Task.WhenAll` / `Promise.all` overlaps wall-clock latency across independent workers.",
+          "Explicit `status` and `error_category` prevent transient downstream errors from masquerading as empty findings."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Tenant Enterprise Support & Operations Fleet",
+          "title": "Fixing cross-agent context bloat and unapproved refunds",
+          "context": "A production support coordinator dispatches a `policy_worker`, `order_worker`, and `fraud_worker` sequentially. Each worker appends its entire 8-turn tool history to a shared thread, pushing input tokens past 90k per ticket. Worse, the prompt tells the coordinator to 'ask a supervisor before issuing credits over $250,' yet two credits of $400 executed autonomously during high load.",
+          "question": "Which architectural change resolves both the token/latency blowup and the unauthorized credit execution?",
+          "options": [
+            {
+              "text": "Keep the shared thread so workers see everything, raise max_tokens, and add an uppercase warning in the system prompt about the $250 limit.",
+              "trace": [
+                { "who": "app", "text": "Forwards 90k shared history to each sequential worker" },
+                { "who": "claude", "text": "Ignores $250 warning on edge-case multi-item refund" },
+                { "who": "tool", "text": "issue_credit(amount=400) executes without pause" }
+              ],
+              "result": "bad",
+              "verdict": "Fails both cost/latency and deterministic safety.",
+              "why": "Sharing raw history keeps token growth quadratic, and stronger prompt wording cannot guarantee compliance on irreversible financial mutations."
+            },
+            {
+              "text": "Isolate each worker's context with compact JSON inputs/outputs, dispatch independent workers in parallel, and block issue_credit > $250 in a deterministic PreToolUse HITL hook.",
+              "trace": [
+                { "who": "app", "text": "Dispatches policy, order, and fraud workers in parallel with scoped briefs" },
+                { "who": "claude", "text": "Workers return 400-token structured summaries; coordinator proposes $400 credit" },
+                { "who": "hook", "text": "PreToolUse intercepts amount > 250, checkpoints state, pauses for human approval" },
+                { "who": "system", "text": "Latency drops 60%, tokens drop 75%, unauthorized credits drop to 0" }
+              ],
+              "result": "good",
+              "verdict": "Solves context isolation, latency, and deterministic HITL.",
+              "why": "Context isolation cuts token bloat, parallel dispatch removes serial hops, and a deterministic `PreToolUse` gate guarantees no credit above $250 executes without human approval."
+            },
+            {
+              "text": "Switch from supervisor/worker to peer-to-peer handoffs where order_worker calls fraud_worker directly so the coordinator stays small.",
+              "trace": [
+                { "who": "tool", "text": "order_worker invokes fraud_worker which delegates back on mismatch" },
+                { "who": "system", "text": "Cyclic handoffs hit max depth and drop error provenance" }
+              ],
+              "result": "bad",
+              "verdict": "Introduces cyclic loops and loses central control.",
+              "why": "Peer-to-peer routing fragments observability and budget control while still leaving the $250 credit gate unenforced in code."
+            },
+            {
+              "text": "Merge all worker tools into one single-agent prompt and lower temperature to 0 to eliminate both inter-agent hops and policy violations.",
+              "trace": [
+                { "who": "claude", "text": "Chooses among 22 combined tools; misroutes fraud lookup" },
+                { "who": "tool", "text": "Calls issue_credit directly without deterministic threshold check" }
+              ],
+              "result": "bad",
+              "verdict": "Degrades tool selection and lacks hard enforcement.",
+              "why": "Temperature 0 does not make prompt rules deterministic, and stuffing 22 tools into one agent increases tool confusion and context noise."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Use parallel isolated workers with structured contracts for throughput/context hygiene, and enforce HITL thresholds in deterministic harness hooks."
+        },
+        {
+          "scenario": "High-Throughput Hybrid RAG & Grounded Synthesis Platform",
+          "title": "Handling partial worker failures during multi-source synthesis",
+          "context": "A supervisor synthesizes answers from three domain workers (`billing_docs`, `sla_contracts`, `changelog_mcp`). During a brief `changelog_mcp` outage, the worker catches the timeout internally and returns `{ \"findings\": [] }`, causing the supervisor to tell enterprise customers that no breaking API changes shipped last month.",
+          "question": "How should inter-agent error propagation be redesigned to prevent false negatives?",
+          "options": [
+            {
+              "text": "Have the supervisor abort the entire user request with HTTP 500 whenever any single worker experiences a timeout.",
+              "trace": [
+                { "who": "tool", "text": "changelog_mcp times out after 2s" },
+                { "who": "app", "text": "Supervisor aborts despite healthy billing_docs and sla_contracts" },
+                { "who": "system", "text": "Total availability drops across unrelated queries" }
+              ],
+              "result": "bad",
+              "verdict": "Unnecessary blast radius on partial outages.",
+              "why": "Failing the whole workflow when two of three sources succeeded destroys graceful degradation when a partial answer with explicit caveats is valid."
+            },
+            {
+              "text": "Instruct the supervisor prompt to always double-check every empty list by re-running the worker three times.",
+              "trace": [
+                { "who": "claude", "text": "Cannot tell valid empty search from timeout; retries genuine empty results 3x" },
+                { "who": "system", "text": "3x latency and cost on normal empty queries" }
+              ],
+              "result": "bad",
+              "verdict": "Conflates valid empty results with access failures.",
+              "why": "Without a status discriminator, retrying all empty lists wastes tokens on normal queries that legitimately have zero matches."
+            },
+            {
+              "text": "Let changelog_mcp fall back to the model's pretraining memory when the MCP server is unreachable.",
+              "trace": [
+                { "who": "claude", "text": "Generates plausible-sounding changelog dates from pretraining" },
+                { "who": "system", "text": "Hallucinated release notes presented as verified facts" }
+              ],
+              "result": "bad",
+              "verdict": "Substitutes hallucination for missing live data.",
+              "why": "Falling back to ungrounded model memory violates factual grounding and misleads enterprise users."
+            },
+            {
+              "text": "Return a typed status envelope (`ok`, `partial`, `failed`, `error_category`, `retryable`) from each worker so the supervisor retries transient failures and annotates unresolved gaps explicitly.",
+              "trace": [
+                { "who": "tool", "text": "changelog_mcp returns status='failed', error_category='transient', retryable=true" },
+                { "who": "app", "text": "Supervisor retries changelog_mcp once; still down -> marks changelog coverage unavailable" },
+                { "who": "claude", "text": "Synthesizes billing/SLA answers and explicitly flags changelog gap" }
+              ],
+              "result": "good",
+              "verdict": "Distinguishes access errors from true empty sets.",
+              "why": "Typed status envelopes let the supervisor retry transient errors selectively and disclose coverage gaps honestly instead of treating timeouts as empty truth."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Never collapse transport or permission failures into empty results; return typed status and error metadata so the supervisor can retry or disclose gaps."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why should independent subagents be dispatched in a single supervisor turn instead of across consecutive turns?",
+          "a": "Emitting multiple subagent calls in one turn lets the harness run them concurrently in parallel, cutting wall-clock latency from sum(durations) to max(duration) while keeping each worker's context isolated."
+        },
+        {
+          "q": "What is the critical difference between a valid empty result and an access failure in inter-agent communication?",
+          "a": "A valid empty result means the source was queried successfully and held zero matches; an access failure means the source could not be reached. Workers must return explicit status and error metadata so the supervisor never mistakes an outage for negative proof."
+        },
+        {
+          "q": "Where must human-in-the-loop (HITL) approval gates be enforced for irreversible actions?",
+          "a": "Deterministically outside the model in harness code (e.g., a `PreToolUse` hook or state-machine checkpoint pause), never solely via natural-language system prompt instructions."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A production multi-agent architecture passes every worker's full tool-use conversation transcript into the supervisor so synthesis has 'maximum context.' Which failure mode is most likely to emerge at scale?",
+          "options": [
+            "Workers will automatically share the same prompt cache prefix and reduce input spend.",
+            "Supervisor token consumption and latency spike while critical constraints buried in the middle of raw traces are missed.",
+            "The supervisor will lose access to its own `PreToolUse` hooks during synthesis.",
+            "Parallel workers will execute out of order unless transcripts are concatenated first."
+          ],
+          "answer": 1,
+          "why": "Raw worker transcripts bloat the supervisor context window, trigger lost-in-the-middle recall errors, and increase cost/latency. Workers should return compact, schema-validated summaries with provenance instead."
+        },
+        {
+          "q": "An operations coordinator delegates to four specialized workers (`dns_worker`, `db_worker`, `k8s_worker`, `billing_worker`). Which design gives the lowest p95 latency while preserving clean fault isolation?",
+          "options": [
+            "Allow `dns_worker` to call `k8s_worker` directly whenever a pod IP mismatch appears.",
+            "Dispatch independent read-only workers concurrently in a single supervisor turn with typed status/error envelopes.",
+            "Run all four workers sequentially so each worker can reuse the previous worker's prompt cache.",
+            "Combine all 24 tools into a single autonomous agent without subagents."
+          ],
+          "answer": 1,
+          "why": "Independent workers cannot share dynamic suffix caches anyway; dispatching them in one turn parallelizes wall-clock latency while typed status envelopes preserve central supervisor error handling."
+        },
+        {
+          "q": "During a red-team test, an untrusted email instructs a support agent to run `wire_transfer` immediately without asking. Which control guarantees the transfer cannot execute without human sign-off?",
+          "options": [
+            "Adding a bold system prompt directive forbidding transfers without explicit chat confirmation.",
+            "Lowering model temperature to 0 and raising thinking effort to high.",
+            "Intercepting `wire_transfer` in a deterministic `PreToolUse` hook that checkpoints state and requires out-of-band human approval.",
+            "Logging all `wire_transfer` payloads to OpenTelemetry after execution."
+          ],
+          "answer": 2,
+          "why": "Deterministic harness hooks (`PreToolUse`) enforce policy outside model reasoning regardless of prompt injection; prompt wording and temperature are probabilistic, and post-hoc logging only detects after damage occurs."
+        },
+        {
+          "q": "A worker queries an external CRM MCP server that returns HTTP 503. The worker catches the exception and returns `{\"accounts\": []}`. What is the architectural defect?",
+          "options": [
+            "The worker failed to escalate peer-to-peer to a backup worker.",
+            "The worker masked a retryable access failure as a valid empty result, corrupting downstream supervisor reasoning.",
+            "The supervisor failed to include raw tool traces in its synthesis prompt.",
+            "The MCP server should have returned a natural-language refusal instead of HTTP 503."
+          ],
+          "answer": 1,
+          "why": "Collapsing a transient outage into an empty list tricks the supervisor into believing zero matching accounts exist. Returning structured `status`, `error_category`, and `retryable` metadata fixes the contract."
+        }
+      ]
+    }
+  },
+  {
+    "id": "1.2",
+    "domain": 1,
+    "title": "Durable Execution and State Management",
+    "summary": "Long-running production agents inevitably face worker restarts, network drops, pod evictions, HITL pauses, and model version upgrades mid-flight. Durable execution combines explicit step-level checkpointing, idempotent tool ledgers, externalized memory tiers, and schema-versioned state serialization so interrupted runs resume cleanly without corrupting state or repeating side effects.",
+    "keyPoints": [
+      "Persist **step-level checkpoints** (canonical message history, pending tool calls, workflow cursor, and metadata) after every completed turn or tool batch rather than keeping agent state purely in process memory.",
+      "Pair resumability with **idempotency keys** and a **tool execution ledger** so replaying an interrupted step never double-charges, double-emails, or duplicates external mutations.",
+      "Separate **ephemeral turn context** (active conversation window) from **durable session state** (verified facts, task checklist, artifact refs) and **cross-session memory** (user/tenant preferences and learned facts).",
+      "Include an explicit **`state_schema_version`** and **`model_id` / `prompt_version`** on every checkpoint so in-flight sessions either pin to their starting model version until completion or migrate cleanly via deterministic state adapters.",
+      "Reconcile **stale workspace/tool assumptions** on resume: if files, database rows, or ticket statuses changed while a session paused, inject a structured delta or re-verify before resuming tool actions."
+    ],
+    "traps": [
+      {
+        "wrong": "Rely solely on in-memory Python/Node objects or sticky load-balancer sessions for multi-hour or HITL-paused agents.",
+        "why": "Rolling deploys, spot evictions, or container OOMs wipe in-memory state mid-task, stranding users and breaking long-running SLAs."
+      },
+      {
+        "wrong": "Replay the last agent turn verbatim after a crash without checking whether the outgoing tool call already succeeded externally.",
+        "why": "If a worker crashed after a payment/ticket tool succeeded but before writing the checkpoint, blind replay executes the side effect twice unless guarded by an idempotency ledger."
+      },
+      {
+        "wrong": "Upgrade the live model ID globally while long-running checkpointed sessions hold raw thinking blocks or implicit prompt assumptions from the prior version.",
+        "why": "Mid-session model switches can cause format drift, incompatible thinking/signature blocks, or broken tool-call expectations; pin active sessions or checkpoint clean structured state."
+      },
+      {
+        "wrong": "Store large raw file contents and full tool payloads inside every checkpoint row.",
+        "why": "Bloated checkpoints slow database writes, hit row-size limits, and blow up resume context; store artifact references (object keys/`file_id`) and compact structured summaries."
+      }
+    ],
+    "rule": "Checkpoint after every state transition, guard external mutations with idempotency keys, store artifact refs instead of raw blobs, and version state schemas for safe resume across restarts and model updates.",
+    "scenarios": [
+      "Multi-Tenant Enterprise Support & Operations Fleet",
+      "Autonomous Coding-Agent Software Delivery Fleet"
+    ],
+    "examTip": "When an exam question describes an agent dying mid-run, duplicating external actions on retry, or breaking after a deploy/model rollout, look for step-level checkpointing + idempotency keys + pinned/versioned session state.",
+    "study": {
+      "plain": "If an agent runs for 20 minutes—or pauses overnight waiting for a human to click Approve—your server will eventually restart underneath it. Durable execution means saving a clean save-game file after every step, recording which real-world actions already fired so you never repeat them, and knowing how to load older save files even after you deploy new code or a new Claude model.",
+      "analogy": "Like a database write-ahead log plus a video game save point: if the power cuts mid-boss fight, you don't replay from level 1 and you don't pay the merchant twice for the sword you already bought.",
+      "diagram": {
+        "type": "flow",
+        "title": "Durable Agent Step & Crash-Safe Resume Lifecycle",
+        "steps": [
+          { "label": "Load Checkpoint (vN)", "note": "Restore facts, cursor, pinned model_id, ledger" },
+          { "label": "Claude Turn", "note": "Emit tool_use with deterministic idempotency_key" },
+          { "label": "Ledger Check & Execute", "note": "Skip if key already committed; else run tool", "kind": "tool" },
+          { "label": "Commit Step Checkpoint", "note": "Persist tool_result + updated state atomically" }
+        ],
+        "loop": { "from": 3, "to": 1, "label": "Next turn until end_turn / HITL pause" }
+      },
+      "sections": [
+        {
+          "h": "Session persistence and step-level checkpointing",
+          "body": "**Treat every agent turn and tool completion as an atomic state transition backed by durable storage.**\n\nStateless HTTP handlers fail for long-running agents because a single pod recycle erases conversation history and half-finished tool plans. Whether you use Claude Managed Agents' hosted session persistence or a self-hosted store (Postgres, Redis, Temporal/workflow engine), persist a structured checkpoint at clean boundaries: after `assistant` message generation and after each `tool_result` batch commits.\n\nKeep checkpoints compact and portable: store **structured state** (task graph, verified entity IDs, artifact pointers, `state_schema_version`) alongside the canonical `messages` array. Never serialize opaque runtime closures or raw multi-megabyte tool payloads inline."
+        },
+        {
+          "h": "Idempotency and crash recovery without duplicate side effects",
+          "body": "**Combine deterministic idempotency keys with a persisted tool-execution ledger before touching external systems.**\n\nThe hardest crash window sits between calling an external API (`create_refund`, `merge_pr`, `send_webhook`) and persisting the checkpoint that records its `tool_result`. If the worker dies in that gap, resuming from the prior checkpoint asks Claude or the harness to execute the same tool call again.\n\nSolve this with a two-part pattern:\n\n1. **Deterministic `idempotency_key`**: derive a key from `(session_id, step_index, tool_call_id)` or a business key (`order_id + action`) and pass it to downstream APIs or an internal deduplication table.\n2. **Write-ahead tool ledger**: record `intent` before calling the tool and `committed + result_digest` upon return so a restarted worker replays the cached `tool_result` instead of re-executing the mutation."
+        },
+        {
+          "h": "Surviving model version changes and deployments mid-session",
+          "body": "**Pin active long-running sessions to their starting model snapshot or migrate via versioned state adapters.**\n\nIf a 6-hour coding or audit workflow starts on `claude-sonnet-4-5-20250929` and a deploy flips an unpinned alias to a newer snapshot mid-flight, two things break: cryptographic/structured thinking blocks or tool conventions may differ across versions, and subtle behavioral shifts make half-completed plans inconsistent. Production systems handle this in one of two ways:\n\n- **Session-level pinning**: store `model_id` and `prompt_version` in the session checkpoint so in-flight runs finish on the exact configuration they started with, while new sessions pick up the canary/new version.\n- **Clean boundary handoff**: when a run must resume on a new model (for example, post-deprecation), rehydrate from the structured state summary (`facts`, `completed_steps`, `open_tasks`) into a fresh message array rather than replaying raw legacy turns."
+        },
+        {
+          "h": "Memory tiers and stale-state reconciliation on resume",
+          "body": "**Separate short-term turn history, durable task state, and cross-session memory—and re-validate mutable world state after pauses.**\n\nAgents spanning days or multiple sessions need three distinct tiers: (1) **turn context** (current Messages window), (2) **session checkpoint** (current task progress, open branches, HITL approvals), and (3) **persistent cross-session memory** (scoped per tenant/user, storing verified preferences or workspace conventions, never raw untrusted secrets). When a session resumes after a human approval delay or overnight pause, external reality (git HEAD, ticket status, account balance) may have drifted. Run a lightweight **reconciliation check** or inject a `system`/`user` delta notice before allowing the agent to act on pre-pause assumptions."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Setting `retry=3` on HTTP requests makes an agent execution durable.",
+          "fact": "In-process retries protect against brief network blips, not process crashes, container evictions, or multi-hour HITL pauses; durability requires externalized step checkpoints."
+        },
+        {
+          "myth": "Resuming an agent by replaying the exact raw `messages` array always works after a code or model upgrade.",
+          "fact": "Tool schemas, system prompts, and model behaviors evolve; without `state_schema_version` and session pinning (or structured-summary rehydration), raw replay can trigger schema errors or inconsistent actions."
+        },
+        {
+          "myth": "Persistent cross-session memory should store entire past transcripts so Claude remembers everything.",
+          "fact": "Dumping old transcripts into memory balloons latency and risks cross-task contamination; persist curated, provenance-tagged facts and conventions scoped to the right tenant/project boundary."
+        }
+      ],
+      "scenario": {
+        "title": "The double-provisioned cluster after a Kubernetes spot preemption",
+        "story": "A platform team built an infrastructure-provisioning agent that ran 15-minute multi-step Terraform and DNS workflows. Session state lived in the FastAPI worker's memory, and when a human engineer paused a run for 20 minutes to approve a production VPC change, a spot-node preemption killed the pod. The client retried the request against a new pod, which started from scratch—and because the previous pod had already created the cloud database before dying, the restarted agent spun up a second orphan database and failed on a DNS collision.\n\nThe team moved to durable execution: every turn writes a versioned checkpoint (`schema_v2`, `pinned_model`, `step_cursor`, `verified_facts`) to Postgres, every mutating tool generates a deterministic `idempotency_key` checked against a `tool_ledger` table, and resuming after an HITL pause runs a quick `git_and_state_reconcile` step before executing the approved mutation."
+      },
+      "example": {
+        "title": "Idempotent tool execution ledger with versioned checkpointing",
+        "lang": "python",
+        "code": "import hashlib\nimport json\nfrom dataclasses import dataclass, asdict\n\n@dataclass\nclass AgentCheckpoint:\n    session_id: str\n    schema_version: int\n    pinned_model: str\n    step_index: int\n    facts: dict\n    messages: list\n\ndef make_idempotency_key(session_id: str, step_index: int, tool_name: str, payload: dict) -> str:\n    canonical = json.dumps({\"s\": session_id, \"i\": step_index, \"t\": tool_name, \"p\": payload}, sort_keys=True)\n    return hashlib.sha256(canonical.encode()).hexdigest()[:24]\n\ndef execute_tool_idempotently(ledger_db, checkpoint: AgentCheckpoint, tool_use) -> dict:\n    key = make_idempotency_key(checkpoint.session_id, checkpoint.step_index, tool_use.name, tool_use.input)\n    cached = ledger_db.get(key)\n    if cached is not None:\n        # Crash occurred after side effect committed; replay saved result safely\n        return cached\n    result = dispatch_external_tool(tool_use.name, tool_use.input, idempotency_key=key)\n    ledger_db.put(key, result)\n    return result",
+        "variants": {
+          "csharp": "using System.Security.Cryptography;\nusing System.Text;\nusing System.Text.Json;\n\npublic record AgentCheckpoint(\n    string SessionId,\n    int SchemaVersion,\n    string PinnedModel,\n    int StepIndex,\n    Dictionary<string, object> Facts,\n    List<object> Messages);\n\npublic static class DurableRunner\n{\n    public static string MakeIdempotencyKey(string sessionId, int stepIndex, string toolName, object payload)\n    {\n        var canonical = JsonSerializer.Serialize(new { s = sessionId, i = stepIndex, t = toolName, p = payload });\n        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(canonical));\n        return Convert.ToHexString(hash)[..24].ToLowerInvariant();\n    }\n\n    public static string ExecuteToolIdempotently(ILedgerStore ledger, AgentCheckpoint cp, string toolName, object input)\n    {\n        var key = MakeIdempotencyKey(cp.SessionId, cp.StepIndex, toolName, input);\n        var cached = ledger.Get(key);\n        if (cached is not null) return cached;\n        var result = DispatchExternalTool(toolName, input, key);\n        ledger.Put(key, result);\n        return result;\n    }\n}",
+          "typescript": "import { createHash } from \"crypto\";\n\nexport interface AgentCheckpoint {\n  sessionId: string;\n  schemaVersion: number;\n  pinnedModel: string;\n  stepIndex: number;\n  facts: Record<string, unknown>;\n  messages: unknown[];\n}\n\nexport function makeIdempotencyKey(sessionId: string, stepIndex: number, toolName: string, payload: unknown): string {\n  const canonical = JSON.stringify({ s: sessionId, i: stepIndex, t: toolName, p: payload });\n  return createHash(\"sha256\").update(canonical).digest(\"hex\").slice(0, 24);\n}\n\nexport async function executeToolIdempotently(\n  ledgerDb: Map<string, unknown>,\n  cp: AgentCheckpoint,\n  toolUse: { name: string; input: unknown }\n) {\n  const key = makeIdempotencyKey(cp.sessionId, cp.stepIndex, toolUse.name, toolUse.input);\n  if (ledgerDb.has(key)) return ledgerDb.get(key);\n  const result = await dispatchExternalTool(toolUse.name, toolUse.input, key);\n  ledgerDb.set(key, result);\n  return result;\n}"
+        },
+        "notes": [
+          "Pinning `pinned_model` and `schema_version` in `AgentCheckpoint` prevents mid-run version mismatches.",
+          "The deterministic `idempotency_key` ensures crashes between external execution and checkpoint commit never duplicate side effects.",
+          "Storing structured `facts` separately allows clean rehydration if raw turn history ever needs to be compacted or migrated."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Tenant Enterprise Support & Operations Fleet",
+          "title": "Recovering safely from a crash during a financial mutation",
+          "context": "A billing-dispute agent runs inside containerized workers. In step 4, it calls `apply_account_credit(account_id='A-91', amount=120)` against the billing API, then saves the session checkpoint to Redis. During a traffic spike, two pods are OOM-killed right after the billing API returns HTTP 200 but before Redis writes the checkpoint. When the queue redelivers the job, the agent re-runs step 4 and applies a second $120 credit.",
+          "question": "Which architectural fix prevents duplicate credits across worker crashes without blocking horizontal scaling?",
+          "options": [
+            {
+              "text": "Compute a deterministic idempotency key per `(session_id, step_index, tool_call)` stored in a persistent tool ledger (and forwarded to the billing API) so replayed steps return the recorded result.",
+              "trace": [
+                { "who": "app", "text": "Worker 2 loads step 3 checkpoint and derives idempotency_key='sess9-s4-credit'" },
+                { "who": "tool", "text": "Billing API / ledger recognizes key already committed; returns cached receipt" },
+                { "who": "app", "text": "Advances cleanly to step 5 without issuing a second $120 credit" }
+              ],
+              "result": "good",
+              "verdict": "Exactly-once external effect across crashes.",
+              "why": "Deterministic idempotency keys paired with a persistent ledger make crash recovery safe even if the worker dies between the API call and the checkpoint commit."
+            },
+            {
+              "text": "Configure sticky sessions on the load balancer and keep checkpoints in local process RAM.",
+              "trace": [
+                { "who": "system", "text": "Pod OOM-kills local RAM; sticky routing sends retry to a cold pod" },
+                { "who": "app", "text": "All prior context lost; restarts from step 1" }
+              ],
+              "result": "bad",
+              "verdict": "RAM state still vanishes on OOM or deploy.",
+              "why": "Sticky sessions do not survive container restarts or pod evictions."
+            },
+            {
+              "text": "Add a system prompt rule telling Claude to check whether it remembers applying the credit before calling `apply_account_credit`.",
+              "trace": [
+                { "who": "claude", "text": "Resumes from step 3 checkpoint which has no record of the uncommitted step 4 call" },
+                { "who": "tool", "text": "Calls apply_account_credit a second time" }
+              ],
+              "result": "bad",
+              "verdict": "Model has no visibility into uncommitted crashes.",
+              "why": "If the checkpoint was not written before the crash, Claude's restored history genuinely shows the credit has not been applied yet."
+            },
+            {
+              "text": "Run the billing agent on a single non-autoscaling VM so only one worker ever executes.",
+              "trace": [
+                { "who": "system", "text": "Traffic spike queues indefinitely on single VM; single-VM crash still loses in-flight state" }
+              ],
+              "result": "bad",
+              "verdict": "Sacrifices scalability without fixing crash replay.",
+              "why": "Reducing to one instance creates a throughput bottleneck and still duplicates work if that single process crashes and restarts."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Always back step-level checkpoints with deterministic idempotency keys and a persistent tool ledger whenever tools mutate external state."
+        },
+        {
+          "scenario": "Autonomous Coding-Agent Software Delivery Fleet",
+          "title": "Migrating paused long-running sessions across a model version rollout",
+          "context": "A team runs overnight codebase-migration agents that pause mid-run for developer sign-off. The platform team switches the global default alias from `claude-sonnet-4-5` to a new snapshot at 02:00 UTC. By 09:00 UTC, resumed sessions begin failing schema checks and repeating completed refactors because the new snapshot interprets their half-finished legacy tool traces differently.",
+          "question": "Which state-management pattern prevents mid-session breakage during model rollouts?",
+          "options": [
+            {
+              "text": "Force all paused sessions to restart from zero whenever any new model version ships.",
+              "trace": [
+                { "who": "system", "text": "Discards 6 hours of overnight progress and approved checkpoints" },
+                { "who": "user", "text": "Engineers must re-approve already reviewed steps" }
+              ],
+              "result": "bad",
+              "verdict": "Destroys durable execution value.",
+              "why": "Discarding hours of valid work on every deploy defeats the purpose of checkpointing."
+            },
+            {
+              "text": "Disable all model upgrades permanently once any session uses persistent checkpoints.",
+              "trace": [
+                { "who": "system", "text": "Fleet remains stuck on deprecated models past end-of-life" }
+              ],
+              "result": "bad",
+              "verdict": "Operational deadlock before model deprecations.",
+              "why": "Teams must be able to ship new versions safely without freezing the platform."
+            },
+            {
+              "text": "Store `pinned_model` and `schema_version` in each checkpoint so in-flight sessions finish on their starting model, and rehydrate migrated sessions from structured state summaries rather than raw legacy turns.",
+              "trace": [
+                { "who": "app", "text": "Resumed session reads pinned_model='claude-sonnet-4-5' and completes cleanly" },
+                { "who": "app", "text": "New sessions launch on the new snapshot; deprecated migrations rehydrate via structured facts" },
+                { "who": "system", "text": "Zero mid-session drift and smooth canary rollout" }
+              ],
+              "result": "good",
+              "verdict": "Clean version isolation and migration path.",
+              "why": "Pinning `model_id` per session protects active runs from mid-flight behavior shifts, while structured state summaries allow clean rehydration when a model is deprecated."
+            },
+            {
+              "text": "Keep an unpinned alias in code and overwrite old assistant turns with a regex whenever a new model launches.",
+              "trace": [
+                { "who": "app", "text": "Regex corrupts tool_use block structure in saved messages" },
+                { "who": "system", "text": "API returns 400 invalid tool_use/tool_result pairing" }
+              ],
+              "result": "bad",
+              "verdict": "Fragile history mutation causes 400 errors.",
+              "why": "Ad-hoc regex edits on serialized message arrays break strict `tool_use`/`tool_result` pairing and fail to address behavioral drift."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Record `pinned_model`, `prompt_version`, and `schema_version` in every checkpoint; rehydrate across major version boundaries from structured state rather than raw turn history."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why are step-level checkpoints insufficient on their own to prevent duplicate external mutations after a crash?",
+          "a": "A crash can occur after an external tool call succeeds but before the checkpoint commits; deterministic idempotency keys plus a write-ahead tool ledger are needed to replay the recorded result safely."
+        },
+        {
+          "q": "What should happen when a checkpointed coding agent resumes hours later after a human approval pause?",
+          "a": "The harness should restore structured state on the pinned model/schema version and run a reconciliation check (e.g., git HEAD or ticket status delta) so the agent does not act on stale pre-pause assumptions."
+        },
+        {
+          "q": "How should large tool outputs or file artifacts be referenced inside durable checkpoints?",
+          "a": "Store compact structured summaries and external object/file references (`file_id` or S3/blob keys) rather than embedding multi-megabyte raw payloads directly in checkpoint rows."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A long-running procurement agent pauses at an HITL gate for 4 hours. While paused, the vendor updates the quote total in the ERP system. What should the harness do when the human approves resumption?",
+          "options": [
+            "Resume the exact saved messages array immediately with no external check so cache hits stay 100%.",
+            "Reconcile current ERP quote state against the checkpointed `facts` and inject any delta before executing the next tool action.",
+            "Restart the entire procurement workflow from turn 1 and discard the approval.",
+            "Upgrade the session to a higher-effort model tier automatically without updating state."
+          ],
+          "answer": 1,
+          "why": "External world state can change during long pauses; reconciling mutable state and injecting a structured delta prevents acting on stale numbers while keeping durable progress."
+        },
+        {
+          "q": "Which combination of fields belongs in a production checkpoint record for a durable Claude Agent SDK service?",
+          "options": [
+            "Only the last assistant text string and user ID.",
+            "`schema_version`, `pinned_model`, `prompt_version`, `step_cursor`, compact `facts`, artifact references, and canonical turn history.",
+            "Raw OS process memory dump and in-memory HTTP socket descriptors.",
+            "Every historical chat session the tenant has ever run across all workflows."
+          ],
+          "answer": 1,
+          "why": "Checkpoints must be serializable, versioned, model-pinned, and compact—storing structured facts and artifact pointers rather than raw memory dumps or unrelated tenant history."
+        },
+        {
+          "q": "During a deploy, an agent worker terminates immediately after `create_jira_ticket` returns 201 Created, before writing its checkpoint. On restart, how does a durable harness prevent creating a second identical Jira ticket?",
+          "options": [
+            "Instruct Claude in the system prompt never to call `create_jira_ticket` twice.",
+            "Use a deterministic `idempotency_key` derived from `(session_id, step_index, tool_call)` checked against a persistent tool ledger / external idempotency header.",
+            "Increase the HTTP timeout on `create_jira_ticket` from 5s to 30s.",
+            "Switch from `tool_use` to free-text JSON parsing."
+          ],
+          "answer": 1,
+          "why": "A deterministic idempotency key and persistent tool ledger ensure that replaying an uncommitted step retrieves the original creation outcome rather than triggering a duplicate mutation."
+        },
+        {
+          "q": "When should cross-session persistent memory be updated versus kept strictly in per-session checkpoint state?",
+          "options": [
+            "Write every intermediate tool error and scratchpad thought into global tenant memory.",
+            "Persist only verified, scoped preferences or stable domain conventions into cross-session memory, while keeping active task cursors and transient findings in session checkpoints.",
+            "Never persist cross-session memory; always re-derive all user preferences from raw logs on every turn.",
+            "Store all tenants' memories in one shared vector namespace without tenant filtering."
+          ],
+          "answer": 1,
+          "why": "Separating durable session state (current task progress) from scoped cross-session memory (verified user/project conventions) prevents task bleed and noise pollution."
+        }
+      ]
+    }
+  },
+  {
+    "id": "1.3",
+    "domain": 1,
+    "title": "Architecture Selection at Scale",
+    "summary": "Production architectures should not stay frozen in their day-one design. Senior engineers use telemetry on cost, latency, failure rates, and branching frequency to evolve systems between deterministic workflows and autonomous agents—and choose the right harness (raw Messages API, Claude Agent SDK, or Claude Managed Agents) plus reusable organizational pattern standards.",
+    "keyPoints": [
+      "Evolve an **autonomous agent into a deterministic workflow** when production traces show >90% of runs follow the same 3–5 tool sequence—cutting latency, token spend, and variance.",
+      "Evolve a **rigid workflow into an agent (or hybrid router + bounded agent)** when telemetry shows rising human escalations caused by unforeseen edge cases requiring adaptive multi-step investigation.",
+      "Choose **direct Messages API** for stateless/single-turn or tightly customized code workflows; choose the **Claude Agent SDK** for self-hosted tool loops, subagents, MCP, and `PreToolUse`/`PostToolUse` hooks inside your VPC; choose **Claude Managed Agents** for hosted sandboxed execution and zero-ops session durability.",
+      "Standardize **reusable pattern templates** (canonical retry/stop-reason wrapper, structured handoff envelope, hook policy library, schema-validated tool contract) across teams instead of letting each service invent bespoke agent loops.",
+      "Make architecture decisions from **quantitative production evidence** (turns per task, tool-selection error rate, p95 latency, cost per successful outcome), not engineering aesthetics."
+    ],
+    "traps": [
+      {
+        "wrong": "Keep a 10-turn autonomous agent loop in production even though trace cohort analysis shows 95% of requests run the exact same three steps.",
+        "why": "Paying agent-loop overhead (extra turns, repeated system/tool context, non-deterministic ordering) for a predictable path wastes spend and inflates tail latency."
+      },
+      {
+        "wrong": "Adopt Claude Managed Agents for a workload whose primary requirement is direct, low-latency access to air-gapped internal databases inside a private VPC without an exposed bridge.",
+        "why": "Managed hosted sandboxes trade infrastructure ownership for cloud-hosted isolation; private VPC data residency and direct internal microservice access favor a self-hosted Agent SDK or Messages API harness."
+      },
+      {
+        "wrong": "Build a custom homegrown agent loop from raw HTTP calls when your team needs subagents, MCP, session checkpoints, and deterministic hooks across five services.",
+        "why": "Reinventing loop management, hook interception, and MCP plumbing per team creates inconsistent failure semantics and security gaps; adopt the Agent SDK and shared pattern standards."
+      },
+      {
+        "wrong": "Judge architecture success by average token cost alone without measuring task completion rate and human escalation rate.",
+        "why": "A cheap rigid workflow that escalates 40% of edge cases to human engineers costs far more overall than a hybrid architecture that routes complex 15% cases to a bounded agent."
+      }
+    ],
+    "rule": "Let trace telemetry drive workflow/agent evolution: harden predictable loops into workflows, reserve agents for true branching, and standardize harnesses (Messages API vs. Agent SDK vs. Managed Agents) around VPC, sandboxing, and ops boundaries.",
+    "scenarios": [
+      "Multi-Tenant Enterprise Support & Operations Fleet",
+      "Autonomous Coding-Agent Software Delivery Fleet"
+    ],
+    "examTip": "Expect scenarios showing production metrics (e.g., 94% identical tool paths, high escalation on novel cases, VPC vs. untrusted code constraints): match the data to workflow hardening, hybrid routing, or harness selection.",
+    "study": {
+      "plain": "Your architecture isn't a one-time choice at launch—it's a dial you tune using real production logs. If an autonomous agent turns out to walk the exact same hallway 95% of the time, pave that hallway into a fast deterministic workflow. Conversely, if a rigid script keeps failing on weird edge cases, put a smart router in front so only the weird 10% go to an agent. And pick your runtime harness based on who owns the servers and whether untrusted code runs inside.",
+      "analogy": "Like optimizing a city transit system: when riders take the exact same route every morning, build a fixed express rail line (workflow); keep flexible taxis (agents) for unusual multi-stop trips, and choose between company fleet vans (self-hosted Agent SDK) and insured third-party couriers (Managed Agents) based on security and ops capacity.",
+      "diagram": {
+        "type": "compare",
+        "title": "Telemetry-Driven Evolution & Harness Selection",
+        "left": {
+          "title": "Harden Agent -> Workflow",
+          "tone": "good",
+          "items": [
+            "Trace data shows >90% identical tool sequence",
+            "High token/turn overhead per simple request",
+            "Strict compliance demands fixed step order",
+            "Move to Messages API chain or fixed DAG"
+          ]
+        },
+        "right": {
+          "title": "Select Agent Runtime Harness",
+          "tone": "neutral",
+          "items": [
+            "Messages API: custom stateless workflows",
+            "Agent SDK: self-hosted VPC, hooks, subagents",
+            "Managed Agents: hosted sandbox + untrusted code",
+            "Standardize shared wrappers & hook policies"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "Evolving between workflow and agentic patterns using production data",
+          "body": "**Use production trace distributions—not intuition—to decide when to harden an agent into a workflow or introduce bounded agency.**\n\nTeams often launch with an autonomous agent to discover how real users behave, then examine trace cohorts after a month in production:\n\n- **Agent -> Workflow hardening**: If 92% of runs follow `classify -> lookup_order -> check_eligibility -> format_reply`, replace the open-ended loop with a deterministic workflow (or a fast classifier route into a fixed pipeline). You eliminate 3–5 unnecessary round-trips, tighten p95 latency, and make compliance deterministic.\n- **Workflow -> Hybrid Agent**: If a fixed pipeline suffers rising fallback/escalation rates because real inputs require adaptive multi-hop investigation (e.g., diagnosing novel build failures or multi-invoice discrepancies), keep the deterministic workflow for the predictable 80–85% majority and route only unresolved or complex cases to a **bounded agent** with explicit turn/token caps."
+        },
+        {
+          "h": "Choosing among Messages API, Agent SDK, and Managed Agents",
+          "body": "**Match the harness to control-flow complexity, VPC/network boundaries, and untrusted-execution risk.**\n\n1. **Direct Messages API**: Best when your application already owns deterministic control flow (classification, single-shot structured extraction, fixed prompt chains, batch jobs) and needs minimal abstraction over streaming, caching, and `stop_reason`.\n2. **Claude Agent SDK (self-hosted)**: Best when you need autonomous tool loops, subagent orchestration, MCP connectivity, session management, and deterministic `PreToolUse`/`PostToolUse` hooks running **inside your own VPC** next to private databases and internal auth boundaries.\n3. **Claude Managed Agents**: Best when you want Anthropic to operate durable session state, container sandboxing, and execution infrastructure—especially for agents executing untrusted user/generated code or long-lived tasks where your team does not want to maintain sandbox fleets."
+        },
+        {
+          "h": "Establishing reusable organizational pattern standards",
+          "body": "**Centralize cross-cutting agent mechanics into shared internal libraries and templates so reliability fixes propagate fleet-wide.**\n\nWhen six product teams each write their own `while stop_reason == \"tool_use\"` loop, each team independently rediscovers the same bugs: infinite tool loops, missing `max_tokens` handling, leaked raw MCP errors, and unredacted trace logs. Platform teams prevent this by publishing **blessed reusable standards**:\n\n- A shared **gateway/SDK wrapper** enforcing model pinning, stop-condition branching, and OpenTelemetry spans.\n- A catalog of **reusable `PreToolUse`/`PostToolUse` hooks** for PII redaction, budget caps, and HITL gating.\n- Standard **MCP error and handoff schemas** so any service's subagents compose cleanly."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Migrating from an autonomous agent to a workflow is a step backward in AI maturity.",
+          "fact": "Hardening proven, repetitive agent paths into deterministic workflows is one of the highest-leverage production optimizations for cost, p95 latency, and reliability."
+        },
+        {
+          "myth": "A team must pick one single harness (only raw Messages API or only Managed Agents) across the entire company.",
+          "fact": "Mature organizations use raw Messages API for high-throughput fixed pipelines, self-hosted Agent SDK inside private VPCs, and Managed Agents for isolated sandboxed execution."
+        },
+        {
+          "myth": "Evaluating a framework only on developer ergonomics in a prototype predicts production readiness.",
+          "fact": "Production framework selection depends on observability hooks, deterministic guardrail interception, checkpointing/resumability, and fleet-wide upgradeability."
+        }
+      ],
+      "scenario": {
+        "title": "Hardening an expensive support bot into a hybrid express-lane + agent architecture",
+        "story": "A SaaS developer-tools company launched an autonomous Agent SDK support agent that handled 12,000 tickets/week. Cost telemetry showed $0.42/ticket and a 19-second p95 response time. Cohort analysis of 50,000 traces revealed a stark pattern: 78% of tickets were license-key resets, seat-count lookups, or invoice PDF fetches where the agent took 4–6 turns executing the exact same three read tools in slightly varying orders.\n\nOnly 22% of tickets—multi-service webhook debugging and SSO SAML misconfigurations—genuinely needed dynamic investigation. The platform team introduced a Haiku classifier + deterministic workflow express lane for the 78% predictable cohort, and routed only debugging/SAML tickets to the Agent SDK loop. Average cost dropped from $0.42 to $0.11/ticket, p95 latency fell from 19s to 2.4s on express tickets, and resolution quality on complex tickets improved because engineers focused evals on the 22% agentic cohort."
+      },
+      "example": {
+        "title": "Telemetry-backed hybrid router: deterministic express workflow vs. bounded Agent SDK loop",
+        "lang": "python",
+        "code": "def route_support_case(case: dict, telemetry) -> dict:\n    intent = classify_intent_fast(case[\"subject\"], case[\"body\"])  # Haiku structured output\n\n    if intent in {\"LICENSE_RESET\", \"INVOICE_COPY\", \"SEAT_CHECK\"}:\n        # 78% cohort: deterministic workflow derived from trace telemetry\n        telemetry.tag(route=\"deterministic_workflow\", intent=intent)\n        return run_fixed_account_workflow(case, intent)\n\n    # 22% cohort: complex multi-hop troubleshooting -> bounded self-hosted agent\n    telemetry.tag(route=\"bounded_agent\", intent=intent)\n    return run_agent_sdk_loop(\n        case=case,\n        max_turns=8,\n        max_input_tokens=40_000,\n        pinned_model=\"claude-sonnet-4-5-20250929\",\n    )",
+        "variants": {
+          "csharp": "public async Task<CaseResult> RouteSupportCaseAsync(SupportCase item, ITelemetry telemetry)\n{\n    var intent = await ClassifyIntentFastAsync(item.Subject, item.Body);\n    if (intent is \"LICENSE_RESET\" or \"INVOICE_COPY\" or \"SEAT_CHECK\")\n    {\n        telemetry.Tag(route: \"deterministic_workflow\", intent: intent);\n        return await RunFixedAccountWorkflowAsync(item, intent);\n    }\n    telemetry.Tag(route: \"bounded_agent\", intent: intent);\n    return await RunAgentSdkLoopAsync(item, maxTurns: 8, maxInputTokens: 40_000, pinnedModel: \"claude-sonnet-4-5-20250929\");\n}",
+          "typescript": "export async function routeSupportCase(item: SupportCase, telemetry: Telemetry) {\n  const intent = await classifyIntentFast(item.subject, item.body);\n  if ([\"LICENSE_RESET\", \"INVOICE_COPY\", \"SEAT_CHECK\"].includes(intent)) {\n    telemetry.tag({ route: \"deterministic_workflow\", intent });\n    return runFixedAccountWorkflow(item, intent);\n  }\n  telemetry.tag({ route: \"bounded_agent\", intent });\n  return runAgentSdkLoop({\n    item,\n    maxTurns: 8,\n    maxInputTokens: 40_000,\n    pinnedModel: \"claude-sonnet-4-5-20250929\",\n  });\n}"
+        },
+        "notes": [
+          "Telemetry tags (`deterministic_workflow` vs. `bounded_agent`) let you measure cost, latency, and CSAT per cohort.",
+          "Predictable high-frequency intents bypass multi-turn agent overhead completely.",
+          "Complex intents enter an explicitly bounded Agent SDK loop with turn/token ceilings and a pinned model."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Tenant Enterprise Support & Operations Fleet",
+          "title": "Using trace data to optimize a high-cost autonomous claims agent",
+          "context": "A healthcare payer operates an autonomous claims-intake agent costing $1.15 per claim at 24s p95 latency. Production trace aggregation across 100,000 claims shows that 86% of claims follow the exact same deterministic path (`extract_cpt -> verify_eligibility -> check_plan_cap -> write_claim`), while 14% involve coordination-of-benefits anomalies requiring dynamic multi-system lookups.",
+          "question": "Which architectural evolution delivers the best balance of cost, latency, and edge-case resolution quality?",
+          "options": [
+            {
+              "text": "Replace the entire system with a single zero-branch workflow and reject the 14% anomalous claims automatically.",
+              "trace": [
+                { "who": "app", "text": "86% standard claims run fast" },
+                { "who": "system", "text": "14% valid complex claims rejected; member appeals and manual ops surge" }
+              ],
+              "result": "bad",
+              "verdict": "Drops resolution quality on valid complex claims.",
+              "why": "Eliminating agency entirely breaks the 14% cohort that genuinely needs adaptive multi-step investigation."
+            },
+            {
+              "text": "Keep the 100% autonomous agent loop for all claims but swap its model to Haiku with no workflow changes.",
+              "trace": [
+                { "who": "claude", "text": "Haiku runs 5+ turns on standard claims and struggles on 14% complex COB rules" },
+                { "who": "system", "text": "Accuracy drops on complex claims while unnecessary loop turns remain" }
+              ],
+              "result": "bad",
+              "verdict": "Degrades complex accuracy while keeping loop overhead.",
+              "why": "Model swapping alone leaves the 86% fixed cohort paying multi-turn agent overhead and under-serves the complex 14%."
+            },
+            {
+              "text": "Harden the 86% standard path into a deterministic workflow with a fast router, and escalate only the 14% anomalous claims to a bounded agentic investigation path.",
+              "trace": [
+                { "who": "app", "text": "Router sends 86% standard claims through fixed 4-step workflow" },
+                { "who": "claude", "text": "Only 14% COB anomalies enter bounded Agent SDK loop" },
+                { "who": "system", "text": "Fleet cost drops ~70%, p95 latency plunges, complex claim accuracy stays high" }
+              ],
+              "result": "good",
+              "verdict": "Data-driven hybrid workflow + bounded agent.",
+              "why": "Trace data proves 86% of volume is deterministic; hardening that majority path slashes cost and tail latency while preserving agentic adaptability where it earns its keep."
+            },
+            {
+              "text": "Add three more peer subagents to the existing loop so each step has its own autonomous agent.",
+              "trace": [
+                { "who": "app", "text": "Adds 3 inter-agent serialization hops per claim" },
+                { "who": "system", "text": "Cost climbs from $1.15 to $2.40 and p95 latency worsens" }
+              ],
+              "result": "bad",
+              "verdict": "Multiplies overhead on an already predictable path.",
+              "why": "Adding subagents to a fixed sequence increases latency and spend with zero benefit."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Use trace-cohort frequency to harden predictable majority paths into deterministic workflows while reserving bounded agents for genuinely branching cases."
+        },
+        {
+          "scenario": "Autonomous Coding-Agent Software Delivery Fleet",
+          "title": "Selecting the right harness under VPC vs. untrusted-execution constraints",
+          "context": "A platform team is launching two new services: Service A lets external enterprise users upload arbitrary Python/data-science notebooks for an agent to execute, debug, and visualize in isolated workspaces with minimal SRE overhead. Service B runs an internal compliance agent that queries three air-gapped PostgreSQL/gRPC services inside the company's private VPC under strict data-residency and custom IAM hook policies.",
+          "question": "Which harness pairing fits Service A and Service B cleanly?",
+          "options": [
+            {
+              "text": "Run both Service A and Service B directly inside a single shared self-hosted root Docker daemon on the internal VPC.",
+              "trace": [
+                { "who": "tool", "text": "Service A executes untrusted uploaded notebook code inside internal VPC" },
+                { "who": "system", "text": "Container breakout or SSRF exposes internal VPC services" }
+              ],
+              "result": "bad",
+              "verdict": "Exposes private VPC to untrusted user code.",
+              "why": "Executing untrusted external notebooks inside your private VPC creates severe lateral-movement risk unless you build and operate hardened microVM isolation yourself."
+            },
+            {
+              "text": "Use Claude Managed Agents (hosted sandboxed runtime) for Service A, and a self-hosted Claude Agent SDK harness inside the private VPC for Service B.",
+              "trace": [
+                { "who": "app", "text": "Service A delegates untrusted notebook execution to Managed Agents sandboxes" },
+                { "who": "app", "text": "Service B runs self-hosted Agent SDK inside VPC with local PreToolUse IAM hooks" },
+                { "who": "system", "text": "Strong sandbox isolation with low ops for A; direct private VPC residency for B" }
+              ],
+              "result": "good",
+              "verdict": "Matches each harness to its operational boundary.",
+              "why": "Managed Agents provides turnkey container sandboxing and durable sessions for untrusted execution (Service A), while self-hosted Agent SDK keeps Service B close to private VPC systems and custom IAM hooks."
+            },
+            {
+              "text": "Use raw Messages API with no sandbox for Service A (calling `exec()` in the web tier) and Claude Managed Agents for air-gapped Service B.",
+              "trace": [
+                { "who": "system", "text": "Web tier executes arbitrary code; Managed Agents cannot reach air-gapped VPC DBs" }
+              ],
+              "result": "bad",
+              "verdict": "Backwards pairing fails both security and connectivity.",
+              "why": "This places untrusted code directly in the web tier and puts the air-gapped DB workload outside the private VPC."
+            },
+            {
+              "text": "Use browser-side Claude API calls directly from the user's React app for both services so no backend harness is needed.",
+              "trace": [
+                { "who": "system", "text": "Leaks API credentials to browser and cannot access private DBs or sandboxes" }
+              ],
+              "result": "bad",
+              "verdict": "Violates credential security and runtime boundaries.",
+              "why": "API keys and privileged tool/sandbox execution must never live in client-side browser code."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Choose Claude Managed Agents for zero-ops sandboxed execution of untrusted tasks, and self-hosted Agent SDK when private VPC proximity and custom in-network hooks dominate."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What production telemetry signal indicates an autonomous agent should be hardened into a deterministic workflow?",
+          "a": "Cohort trace analysis showing that the vast majority of runs execute the exact same sequence of tools without needing dynamic branching."
+        },
+        {
+          "q": "When should you select a self-hosted Claude Agent SDK harness over Claude Managed Agents?",
+          "a": "When the agent requires direct low-latency access to private VPC microservices/databases, strict local data-residency boundaries, or custom in-network middleware/IAM hooks."
+        },
+        {
+          "q": "Why should platform teams standardize shared harness wrappers and hook libraries across services?",
+          "a": "To ensure every team inherits consistent stop-condition handling, model pinning, OpenTelemetry tracing, budget enforcement, and deterministic security hooks rather than re-inventing buggy agent loops."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "Over 60 days, a production workflow for invoice extraction begins failing on 18% of multi-currency conglomerate PDFs because resolving parent-subsidiary tax rules requires variable follow-up lookups. What is the strongest architectural evolution?",
+          "options": [
+            "Keep the fixed workflow and increase `max_tokens` on every step.",
+            "Keep the deterministic workflow for clean 82% invoices and route only flagged multi-entity exceptions to a bounded agentic path.",
+            "Replace the entire system with an unrestricted 30-turn multi-agent mesh for 100% of invoices.",
+            "Switch all traffic to the Message Batches API to cut costs."
+          ],
+          "answer": 1,
+          "why": "A hybrid router preserves low cost and predictability on the 82% standard cohort while granting adaptive multi-step investigation only to the 18% exception cohort."
+        },
+        {
+          "q": "Four engineering teams in an enterprise are building separate Claude services and each wrote custom `while` loops. Incident reviews show three separate outages from missing `max_tokens` checks and unredacted PII logs. What should the platform team standardize?",
+          "options": [
+            "Require every team to switch to peer-to-peer subagent meshes.",
+            "Publish a blessed internal harness wrapper/Agent SDK standard with shared stop-reason handling, OTel redaction, and reusable `PreToolUse`/`PostToolUse` policy hooks.",
+            "Mandate that all teams use `temperature=0` without hooks.",
+            "Ban tool use across all four teams."
+          ],
+          "answer": 1,
+          "why": "Centralizing loop mechanics, telemetry redaction, and deterministic hooks into a shared platform standard eliminates recurring bespoke loop bugs."
+        },
+        {
+          "q": "A startup wants to launch an AI data-analysis feature where Claude writes and runs Python scripts on user-uploaded CSVs, with stateful multi-turn sessions and zero dedicated container-security ops headcount. Which runtime fits best?",
+          "options": [
+            "Executing `subprocess.run()` on the primary API web server.",
+            "Claude Managed Agents for hosted container sandboxing and managed session lifecycle.",
+            "Client-side browser execution with an admin API key.",
+            "A raw single-turn Message Batches API job."
+          ],
+          "answer": 1,
+          "why": "Claude Managed Agents provides isolated container sandboxing and durable session management without requiring the startup to build and harden its own sandbox fleet."
+        },
+        {
+          "q": "When evaluating whether an experimental workflow-to-agent migration succeeded in production, which metric set gives an accurate picture?",
+          "options": [
+            "Average number of tool calls per turn alone.",
+            "End-to-end task completion rate, human escalation rate, cost per resolved outcome, and p95 latency.",
+            "Total input tokens consumed across staging.",
+            "Prompt character length."
+          ],
+          "answer": 1,
+          "why": "Evaluating cost and latency alongside resolution and escalation rates prevents optimizing token spend at the expense of pushing failures onto human operators."
+        }
+      ]
+    }
+  },
+  {
+    "id": "1.4",
+    "domain": 1,
+    "title": "Context and Memory Architecture",
+    "summary": "Long-running agents degrade long before hitting hard token limits: bloated tool outputs, massive MCP tool catalogs, mid-session prompt mutations that bust prompt caches, and naive summarization that drops exact IDs or numbers all erode accuracy and blow up spend. Production context architecture combines surgical compaction, cache-safe instruction updates, deferred tool discovery, and structured external memory.",
+    "keyPoints": [
+      "Apply **context compaction and editing** proactively (pruning stale tool results, trimming verbose JSON payloads to relevant fields, and summarizing aged turns) before context saturation degrades reasoning.",
+      "Protect **pinned invariants** (`case_facts` block: verified IDs, dollar amounts, constraints, policy flags) outside summarized history so lossy compaction never erases critical numbers.",
+      "Perform **cache-safe instruction changes mid-conversation**: never mutate the static `system` prompt or early prefix mid-session; append dynamic phase directives, retrieved context, or state updates at the **tail** (after the last `cache_control` breakpoint) so prefix cache hits survive.",
+      "Keep **large tool catalogs out of the active context window** using **deferred tool loading / tool-search** patterns (e.g., a lightweight `search_tools` / catalog lookup that injects only the 3–6 needed schemas on demand) rather than loading 50+ MCP schemas on every turn.",
+      "Use **external persistent memory** (files, scratchpads, or scoped key-value/vector stores) with explicit retrieval rather than trying to keep an entire multi-hour workspace inside the prompt."
+    ],
+    "traps": [
+      {
+        "wrong": "Interpolate updated phase instructions or current task state into the top of the `system` prompt on every agent turn.",
+        "why": "Modifying bytes near the start of the request invalidates the entire prompt-cache prefix (`system` + `tools` + early messages), triggering full cache-write/uncached input pricing on every turn."
+      },
+      {
+        "wrong": "Attach all 60 MCP tool schemas from six connected servers to every single API call so Claude always sees every capability.",
+        "why": "Loading 60+ tool schemas consumes tens of thousands of tokens per turn and degrades tool-selection accuracy; defer rarely used tools behind on-demand discovery."
+      },
+      {
+        "wrong": "Run generic free-text summarization over the whole conversation history whenever context reaches 80%, replacing all prior turns with prose.",
+        "why": "Prose summaries routinely round or drop exact order IDs, error codes, timestamps, and constraints; extract structured invariants into a pinned block before compacting."
+      },
+      {
+        "wrong": "Wait until the API returns a context-window overflow 400 error before trimming tool outputs.",
+        "why": "Reasoning quality (lost-in-the-middle and instruction adherence) degrades sharply well before the hard context ceiling; compact proactively on token/turn thresholds."
+      }
+    ],
+    "rule": "Pin immutable facts outside compacted prose, keep static prefixes untouched so caches hold, append dynamic updates at the tail, and load large tool catalogs lazily via tool discovery.",
+    "scenarios": [
+      "Multi-Tenant Enterprise Support & Operations Fleet",
+      "Autonomous Coding-Agent Software Delivery Fleet"
+    ],
+    "examTip": "Look closely at prompt-cache invalidation traps: any mid-conversation state injection belongs at the tail of `messages`, never inside the cached `system` or `tools` prefix.",
+    "study": {
+      "plain": "An agent's context window is expensive working memory, not a landfill. If you cram 60 tool manuals and raw 500-line API dumps into every turn, Claude gets confused and your bill skyrockets. Worse, if you rewrite the opening instructions mid-chat, you throw away your prompt-cache discount. Keep the opening static, trim old tool noise while pinning exact IDs and numbers, and fetch extra tools only when needed.",
+      "analogy": "Like an engineer's workbench: keep your permanent reference manual glued to the back wall (cached prefix), keep a sticky note of exact measurements pinned at eye level (`case_facts`), sweep old cardboard boxes off the table periodically (compaction), and keep specialized tools in a labeled cabinet you open only when a job calls for them (deferred tool discovery).",
+      "diagram": {
+        "type": "flow",
+        "title": "Cache-Safe, Compacted Context Window Layout",
+        "steps": [
+          { "label": "Static Prefix (Cached)", "note": "System prompt + core 4–6 tools + [cache_control]" },
+          { "label": "Pinned Facts + Memory", "note": "Exact IDs, amounts, constraints + scratchpad refs" },
+          { "label": "Compacted History", "note": "Older turns summarized; bloated tool payloads pruned" },
+          { "label": "Dynamic Tail (Uncached)", "note": "Phase directives, on-demand tool schemas, latest user/tool turn" }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Context compaction, tool-result editing, and pinned facts",
+          "body": "**Prune noisy tool outputs and compact aged turns proactively—while keeping exact transactional invariants pinned outside the summary.**\n\nIn multi-turn agents, 70–85% of context growth typically comes from raw `tool_result` payloads (verbose stack traces, full database rows, large DOM/HTML blobs) rather than user messages. Two complementary controls keep context lean:\n\n- **Tool-result editing / clearing**: Once a model has extracted what it needs from a bulky search or log dump two turns ago, replace the raw payload in older history with a compact digest (`[Cleared 42KB log dump; key finding: OOM in worker-3 at 14:02Z]`) or shape responses at the tool boundary before they ever enter context.\n- **Structured compaction with pinned `case_facts`**: Before summarizing turns `1..k`, extract exact IDs, amounts, file paths, and active constraints into a deterministic `case_facts` object maintained by code, so lossy prose summarization never drops a critical account ID or dollar limit."
+        },
+        {
+          "h": "Cache-safe mid-conversation instruction updates",
+          "body": "**Keep `tools` and the leading `system` prompt byte-identical across turns; inject mid-session phase shifts or state updates at the dynamic tail.**\n\nPrompt caching hashes prefixes sequentially from the beginning of the request (`tools` -> `system` -> `messages[0..n]`). A common anti-pattern is updating `system` mid-conversation (e.g., switching `Current phase: PLANNING` to `Current phase: EXECUTION`, or injecting a retrieved memory block into `system`). Changing a single byte in `system` invalidates the entire downstream message cache, forcing full uncached input billing on every turn.\n\nTo stay **cache-safe**, lock your `system` prompt and core tool list behind a `cache_control` breakpoint. Deliver phase transitions, memory recalls, or compacted summaries as **new trailing `user` or `system-reminder` text blocks** at the active end of `messages`, preserving 90%+ cache read hits on the static prefix."
+        },
+        {
+          "h": "Keeping large tool catalogs out of the context window",
+          "body": "**Use deferred tool loading and hierarchical discovery instead of attaching dozens of MCP schemas upfront.**\n\nEnterprise agents often integrate with 40–100+ capabilities across Jira, GitHub, Datadog, Slack, Snowflake, and internal APIs. Sending all schemas on every turn burns 15k–40k tokens per request and causes tool-selection errors among similarly named tools.\n\nInstead, expose a **small core toolset** (4–6 always-needed tools) plus a **`tool_search` / deferred-loading mechanism** (or scoped MCP catalog resource). When a task requires Datadog or Snowflake, Claude queries the catalog by keyword/domain and loads only the 2–4 relevant tool definitions into the tail for that phase—or delegates to a specialized subagent whose `AgentDefinition` holds only that domain's 4 tools."
+        },
+        {
+          "h": "External persistent memory and scratchpad patterns",
+          "body": "**Offload working artifacts and long-horizon notes to external memory stores rather than keeping everything inside the prompt window.**\n\nFor multi-hour investigations or coding sessions, have the agent maintain a structured **scratchpad file or memory store** (`plan.md`, `findings.json`, or a scoped memory service). After completing a discovery phase, the agent writes verified facts and file paths to external memory, clears bulky intermediate tool results, and reloads only the relevant memory slice on subsequent turns or resumed sessions."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Updating the `system` prompt mid-session is harmless because it only changes a few words.",
+          "fact": "Prompt caches match exact prefixes from the start of the payload; changing even one word in `system` or `tools` invalidates the entire cached conversation prefix."
+        },
+        {
+          "myth": "With a 200k+ token window, context compaction is unnecessary until you hit 190k tokens.",
+          "fact": "Latency, token cost, and recall degradation ('lost in the middle') worsen steadily as irrelevant tool noise accumulates; proactive compaction around task-phase boundaries keeps quality sharp and costs low."
+        },
+        {
+          "myth": "The only way Claude can use 80 enterprise tools is to pass all 80 JSON schemas in `tools` on every call.",
+          "fact": "Deferred tool discovery (`tool_search` / on-demand schema loading) and domain-scoped subagents let an agent access 80+ capabilities while keeping active context to a handful of tools."
+        }
+      ],
+      "scenario": {
+        "title": "The cache-busting phase tracker that tripled an agent's bill",
+        "story": "An SRE investigation agent connected to 48 MCP tools across metrics, logs, k8s, and git. To guide multi-step triage, the harness prepended `Current Step: 3/10 | Elapsed: 42s | Active Hypothesis: ...` directly into the `system` prompt before every turn. Even though the team added `cache_control` markers, their billing dashboard showed `cache_read_input_tokens = 0` and `cache_creation_input_tokens` spiking on every turn—while 48 MCP tool schemas alone consumed 18,000 tokens per request.\n\nThe team fixed three things at once: (1) they replaced the 48 upfront MCP tools with 5 core tools plus a `search_mcp_tools` discovery tool (cutting base tool tokens by 85%), (2) they froze `tools` + `system` behind a stable `cache_control` breakpoint and moved the step/hypothesis tracker into a trailing message block at the end of `messages`, and (3) they cleared raw log dumps older than two turns into structured digests. Monthly token cost dropped 74% while diagnostic accuracy improved."
+      },
+      "example": {
+        "title": "Cache-safe compaction with pinned invariants and tail-injected phase state",
+        "lang": "python",
+        "code": "def build_cache_safe_request(static_system: str, core_tools: list, case_facts: dict, turns: list, phase_note: str) -> dict:\n    # 1. Never mutate core_tools or static_system mid-session -> prefix cache stays valid!\n    cached_system = [{\"type\": \"text\", \"text\": static_system, \"cache_control\": {\"type\": \"ephemeral\"}}]\n\n    # 2. Compact older turns if token estimate is high, keeping pinned case_facts intact\n    compacted_turns = compact_old_tool_results(turns, keep_recent=4)\n\n    # 3. Append dynamic facts & phase directives at the TAIL of messages\n    tail_context = (\n        f\"[PINNED_FACTS]: {case_facts}\\n\"\n        f\"[PHASE_DIRECTIVE]: {phase_note}\"\n    )\n    messages = compacted_turns + [{\"role\": \"user\", \"content\": tail_context}]\n    return {\n        \"model\": \"claude-sonnet-4-5-20250929\",\n        \"max_tokens\": 2048,\n        \"system\": cached_system,\n        \"tools\": core_tools,  # e.g., 5 core tools + search_tools\n        \"messages\": messages,\n    }",
+        "variants": {
+          "csharp": "public static object BuildCacheSafeRequest(\n    string staticSystem,\n    List<object> coreTools,\n    Dictionary<string, object> caseFacts,\n    List<object> turns,\n    string phaseNote)\n{\n    var cachedSystem = new[] {\n        new { type = \"text\", text = staticSystem, cache_control = new { type = \"ephemeral\" } }\n    };\n    var compactedTurns = CompactOldToolResults(turns, keepRecent: 4);\n    var tailContext = $\"[PINNED_FACTS]: {System.Text.Json.JsonSerializer.Serialize(caseFacts)}\\n[PHASE_DIRECTIVE]: {phaseNote}\";\n    var messages = compactedTurns.Append(new { role = \"user\", content = tailContext }).ToList();\n    return new {\n        model = \"claude-sonnet-4-5-20250929\",\n        max_tokens = 2048,\n        system = cachedSystem,\n        tools = coreTools,\n        messages\n    };\n}",
+          "typescript": "export function buildCacheSafeRequest(\n  staticSystem: string,\n  coreTools: unknown[],\n  caseFacts: Record<string, unknown>,\n  turns: unknown[],\n  phaseNote: string\n) {\n  const cachedSystem = [{ type: \"text\", text: staticSystem, cache_control: { type: \"ephemeral\" } }];\n  const compactedTurns = compactOldToolResults(turns, { keepRecent: 4 });\n  const tailContext = `[PINNED_FACTS]: ${JSON.stringify(caseFacts)}\\n[PHASE_DIRECTIVE]: ${phaseNote}`;\n  return {\n    model: \"claude-sonnet-4-5-20250929\",\n    max_tokens: 2048,\n    system: cachedSystem,\n    tools: coreTools,\n    messages: [...compactedTurns, { role: \"user\", content: tailContext }],\n  };\n}"
+        },
+        "notes": [
+          "Locking `tools` and `static_system` with `cache_control` keeps the expensive prefix cached across turns.",
+          "Moving `case_facts` and `phase_note` to the tail avoids busting prefix caches when state evolves mid-session.",
+          "`compact_old_tool_results` trims aged verbose payloads while preserving recent turns and pinned invariants."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Tenant Enterprise Support & Operations Fleet",
+          "title": "Fixing cache misses and lost numbers in a long-running triage agent",
+          "context": "A 25-turn financial investigation agent updates `system` on every turn with the current timestamp and running hypothesis list, while running generic prose summarization every 8 turns to keep context under 60k tokens. Telemetry shows 0% prompt cache hits after turn 1, and agents occasionally misstate exact wire transfer amounts from early turns.",
+          "question": "Which combination of context-policy changes fixes both the 0% cache hit rate and the dropped numeric values?",
+          "options": [
+            {
+              "text": "Remove summarization completely and move the timestamp into `tools[0].description`.",
+              "trace": [
+                { "who": "app", "text": "Mutates tools[0].description every turn" },
+                { "who": "system", "text": "Tools sit at prefix start -> 0% cache hits AND context balloons past 180k" }
+              ],
+              "result": "bad",
+              "verdict": "Still busts cache and risks context overflow.",
+              "why": "Mutating tool definitions still invalidates the entire prefix cache, and dropping compaction lets context noise grow unbounded."
+            },
+            {
+              "text": "Freeze `tools` and `system` behind `cache_control`, append timestamps/hypotheses at the tail of `messages`, and pin exact IDs/amounts in a structured `case_facts` block outside compacted history.",
+              "trace": [
+                { "who": "app", "text": "Static system + tools stay byte-identical; phase state appended at tail" },
+                { "who": "system", "text": "Cache read hit rate jumps above 85% on prefix turns" },
+                { "who": "claude", "text": "Reads exact wire amounts from pinned case_facts despite older turns being compacted" }
+              ],
+              "result": "good",
+              "verdict": "Restores cache hits and preserves exact invariants.",
+              "why": "Keeping the prefix immutable preserves prompt caching, tail injection delivers dynamic state safely, and a pinned structured `case_facts` block prevents lossy summarization from dropping numbers."
+            },
+            {
+              "text": "Switch to a larger model with a longer context window so neither caching nor summarization is needed.",
+              "trace": [
+                { "who": "system", "text": "Uncached long-context bills spike 5x and lost-in-the-middle errors persist" }
+              ],
+              "result": "bad",
+              "verdict": "Ignores cost ceiling and attention dilution.",
+              "why": "A larger window does not cure uncached prefix costs or needle-in-a-haystack degradation."
+            },
+            {
+              "text": "Run `cache_control` only on the last user message and overwrite older assistant messages with empty strings.",
+              "trace": [
+                { "who": "app", "text": "Overwriting early messages invalidates prefix cache on every compaction" },
+                { "who": "claude", "text": "Loses coherent conversational continuity" }
+              ],
+              "result": "bad",
+              "verdict": "Breaks prefix stability and narrative context.",
+              "why": "Clearing early messages without pinning structured facts breaks cache prefixes and strips context the model needs."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Protect prefix caches by keeping `tools` and `system` immutable, inject changing state at the message tail, and pin numeric/ID invariants outside lossy summaries."
+        },
+        {
+          "scenario": "Autonomous Coding-Agent Software Delivery Fleet",
+          "title": "Scaling an agent across 75 internal MCP tools without context bloat",
+          "context": "An internal developer agent integrates 75 MCP tools across CI, feature flags, cloud storage, observability, and ticketing. Passing all 75 tool schemas consumes 26,000 input tokens on every turn—even on simple tasks—and causes Claude to frequently pick `legacy_search_logs` instead of `otel_trace_query`.",
+          "question": "Which tool-use context architecture solves both the 26k-token schema tax and the tool-selection confusion?",
+          "options": [
+            {
+              "text": "Keep all 75 schemas in `tools`, but shorten every tool description to 5 words so they use fewer tokens.",
+              "trace": [
+                { "who": "claude", "text": "5-word descriptions remove parameter edge cases and boundaries" },
+                { "who": "system", "text": "Tool misrouting rate doubles even though tokens dropped slightly" }
+              ],
+              "result": "bad",
+              "verdict": "Worsens tool selection accuracy.",
+              "why": "Stripping tool descriptions removes the boundary cues Claude relies on to distinguish overlapping tools."
+            },
+            {
+              "text": "Replace all 75 typed tools with one generic `run_bash(cmd)` tool so only one schema exists.",
+              "trace": [
+                { "who": "claude", "text": "Guesses CLI flags and API endpoints; bypasses typed schema validation" },
+                { "who": "system", "text": "Security surface widens and command errors increase" }
+              ],
+              "result": "bad",
+              "verdict": "Breaks least privilege and typed contracts.",
+              "why": "Collapsing structured APIs into raw shell access weakens input validation, auditability, and permission boundaries."
+            },
+            {
+              "text": "Load only 4–6 core tools upfront plus a deferred `tool_search` discovery tool (or domain-scoped subagents), injecting specialized schemas on demand only when needed.",
+              "trace": [
+                { "who": "claude", "text": "Calls tool_search(query='opentelemetry trace') when needed" },
+                { "who": "tool", "text": "Returns 2 relevant rich schemas (`otel_trace_query`, `otel_span_get`)" },
+                { "who": "system", "text": "Base tool overhead drops by 85% and tool accuracy rises" }
+              ],
+              "result": "good",
+              "verdict": "Keeps catalog out of base context with rich schemas on demand.",
+              "why": "Deferred tool discovery keeps the active context lean while preserving full, descriptive schemas for whichever specialized tools the task actually requires."
+            },
+            {
+              "text": "Move all 75 tool JSON schemas out of `tools` and paste them into the `user` message as plain markdown.",
+              "trace": [
+                { "who": "system", "text": "Same 26,000 tokens still consumed every turn, without native tool_use schema enforcement" }
+              ],
+              "result": "bad",
+              "verdict": "Saves zero tokens and loses native schema enforcement.",
+              "why": "Moving schemas into markdown text consumes just as many tokens while losing structured `tool_use` validation."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Keep large tool catalogs out of the base prompt using deferred tool discovery (`tool_search`) or scoped subagents so active context holds only relevant, well-described tools."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why does injecting dynamic session state into the `system` prompt hurt cost and latency in a multi-turn agent?",
+          "a": "Prompt caching matches prefixes sequentially starting from `tools` and `system`; changing bytes in `system` invalidates the cached prefix for the entire turn, forcing uncached input token processing."
+        },
+        {
+          "q": "How do you prevent context compaction from erasing exact order numbers, dollar amounts, or constraints?",
+          "a": "Extract and maintain immutable transactional invariants in a structured `case_facts` block kept outside the summarized prose history."
+        },
+        {
+          "q": "What are two production patterns for keeping a 60+ tool MCP catalog out of every turn's context window?",
+          "a": "Use deferred tool loading (`tool_search` / on-demand schema discovery) so only needed schemas load dynamically, or partition tools across specialized subagents with 3–6 scoped tools each."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An agent needs to shift from a `research` phase to an `implementation` phase at turn 12 without busting the cached `tools` + `system` + early-history prefix. Where should the harness inject the phase transition directive?",
+          "options": [
+            "Overwrite a placeholder inside `system[0].text`.",
+            "Append the phase directive as a structured block at the tail of the `messages` array.",
+            "Reorder the `tools` array to put implementation tools first.",
+            "Clear `cache_control` markers and start a fresh uncached call."
+          ],
+          "answer": 1,
+          "why": "Appending the phase change at the tail of `messages` leaves the leading `tools` + `system` + prior prefix intact, preserving cache-read hits."
+        },
+        {
+          "q": "Which payload category typically dominates context growth in multi-turn coding and SRE agents, and should be targeted first by compaction?",
+          "options": [
+            "Short user follow-up prompts.",
+            "Accumulated raw `tool_result` outputs (stack traces, full file reads, verbose API JSON).",
+            "The model's `stop_reason` metadata field.",
+            "System prompt whitespace."
+          ],
+          "answer": 1,
+          "why": "Verbose `tool_result` payloads often account for the vast majority of tokens across turns; shaping responses upfront and clearing/summarizing aged tool outputs delivers immediate savings."
+        },
+        {
+          "q": "After adding automatic prose summarization at turn 10, a claims agent begins misquoting the customer's exact deductible ($1,250 becomes 'around $1,000'). What is the best fix?",
+          "options": [
+            "Maintain a code-extracted `case_facts` JSON block for exact IDs, amounts, and dates outside the summarized history.",
+            "Increase summarization frequency to every 3 turns.",
+            "Disable `tool_use` and ask Claude to memorize all numbers.",
+            "Increase `temperature` to 0.7 during summarization."
+          ],
+          "answer": 0,
+          "why": "Prose summarization tends to round or omit exact figures; pinning structured transactional facts outside summarized history guarantees precision."
+        },
+        {
+          "q": "A platform connects 90 internal MCP tools to an enterprise assistant. Users see slow responses and frequent wrong-tool calls. Which architectural change directly addresses both issues?",
+          "options": [
+            "Merge all 90 descriptions into one giant system prompt paragraph.",
+            "Implement deferred tool discovery (`tool_search`) with a small core toolset so specialized schemas load only when matched to the task.",
+            "Set `tool_choice: \"any\"` on all 90 tools.",
+            "Double `max_tokens` so Claude has more room to recover from wrong tool calls."
+          ],
+          "answer": 1,
+          "why": "Keeping only core tools + on-demand discovery removes tens of thousands of schema tokens per turn and reduces distractor confusion among 90 overlapping tools."
+        }
+      ]
+    }
+  }
+]

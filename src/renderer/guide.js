@@ -40,7 +40,7 @@ function matchTrap(lesson, chosenText) {
 }
 
 const chosenText = (item, rec) => (item && rec && rec.selected ? rec.selected.map((l) => item.options[l]).filter(Boolean).join(' ') : '');
-const itemFor = (rec) => (rec && rec.bankId ? bank.items.find((it) => it.id === rec.bankId) : null);
+const itemFor = (rec) => (rec && rec.bankId ? (typeof findOfflineItem === 'function' ? findOfflineItem(rec.bankId) : bank.items.find((it) => it.id === rec.bankId)) : null);
 
 function lessonStatus(id) {
   const s = taskStats()[id];
@@ -63,7 +63,7 @@ function studyGuideHTML(task, item, rec) {
 }
 
 function addStudyGuide(rec) {
-  if (!rec || rec.isCorrect || !isTask(rec.task_statement) || (architect() && !learn.lessons.length)) return; // other exams: the task page has the official outline
+  if (!rec || rec.isCorrect || !isTask(rec.task_statement) || !learn.lessons.length) return;
   const el = document.createElement('div');
   el.innerHTML = studyGuideHTML(rec.task_statement, itemFor(rec), rec);
   $('#log').appendChild(el.firstElementChild);

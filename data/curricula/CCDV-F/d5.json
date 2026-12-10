@@ -1,0 +1,871 @@
+[
+  {
+    "id": "5.1",
+    "domain": 5,
+    "title": "Generation mechanics and model options",
+    "summary": "Controlling Claude's accuracy, latency, and determinism starts with how requests are tokenized, budgeted inside the context window, and sampled. Engineers must balance temperature and sampling parameters against reproducibility needs, use adaptive thinking with `effort` levels to match reasoning depth to task difficulty, and budget `max_tokens` high enough to cover both internal thinking and the visible answer.",
+    "keyPoints": [
+      "Tokens are subword units where code, JSON, and dense formatting consume more tokens per character than plain English; the context window must fit `system`, `tools`, `messages`, thinking tokens, and the `max_tokens` output reservation combined.",
+      "Setting `temperature=0` minimizes randomness for classification, extraction, and evaluation, though distributed floating-point batching means near-determinism rather than bitwise hardware guarantees.",
+      "Adaptive thinking (`thinking: {\"type\": \"adaptive\"}`) lets Claude dynamically scale reasoning depth per prompt instead of wasting a fixed `budget_tokens` on simple queries.",
+      "The `effort` parameter (`low`, `medium`, `high`, `max` via `output_config`) trades reasoning tokens and latency for accuracy—use `low` for fast routing/tagging and reserve `high`/`max` for complex synthesis or debugging.",
+      "Thinking tokens count toward `max_tokens` and bill as output tokens; setting `max_tokens` too low alongside `high` effort causes `stop_reason: \"max_tokens\"` truncation before the final answer completes."
+    ],
+    "traps": [
+      {
+        "wrong": "Assume `max_tokens` only limits the visible user-facing answer, separate from extended or adaptive thinking.",
+        "why": "Thinking tokens consume part of the `max_tokens` budget; setting `max_tokens: 500` with `effort: \"high\"` can burn the entire budget reasoning and return a truncated or empty visible reply."
+      },
+      {
+        "wrong": "Set `effort: \"max\"` globally across every endpoint to maximize product quality.",
+        "why": "Maximum effort adds significant latency and output-token cost even on trivial lookups; match effort per workload or let adaptive thinking scale dynamically."
+      },
+      {
+        "wrong": "Assume `temperature=0` guarantees identical token-for-token responses across every hardware cluster and retry.",
+        "why": "`temperature=0` removes sampling randomness, but minor floating-point variations in inference batching can still cause rare tie-break differences; still validate outputs structurally."
+      },
+      {
+        "wrong": "Measure context capacity by counting only `messages` text length and ignoring tool definitions and `max_tokens`.",
+        "why": "System prompts, JSON tool schemas, retrieved documents, conversation history, and the `max_tokens` reservation all share one fixed context window—exceeding it triggers `invalid_request_error`."
+      }
+    ],
+    "rule": "Fit `system + tools + history + max_tokens` inside the context window, use `temperature=0` for deterministic tasks, and pair adaptive thinking with workload-matched `effort` and sufficient `max_tokens`.",
+    "scenarios": [
+      "High-Speed Triage vs Deep Root-Cause Analysis",
+      "Context Window Budgeting in Multi-Document Pipelines",
+      "Deterministic Extraction Configuration"
+    ],
+    "examTip": "When an exam item describes sudden `max_tokens` cutoffs after enabling thinking, high latency on simple classification, or `400` context-length errors despite short prompts, check how `max_tokens`, `effort`, tool schemas, and `system` share the window.",
+    "study": {
+      "plain": "Before Claude writes a word, everything in your request—system instructions, tool schemas, chat history, documents, plus space reserved for its answer and internal thinking—must fit inside one shared context bucket. You can also turn two dials: `temperature` controls how predictable word choices are, and adaptive thinking with `effort` controls how hard Claude pauses to reason before answering.",
+      "analogy": "Think of a timed exam with one desk: all reference sheets (`system`, `tools`, `messages`) and your scratch paper plus final essay (`thinking` + `max_tokens`) must fit on that desk at once. Adaptive thinking with `effort` decides whether a multiple-choice question gets a two-second glance (`low`) or ten minutes of scratchpad work (`high`).",
+      "diagram": {
+        "type": "hub",
+        "title": "Core generation control levers in the Messages API",
+        "center": {
+          "label": "Messages API Request",
+          "note": "Shared context window & output budget"
+        },
+        "spokes": [
+          {
+            "label": "Context window budget",
+            "note": "system + tools + messages + max_tokens <= limit",
+            "kind": "step"
+          },
+          {
+            "label": "Sampling (temperature / top_p)",
+            "note": "0 for deterministic tasks; disabled/constrained with thinking",
+            "kind": "decision"
+          },
+          {
+            "label": "Adaptive thinking",
+            "note": "thinking: {type: \"adaptive\"} scales reasoning per query",
+            "kind": "good"
+          },
+          {
+            "label": "Effort levels",
+            "note": "low / medium / high / max via output_config",
+            "kind": "good"
+          },
+          {
+            "label": "stop_reason signals",
+            "note": "end_turn vs max_tokens vs tool_use vs refusal",
+            "kind": "tool"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Tokens and the shared context window",
+          "body": "**Every token of `system`, `tools`, `messages`, thinking, and `max_tokens` competes for the same fixed context window.**\n\nTokens are subword chunks rather than whole words—dense JSON schemas, TypeScript code, and UUIDs tokenize into significantly more tokens per character than conversational prose.\n\nWhen sizing a request, verify that:\n`input_tokens (system + tool definitions + conversation + files) + max_tokens <= model_context_window`\n\nIf the combined total exceeds the limit, the API rejects the call with an `invalid_request_error` rather than silently trimming your prompt. Measure token counts with the token-counting endpoint or `usage` telemetry before batching large document sets."
+        },
+        {
+          "h": "Sampling, temperature, and non-determinism",
+          "body": "**Use `temperature=0` when consistency matters, while recognizing that structural validation—not sampling alone—guarantees reliable downstream behavior.**\n\nAt each decoding step, `temperature` scales the probability distribution over next tokens (`0` picks the highest-probability token; values closer to `1` increase creative variety), while `top_p` restricts sampling to the smallest nucleus of cumulative probability.\n\nTwo practical rules govern production configs:\n- Keep `temperature=0` for data extraction, classification, SQL generation, and LLM-as-judge evaluations.\n- Do not rely on `temperature=0` alone for strict JSON syntax—parallel floating-point execution means rare near-ties can still vary, and when thinking modes are enabled, custom sampling overrides are restricted; pair low variance with strict schemas."
+        },
+        {
+          "h": "Adaptive thinking and effort levels",
+          "body": "**Adaptive thinking paired with `output_config.effort` dynamically scales reasoning depth to prompt complexity instead of forcing a fixed token spend on every call.**\n\nFixed thinking budgets (`budget_tokens`) force simple questions to carry heavy reasoning overhead or starve complex ones. With **adaptive thinking** (`thinking: {\"type\": \"adaptive\"}`), Claude evaluates problem difficulty and skips deep scratchpad reasoning when a request is straightforward.\n\nTune `output_config: {\"effort\": \"...\"}` to your latency and intelligence budget:\n- **`low`**: Fastest responses and minimal thinking tokens—ideal for intent routing, simple lookups, and formatting.\n- **`medium`**: Balanced default for everyday coding, tool workflows, and support resolution.\n- **`high` / `max`**: Deep multi-step deduction for ambiguous debugging, architecture tradeoffs, and hard research—always paired with a generous `max_tokens` ceiling so thinking never starves the final output."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Tool definitions in `tools` do not count toward input tokens or the context window.",
+          "fact": "Every tool name, description, and JSON Schema parameter is serialized into the prompt prefix, consuming both context-window space and billed input tokens."
+        },
+        {
+          "myth": "Setting `max_tokens=1024` guarantees up to 1,024 tokens of final text even when `effort` is `\"high\"`.",
+          "fact": "Thinking tokens share `max_tokens`; if high-effort reasoning uses 950 tokens, only 74 tokens remain before `stop_reason` hits `\"max_tokens\"`."
+        },
+        {
+          "myth": "`temperature=0` turns Claude into a mathematically deterministic pure function across all API calls.",
+          "fact": "`temperature=0` minimizes variance, but minor tie-break differences from distributed inference batching can still appear; combine with schemas and regression tests."
+        }
+      ],
+      "scenario": {
+        "title": "Why a 1-word router took 3 seconds and returned empty JSON",
+        "story": "A SaaS platform added a pre-flight triage call to classify incoming webhooks into five categories (`billing`, `auth`, `outage`, `feature`, `spam`). Hoping for maximum accuracy, the developer copied the main agent's config: `thinking: {\"type\": \"adaptive\"}`, `output_config: {\"effort\": \"high\"}`, and tightened `max_tokens=250` because the category label was only one word.\n\nIn staging, latency spiked to 2.9 seconds per webhook and 14% of responses came back with `stop_reason: \"max_tokens\"` and an empty `text` block. Tracing the responses showed that `\"high\"` effort caused Claude to spend 240+ tokens debating subtle edge cases inside its internal thinking block, exhausting `max_tokens=250` before emitting the classification JSON.\n\nSwitching the triage endpoint to `effort: \"low\"` (with a compact schema and `max_tokens=512` headroom) dropped p95 latency from 2.9s to 290ms and eliminated truncations completely, while reserving `\"high\"` effort and `max_tokens=8192` exclusively for escalated root-cause investigations."
+      },
+      "example": {
+        "title": "Workload-matched effort and headroom with adaptive thinking",
+        "lang": "python",
+        "code": "import anthropic\n\nclient = anthropic.Anthropic()\n\ndef classify_ticket(text: str) -> str:\n    # Fast path: low effort, compact budget for straightforward routing\n    resp = client.messages.create(\n        model=\"claude-sonnet-4-6\",\n        max_tokens=512,\n        thinking={\"type\": \"adaptive\"},\n        output_config={\"effort\": \"low\"},\n        messages=[{\"role\": \"user\", \"content\": f\"Classify as billing|auth|bug: {text}\"}],\n    )\n    return next(b.text for b in resp.content if b.type == \"text\")\n\ndef debug_incident(logs: str) -> str:\n    # Deep path: high effort + large max_tokens so thinking never starves output\n    resp = client.messages.create(\n        model=\"claude-sonnet-4-6\",\n        max_tokens=16000,\n        thinking={\"type\": \"adaptive\"},\n        output_config={\"effort\": \"high\"},\n        messages=[{\"role\": \"user\", \"content\": f\"Diagnose root cause:\\n{logs}\"}],\n    )\n    if resp.stop_reason == \"max_tokens\":\n        raise RuntimeError(\"Output truncated; raise max_tokens or summarize logs\")\n    return next(b.text for b in resp.content if b.type == \"text\")",
+        "variants": {
+          "csharp": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nasync Task<string> ClassifyTicketAsync(string text)\n{\n    var resp = await client.Messages.Create(new MessageCreateParams\n    {\n        Model = \"claude-sonnet-4-6\",\n        MaxTokens = 512,\n        Thinking = new ThinkingConfigAdaptive(),\n        OutputConfig = new OutputConfig { Effort = Effort.Low },\n        Messages = [new() { Role = Role.User, Content = $\"Classify as billing|auth|bug: {text}\" }]\n    });\n    return resp.Content.Select(b => b.TryPickText(out var t) ? t.Text : \"\").First(s => s.Length > 0);\n}\n\nasync Task<string> DebugIncidentAsync(string logs)\n{\n    var resp = await client.Messages.Create(new MessageCreateParams\n    {\n        Model = \"claude-sonnet-4-6\",\n        MaxTokens = 16000,\n        Thinking = new ThinkingConfigAdaptive(),\n        OutputConfig = new OutputConfig { Effort = Effort.High },\n        Messages = [new() { Role = Role.User, Content = $\"Diagnose root cause:\\n{logs}\" }]\n    });\n    if (resp.StopReason == \"max_tokens\") throw new Exception(\"Output truncated\");\n    return resp.Content.Select(b => b.TryPickText(out var t) ? t.Text : \"\").First(s => s.Length > 0);\n}",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\n\nconst client = new Anthropic();\n\nasync function classifyTicket(text: string): Promise<string> {\n  const resp = await client.messages.create({\n    model: \"claude-sonnet-4-6\",\n    max_tokens: 512,\n    thinking: { type: \"adaptive\" },\n    output_config: { effort: \"low\" },\n    messages: [{ role: \"user\", content: `Classify as billing|auth|bug: ${text}` }],\n  });\n  return resp.content.find((b): b is Anthropic.TextBlock => b.type === \"text\")!.text;\n}\n\nasync function debugIncident(logs: string): Promise<string> {\n  const resp = await client.messages.create({\n    model: \"claude-sonnet-4-6\",\n    max_tokens: 16000,\n    thinking: { type: \"adaptive\" },\n    output_config: { effort: \"high\" },\n    messages: [{ role: \"user\", content: `Diagnose root cause:\\n${logs}` }],\n  });\n  if (resp.stop_reason === \"max_tokens\") throw new Error(\"Output truncated\");\n  return resp.content.find((b): b is Anthropic.TextBlock => b.type === \"text\")!.text;\n}"
+        },
+        "notes": [
+          "`effort: \"low\"` keeps fast classification calls snappy without excessive internal reasoning.",
+          "Deep debugging pairs `effort: \"high\"` with `max_tokens=16000` so reasoning tokens leave ample room for the full diagnosis.",
+          "Checking `stop_reason == \"max_tokens\"` catches budget exhaustion instead of treating partial text as complete."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "High-Speed Triage vs Deep Root-Cause Analysis",
+          "title": "Simple intent router times out and returns truncated JSON",
+          "context": "A live chat router uses adaptive thinking with `output_config: {\"effort\": \"high\"}` and `max_tokens=300` to emit a small JSON routing object (`{\"queue\": \"billing\"}`). P95 latency is 3.1 seconds (missing the 500ms SLA), and 12% of calls return `stop_reason: \"max_tokens\"` with incomplete JSON.",
+          "question": "Which configuration change resolves both the latency violation and the truncation?",
+          "options": [
+            {
+              "text": "Keep `effort: \"high\"` and increase `max_tokens` to 4096 so JSON never truncates.",
+              "trace": [
+                { "who": "app", "text": "Sends `effort: \"high\"`, `max_tokens: 4096` for simple routing." },
+                { "who": "claude", "text": "JSON completes, but p95 latency climbs to 3.6s due to deep reasoning." },
+                { "who": "system", "text": "500ms SLA still violated." }
+              ],
+              "result": "bad",
+              "verdict": "Fixes truncation but worsens the latency violation.",
+              "why": "Raising `max_tokens` does not stop `effort: \"high\"` from spending seconds on unnecessary reasoning."
+            },
+            {
+              "text": "Set `temperature=0` while leaving `effort: \"high\"` and `max_tokens=300` unchanged.",
+              "trace": [
+                { "who": "app", "text": "Requests `temperature=0` with adaptive thinking." },
+                { "who": "system", "text": "API rejects incompatible sampling override or `max_tokens=300` still truncates." }
+              ],
+              "result": "bad",
+              "verdict": "Does not reduce thinking budget or fix truncation.",
+              "why": "`temperature` does not control thinking token consumption, and custom temperature overrides are incompatible with thinking."
+            },
+            {
+              "text": "Lower `output_config.effort` to `\"low\"` (or disable thinking for simple routing) with strict schema output and `max_tokens=512` headroom.",
+              "lang": "python",
+              "code": "resp = client.messages.create(\n    model=\"claude-sonnet-4-6\",\n    max_tokens=512,\n    thinking={\"type\": \"adaptive\"},\n    output_config={\"effort\": \"low\"},\n    tools=[ROUTE_TOOL],\n    tool_choice={\"type\": \"tool\", \"name\": \"route_ticket\"},\n    messages=messages,\n)",
+              "variants": {
+                "csharp": "var resp = await client.Messages.Create(new MessageCreateParams {\n    Model = \"claude-sonnet-4-6\", MaxTokens = 512,\n    Thinking = new ThinkingConfigAdaptive(),\n    OutputConfig = new OutputConfig { Effort = Effort.Low },\n    Tools = [routeTool], ToolChoice = new ToolChoiceTool { Name = \"route_ticket\" }, Messages = messages\n});",
+                "typescript": "const resp = await client.messages.create({\n  model: \"claude-sonnet-4-6\", max_tokens: 512,\n  thinking: { type: \"adaptive\" }, output_config: { effort: \"low\" },\n  tools: [ROUTE_TOOL], tool_choice: { type: \"tool\", name: \"route_ticket\" }, messages,\n});"
+              },
+              "trace": [
+                { "who": "app", "text": "Routes with `effort: \"low\"`, `max_tokens: 512`, and forced schema tool." },
+                { "who": "claude", "text": "Minimal thinking; emits valid `route_ticket` JSON in 260ms." },
+                { "who": "system", "text": "Meets 500ms p95 SLA with zero `max_tokens` cutoffs." }
+              ],
+              "result": "good",
+              "verdict": "Matches effort to task simplicity and leaves safe token headroom.",
+              "why": "`effort: \"low\"` slashes reasoning latency on straightforward routing while `max_tokens=512` + structured tool schema prevents truncation and syntax errors."
+            },
+            {
+              "text": "Switch to streaming (`stream=True`) while keeping `effort: \"high\"` and `max_tokens=300`.",
+              "trace": [
+                { "who": "app", "text": "Streams thinking + partial output." },
+                { "who": "claude", "text": "Still hits `max_tokens=300` mid-JSON and still takes ~3s." }
+              ],
+              "result": "bad",
+              "verdict": "Streaming improves TTFT perception, not total thinking time or budget.",
+              "why": "Streaming does not reduce total reasoning tokens or expand `max_tokens=300`."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Match `effort` to task difficulty and budget `max_tokens` above combined thinking + output needs."
+        },
+        {
+          "scenario": "Context Window Budgeting in Multi-Document Pipelines",
+          "title": "Large contract batches fail with invalid_request_error",
+          "context": "A contract reviewer uses a 200K-token context model and sets `max_tokens=20000`. It passes 25 tool definitions (9,000 tokens), a system prompt (3,000 tokens), and attaches full OCR text from uploaded PDFs. Whenever a PDF exceeds ~170,000 tokens, the Messages API throws a `400 invalid_request_error`.",
+          "question": "Why does the API fail at ~170K PDF tokens, and how should the pipeline handle larger contracts?",
+          "options": [
+            {
+              "text": "Retry with exponential backoff because 170K tokens triggers transient rate-limit throttling.",
+              "trace": [
+                { "who": "app", "text": "Retries the identical 202K-token request 4 times." },
+                { "who": "system", "text": "Every retry returns `400 invalid_request_error` immediately; non-retryable failure." }
+              ],
+              "result": "bad",
+              "verdict": "`400 invalid_request_error` is deterministic, not a rate limit.",
+              "why": "Context overflow is a client input defect; retrying identical payloads always fails."
+            },
+            {
+              "text": "Count input tokens (`system + tools + document`) plus `max_tokens` against the 200K ceiling up front, and chunk/retrieve relevant sections or reduce `tools` when the sum approaches the limit.",
+              "trace": [
+                { "who": "app", "text": "Pre-checks `count_tokens(system, tools, doc) + max_tokens` before calling." },
+                { "who": "tool", "text": "170K PDF + 12K system/tools + 20K `max_tokens` = 202K > 200K detected." },
+                { "who": "app", "text": "Chunks large PDF by section and runs focused per-section passes within budget." },
+                { "who": "system", "text": "Zero `400` context-overflow errors across all contract sizes." }
+              ],
+              "result": "good",
+              "verdict": "Accounts for all window consumers and chunks safely.",
+              "why": "`system`, `tools`, `messages`, and `max_tokens` all share the 200K window (`170K + 12K + 20K = 202K`); pre-counting and chunking eliminates overflow cleanly."
+            },
+            {
+              "text": "Lower `temperature` to `0` so the model uses fewer context tokens during generation.",
+              "trace": [
+                { "who": "app", "text": "Sends same 202K total with `temperature=0`." },
+                { "who": "system", "text": "`400 invalid_request_error` persists unchanged." }
+              ],
+              "result": "bad",
+              "verdict": "`temperature` has no effect on context-window size.",
+              "why": "Sampling temperature does not shrink input tokens or `max_tokens` reservations."
+            },
+            {
+              "text": "Remove the `tools` array from the request and paste tool names casually in one sentence.",
+              "trace": [
+                { "who": "app", "text": "Removes structured tool schemas." },
+                { "who": "system", "text": "Breaks tool calling, and a 185K PDF + 20K `max_tokens` still overflows 200K." }
+              ],
+              "result": "bad",
+              "verdict": "Breaks tool execution without solving large PDF overflow.",
+              "why": "Even without tools, unchunked PDFs plus `max_tokens` still breach the window."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Always budget `system + tools + messages + max_tokens` together against the context window and chunk or retrieve when documents exceed headroom."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why can a request with 175K tokens of user text fail on a 200K context-window model when `max_tokens` is set to 30,000?",
+          "a": "Because `175K + 30K = 205K` exceeds 200K before even adding `system` prompt and `tools` tokens—`max_tokens` is reserved inside the same window."
+        },
+        {
+          "q": "How does adaptive thinking differ from setting a large fixed `budget_tokens`?",
+          "a": "Adaptive thinking dynamically adjusts reasoning depth per prompt so simple queries avoid wasting tokens and latency, while `output_config.effort` guides overall depth."
+        },
+        {
+          "q": "What happens when `effort: \"high\"` is combined with a tight `max_tokens=200`?",
+          "a": "Thinking tokens consume the `max_tokens` budget, causing `stop_reason: \"max_tokens\"` truncation before the visible answer is finished."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An application sends 10,000 tokens of system instructions and tool definitions plus a 178,000-token transcript to a 200,000-token context window model with `max_tokens=16000`. What happens?",
+          "options": [
+            "The API automatically trims the oldest 4,000 tokens of the transcript and succeeds",
+            "The API reduces `max_tokens` silently to 12,000 and warns in `stop_reason`",
+            "The API lowers `effort` to `\"low\"` to fit inside the 200,000-token limit",
+            "The API rejects the request with an `invalid_request_error` because input + `max_tokens` (204,000) exceeds 200,000"
+          ],
+          "answer": 3,
+          "why": "Input tokens (`10K + 178K = 188K`) plus `max_tokens` (`16K`) equals `204K`, exceeding the 200K window; the API raises `invalid_request_error` rather than silently dropping user data."
+        },
+        {
+          "q": "You are building a deterministic JSON extraction endpoint (no thinking enabled) and notice occasional label variations on identical inputs. Which parameter setting minimizes sampling randomness?",
+          "options": [
+            "`temperature=0` paired with a strict `tool_use` JSON schema",
+            "`temperature=1.0` with `top_p=0.95`",
+            "`effort: \"max\"` with `max_tokens=256`",
+            "Setting `stop_sequences=[\"}\"]` without a schema"
+          ],
+          "answer": 0,
+          "why": "`temperature=0` picks the highest-probability token at each step to minimize variance, and pairing it with a strict JSON schema eliminates structural drift."
+        },
+        {
+          "q": "After enabling `thinking: {\"type\": \"adaptive\"}` with `output_config: {\"effort\": \"high\"}` on a code-review API call, you see several responses returning `stop_reason: \"max_tokens\"` with only partial feedback. What explains this?",
+          "options": [
+            "Adaptive thinking disables `stop_reason: \"end_turn\"`",
+            "Thinking tokens share the `max_tokens` budget, leaving too little room for the visible review",
+            "High effort automatically halves the model's context window",
+            "The `tools` parameter cannot be passed alongside `output_config`"
+          ],
+          "answer": 1,
+          "why": "Reasoning tokens produced during thinking count toward `max_tokens`; when `max_tokens` is too small for high-effort reasoning plus the answer, generation hits `max_tokens` prematurely."
+        },
+        {
+          "q": "Which `output_config.effort` setting is best suited for a high-throughput, latency-sensitive spam filter that returns a single boolean classification?",
+          "options": [
+            "`max`",
+            "`high`",
+            "`low`",
+            "`medium` with `max_tokens=32000`"
+          ],
+          "answer": 2,
+          "why": "`low` effort minimizes unnecessary thinking tokens and latency for straightforward classification tasks."
+        }
+      ]
+    }
+  },
+  {
+    "id": "5.2",
+    "domain": 5,
+    "title": "Model tier selection and release planning",
+    "summary": "Shipping reliable Claude systems within latency and budget ceilings requires matching each workflow step to the right model tier—Haiku for speed and volume, Sonnet for balanced production reasoning and coding, and Opus for frontier complexity—rather than defaulting to one model everywhere. Just as importantly, production stability depends on pinning explicit model snapshots and gating upgrades behind regression evaluations.",
+    "keyPoints": [
+      "Evaluate Haiku, Sonnet, and Opus against your workload's binding constraint—whether that is time-to-first-token/p95 latency, per-request cost ceiling, or deep multi-step reasoning accuracy.",
+      "Decompose multi-step pipelines across tiers: use Haiku for fast routing, filtering, and subagent file scanning; Sonnet for core coding, customer support, and tool orchestration; and Opus selectively for high-stakes synthesis or escalated edge cases.",
+      "Always pin explicit dated model snapshot IDs in production configuration; unpinned rolling aliases can silently shift verbosity, tool-calling habits, or refusal boundaries.",
+      "Treat model upgrades like code releases: run your stratified golden set, schema/tool assertions, and calibrated LLM-as-judge suite against the candidate snapshot before cutover.",
+      "Watch for cross-release behavior drift (such as output length changes, stricter schema adherence, or altered effort defaults) and deploy via shadow or canary traffic with segmented monitoring."
+    ],
+    "traps": [
+      {
+        "wrong": "Use Opus for every API call in the application 'just to be safe on quality'.",
+        "why": "Running Opus on simple classification, extraction, or subagent grep-triage blows latency SLAs and multiplies cost with no quality gain over Haiku or Sonnet."
+      },
+      {
+        "wrong": "Point production services at an unpinned `*-latest` alias so you get model improvements automatically.",
+        "why": "Silent model swaps can change output length, tool-calling aggressiveness, or prompt sensitivity overnight without passing your regression evals."
+      },
+      {
+        "wrong": "Upgrade a production model snapshot after checking only that unit tests compile and 5 manual test prompts 'look good'.",
+        "why": "Spot checks miss subtle regressions in edge-case refusal rates, schema compliance, or specific customer segments; only a stratified regression eval catches them."
+      },
+      {
+        "wrong": "Pick Haiku for an ambiguous multi-document legal synthesis task solely because it has the lowest per-token price, then try to patch quality errors with longer prompts.",
+        "why": "When complex reasoning is the binding constraint, stuffing massive prompts into the smallest tier degrades accuracy and increases retry/escalation costs; upgrade the tier on that step."
+      }
+    ],
+    "rule": "Route simple/high-volume steps to Haiku, balanced agentic work to Sonnet, and hard escalations to Opus; pin explicit snapshots and gate every upgrade with regression evals.",
+    "scenarios": [
+      "Multi-Tier Pipeline Routing Under Latency SLOs",
+      "Safe Model Snapshot Upgrade & Release Planning",
+      "Escalation Tiering in Enterprise Workflows"
+    ],
+    "examTip": "Exam questions on model selection almost always give a binding constraint (e.g., 500ms TTFT, 10x cost cut, or complex synthesis failure) plus a multi-step pipeline—look for tiered routing by subtask complexity and explicit snapshot pinning with regression evals.",
+    "study": {
+      "plain": "Using the largest Claude model for every simple task is like hiring a principal architect to sort incoming mail—expensive and slow. Good teams split the work: fast, low-cost Haiku handles sorting and simple checks, balanced Sonnet runs day-to-day coding and tool workflows, and flagship Opus steps in for the hardest reasoning. And before swapping to a newer model version, you pin version IDs and run your test suite so production never changes unexpectedly.",
+      "analogy": "Think of a hospital triage system: a rapid intake nurse (Haiku) routes patients in seconds, attending physicians (Sonnet) resolve 85% of cases efficiently, and surgical specialists (Opus) take the rare complex cases—while any new clinical protocol is tested in simulation before replacing live procedures.",
+      "diagram": {
+        "type": "flow",
+        "title": "Constraint-driven tier selection and safe upgrade workflow",
+        "steps": [
+          {
+            "label": "Identify binding constraint",
+            "note": "Latency SLO, cost ceiling, or reasoning floor per step",
+            "kind": "start"
+          },
+          {
+            "label": "Assign tiers per subtask",
+            "note": "Haiku (route/filter) · Sonnet (core agents) · Opus (hard cases)",
+            "kind": "decision"
+          },
+          {
+            "label": "Pin exact model snapshot",
+            "note": "Never deploy unpinned aliases to prod",
+            "kind": "step"
+          },
+          {
+            "label": "Run regression eval suite",
+            "note": "Golden set + tool/schema checks + calibrated judge",
+            "kind": "tool"
+          },
+          {
+            "label": "Canary & promote release",
+            "note": "Compare segmented latency, cost, and quality vs baseline",
+            "kind": "end"
+          }
+        ],
+        "loop": {
+          "from": 3,
+          "to": 1,
+          "label": "Regression found: adjust prompt, effort, or tier before cutover"
+        }
+      },
+      "sections": [
+        {
+          "h": "Matching Haiku, Sonnet, and Opus to binding constraints",
+          "body": "**Choose the smallest tier that reliably clears your quality bar under your latency and cost constraints—and vary tiers across pipeline stages.**\n\nEvery model tier exists for a distinct operational envelope:\n\n- **Haiku**: Lowest cost and fastest time-to-first-token. Ideal for high-volume classification, PII redaction, guardrail screening, simple entity extraction, and fast codebase-scanning subagents.\n- **Sonnet**: The production workhorse balancing strong coding/tool-use intelligence with fast streaming and predictable cost. Fits most customer support agents, PR reviewers, and RAG assistants.\n- **Opus**: Frontier reasoning for multi-constraint architecture, subtle legal/financial reconciliation, and complex root-cause debugging.\n\nInstead of forcing one tier onto an entire product, route dynamically: a Haiku gatekeeper resolves or routes 70% of simple tickets in under 400ms, Sonnet handles multi-tool investigation, and Opus handles only escalated disputes."
+        },
+        {
+          "h": "Justifying tier tradeoffs quantitatively",
+          "body": "**Defend a tier choice by showing which constraint is binding—latency, unit economics, or task accuracy—and measuring the downstream cost of errors.**\n\nCheap tokens are not cheap if errors force human escalation or multi-turn retries. Compare candidates on three axes:\n1. **Quality on the target slice**: Does Haiku hit 98% accuracy on intent routing, or does it drop to 72% on nuanced multi-policy refunds?\n2. **Latency SLOs**: Does interactive autocomplete require `<500ms` p95 response time, ruling out heavy tiers?\n3. **Effective cost per resolved task**: Factor in retries, fallback escalations, and human review time alongside per-token rates."
+        },
+        {
+          "h": "Pinning snapshots and planning cross-release migrations",
+          "body": "**Pin explicit model snapshot IDs in configuration and treat every model upgrade as a gated release verified by regression evaluations.**\n\nNew model snapshots can alter verbosity, schema formatting edge cases, tool-selection thresholds, and thinking behavior—even when aggregate benchmark scores improve. Follow a strict release checklist:\n\n- **Pin snapshot IDs** in environment config/CI so dev, staging, and production never drift silently.\n- **Run your stratified golden set** (deterministic checks, tool trajectories, segmented accuracy, and calibrated LLM-as-judge) on the candidate snapshot.\n- **Compare diffs**: Inspect `output_tokens` distribution, `stop_reason` frequencies, and any newly failing edge cases—re-tuning prompts or `effort` if the new model is more terse or proactive.\n- **Canary rollout**: Route 5–10% shadow/canary traffic first and monitor live metrics before full cutover."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "A newer flagship model upgrade is always a drop-in replacement that requires zero prompt or eval checks.",
+          "fact": "Newer snapshots can shift output verbosity, tool-call frequency, or instruction interpretation, which can break strict downstream assumptions unless verified with regression evals."
+        },
+        {
+          "myth": "Using one model ID across every agent and classifier keeps architecture simpler and cheaper to maintain.",
+          "fact": "Routing trivial classification to Haiku while keeping Sonnet/Opus for complex reasoning dramatically cuts latency and spend with a single configuration map."
+        },
+        {
+          "myth": "If Haiku struggles on a complex multi-step task, adding 3,000 more tokens of prompt rules will reliably match Opus.",
+          "fact": "Beyond a certain reasoning ceiling, bloated prompts increase cost and confusion; upgrading that specific stage to Sonnet or Opus is cleaner and often cheaper."
+        }
+      ],
+      "scenario": {
+        "title": "Cutting 70% off pipeline cost and surviving a snapshot upgrade",
+        "story": "An engineering org ran a CI PR-assistant that checked every commit across four stages—license header scan, file risk classification, diff review, and release-note drafting—all pinned to Opus. Monthly bills climbed past $22,000 and developers complained about 18-second wait times on trivial doc PRs.\n\nA staff engineer profiled each stage against a 200-PR golden set. Haiku matched Opus at 99% accuracy on header scans and risk classification while running 5x faster; Sonnet matched Opus on standard diff reviews and release notes; Opus was only measurably better on cross-service concurrency reviews flagged as `high_risk`.\n\nWhen the team later upgraded Sonnet to a newer snapshot, their pinned config and CI regression suite caught a subtle shift immediately: the new snapshot emitted 35% longer explanations that occasionally exceeded a legacy Slack webhook character limit. Because they ran regression evals in staging before flipping the production config flag, they added a concise length constraint and shipped cleanly with zero incidents."
+      },
+      "example": {
+        "title": "Pinned multi-tier routing config with Haiku triage and Sonnet/Opus workers",
+        "lang": "python",
+        "code": "import anthropic\n\nclient = anthropic.Anthropic()\n\n# Always pin explicit snapshot IDs in config/env rather than unpinned aliases\nMODEL_TIERS = {\n    \"fast_route\": \"claude-haiku-4-5-20251001\",\n    \"standard\": \"claude-sonnet-4-6\",\n    \"complex\": \"claude-opus-4-6\",\n}\n\ndef handle_support_ticket(ticket_text: str) -> dict:\n    # Stage 1 (Haiku): Fast, low-cost complexity triage under strict latency budget\n    triage = client.messages.create(\n        model=MODEL_TIERS[\"fast_route\"],\n        max_tokens=64,\n        temperature=0,\n        messages=[{\"role\": \"user\", \"content\": f\"Reply ONLY 'simple' or 'complex':\\n{ticket_text}\"}],\n    )\n    route = triage.content[0].text.strip().lower()\n\n    # Stage 2: Route to Sonnet for standard tickets, Opus only for complex disputes\n    worker_model = MODEL_TIERS[\"complex\"] if \"complex\" in route else MODEL_TIERS[\"standard\"]\n    reply = client.messages.create(\n        model=worker_model,\n        max_tokens=2048,\n        messages=[{\"role\": \"user\", \"content\": ticket_text}],\n    )\n    return {\"tier\": worker_model, \"answer\": reply.content[0].text}",
+        "variants": {
+          "csharp": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\nvar modelTiers = new Dictionary<string, string>\n{\n    [\"fast_route\"] = \"claude-haiku-4-5-20251001\",\n    [\"standard\"] = \"claude-sonnet-4-6\",\n    [\"complex\"] = \"claude-opus-4-6\"\n};\n\nasync Task<(string Tier, string Answer)> HandleSupportTicketAsync(string ticketText)\n{\n    var triage = await client.Messages.Create(new MessageCreateParams\n    {\n        Model = modelTiers[\"fast_route\"], MaxTokens = 64, Temperature = 0,\n        Messages = [new() { Role = Role.User, Content = $\"Reply ONLY 'simple' or 'complex':\\n{ticketText}\" }]\n    });\n    string route = triage.Content[0].TryPickText(out var t) ? t.Text.Trim().ToLower() : \"standard\";\n    string workerModel = route.Contains(\"complex\") ? modelTiers[\"complex\"] : modelTiers[\"standard\"];\n    var reply = await client.Messages.Create(new MessageCreateParams\n    {\n        Model = workerModel, MaxTokens = 2048,\n        Messages = [new() { Role = Role.User, Content = ticketText }]\n    });\n    string ans = reply.Content[0].TryPickText(out var a) ? a.Text : \"\";\n    return (workerModel, ans);\n}",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\n\nconst client = new Anthropic();\nconst MODEL_TIERS = {\n  fastRoute: \"claude-haiku-4-5-20251001\",\n  standard: \"claude-sonnet-4-6\",\n  complex: \"claude-opus-4-6\",\n} as const;\n\nasync function handleSupportTicket(ticketText: string) {\n  const triage = await client.messages.create({\n    model: MODEL_TIERS.fastRoute,\n    max_tokens: 64,\n    temperature: 0,\n    messages: [{ role: \"user\", content: `Reply ONLY 'simple' or 'complex':\\n${ticketText}` }],\n  });\n  const route = (triage.content[0] as Anthropic.TextBlock).text.trim().toLowerCase();\n  const workerModel = route.includes(\"complex\") ? MODEL_TIERS.complex : MODEL_TIERS.standard;\n  const reply = await client.messages.create({\n    model: workerModel,\n    max_tokens: 2048,\n    messages: [{ role: \"user\", content: ticketText }],\n  });\n  return { tier: workerModel, answer: (reply.content[0] as Anthropic.TextBlock).text };\n}"
+        },
+        "notes": [
+          "Explicit snapshot IDs prevent silent upstream behavior changes in production.",
+          "Haiku absorbs the high-frequency triage step cheaply and quickly before invoking larger tiers.",
+          "Opus is reserved selectively for `complex` tickets so unit costs and p95 latency stay controlled."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Tier Pipeline Routing Under Latency SLOs",
+          "title": "Code-assistant pipeline misses latency SLO and exceeds budget",
+          "context": "An IDE assistant handles 3 million daily requests across two flows: (1) inline single-line autocomplete/import suggestions requiring `<450ms` p95 latency, and (2) multi-file refactoring proposals where users accept 4–8s latency. Currently both flows call Opus with `effort: \"high\"`, causing 2.3s p95 autocomplete latency and blowing the monthly compute budget by 5x.",
+          "question": "Which tier architecture meets both quality and binding constraints?",
+          "options": [
+            {
+              "text": "Route inline autocomplete/import suggestions to pinned Haiku (low latency/cost), keep Sonnet for standard multi-file refactoring, and reserve Opus only for complex architectural refactors.",
+              "trace": [
+                { "who": "app", "text": "Routes inline completions (85% of traffic) to Haiku; refactors to Sonnet/Opus." },
+                { "who": "claude", "text": "Haiku returns inline suggestions in 240ms p95; Sonnet completes refactors cleanly." },
+                { "who": "system", "text": "Autocomplete meets `<450ms` SLO and monthly compute spend drops by >75%." }
+              ],
+              "result": "good",
+              "verdict": "Matches tier capability to each flow's binding constraint.",
+              "why": "Haiku satisfies the strict 450ms latency SLO and high-volume budget on simple completions, while Sonnet/Opus preserve refactoring quality where users tolerate longer waits."
+            },
+            {
+              "text": "Keep Opus for both flows and set `max_tokens=32` on autocomplete so it runs faster.",
+              "trace": [
+                { "who": "app", "text": "Calls Opus with `effort: \"high\"` and `max_tokens=32`." },
+                { "who": "claude", "text": "Still spends >1.8s in prefill + thinking and truncates suggestions." },
+                { "who": "system", "text": "Misses 450ms SLO and leaves cost 5x over budget." }
+              ],
+              "result": "bad",
+              "verdict": "Opus per-token cost and latency still blow both constraints.",
+              "why": "Capping `max_tokens` does not fix high-tier per-token pricing or `effort: \"high\"` pre-output latency."
+            },
+            {
+              "text": "Move both flows—including complex multi-file architecture refactoring—to Haiku.",
+              "trace": [
+                { "who": "app", "text": "Sends 12-file concurrency refactors to Haiku." },
+                { "who": "claude", "text": "Autocomplete is fast, but multi-file refactors introduce subtle interface bugs." },
+                { "who": "system", "text": "Developer acceptance rate on refactoring drops sharply." }
+              ],
+              "result": "bad",
+              "verdict": "Breaks quality on complex refactoring.",
+              "why": "Complex cross-file reasoning benefits from Sonnet/Opus; forcing everything onto Haiku degrades refactor quality unnecessarily."
+            },
+            {
+              "text": "Put all autocomplete requests into the Message Batches API for a 50% discount.",
+              "trace": [
+                { "who": "app", "text": "Submits live keystroke completion to async Batch API." },
+                { "who": "system", "text": "Up to 24h async delay breaks interactive IDE typing completely." }
+              ],
+              "result": "bad",
+              "verdict": "Batch API is incompatible with real-time interactive latency.",
+              "why": "The Batches API has no real-time SLA and cannot serve interactive `<450ms` IDE completions."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Decompose workflows so Haiku handles latency-bound high-volume steps while Sonnet/Opus handle deeper reasoning."
+        },
+        {
+          "scenario": "Safe Model Snapshot Upgrade & Release Planning",
+          "title": "Unplanned model behavior drift breaks downstream UI card",
+          "context": "A finance dashboard uses an unpinned alias in production. After a quiet upstream model release, users report that summary cards now overflow a strict 280-character UI box and occasionally invoke an optional `currency_convert` tool even when prices are already in USD.",
+          "question": "What release-engineering process prevents this incident on future model updates?",
+          "options": [
+            {
+              "text": "Keep using the unpinned alias so security updates arrive immediately, and truncate summaries at 280 chars in CSS.",
+              "trace": [
+                { "who": "app", "text": "Silently clips sentences mid-word in UI; redundant tool calls still add latency." },
+                { "who": "system", "text": "Next model release can still break formatting or tool logic unannounced." }
+              ],
+              "result": "bad",
+              "verdict": "Masks symptoms and leaves production exposed to unverified changes.",
+              "why": "CSS truncation chops off key numbers and leaves unnecessary tool calls and future unpinned drift unchecked."
+            },
+            {
+              "text": "Never upgrade model versions once deployed to production.",
+              "trace": [
+                { "who": "app", "text": "Freezes permanently on aging snapshot until deprecation deadline forces an emergency rush." },
+                { "who": "system", "text": "Misses accuracy/cost gains and creates a high-risk last-minute migration." }
+              ],
+              "result": "bad",
+              "verdict": "Avoids testing instead of managing planned upgrades.",
+              "why": "Snapshots eventually deprecate; teams need a repeatable regression-gated upgrade process rather than permanent stagnation."
+            },
+            {
+              "text": "Ask developers to manually test 3 sample queries in staging whenever a new model is announced.",
+              "trace": [
+                { "who": "user", "text": "Tests 3 happy-path USD summaries; all look fine." },
+                { "who": "system", "text": "Ships to prod; edge-case tickets still trigger unwanted `currency_convert` calls." }
+              ],
+              "result": "bad",
+              "verdict": "Manual spot checks miss edge-case tool drift and length distributions.",
+              "why": "Three manual tests cannot catch statistical shifts in verbosity or optional tool triggers."
+            },
+            {
+              "text": "Pin explicit dated snapshot IDs in config, evaluate candidate upgrades against a stratified regression suite (checking output length, tool trajectories, and quality), adjust prompts if needed, and canary before full cutover.",
+              "trace": [
+                { "who": "app", "text": "Prod stays pinned to verified snapshot while CI runs 250-case regression eval on candidate snapshot." },
+                { "who": "tool", "text": "Eval flags p95 char length 340 > 280 and 9% unneeded `currency_convert` calls." },
+                { "who": "user", "text": "Tightens tool description and explicit char budget; re-runs eval -> 100% pass." },
+                { "who": "system", "text": "Canary rollout promotes cleanly with zero UI overflows." }
+              ],
+              "result": "good",
+              "verdict": "Pins snapshots and catches behavioral drift in pre-release evals.",
+              "why": "Explicit snapshot pinning prevents surprise production changes, and regression evals measuring length and tool trajectories catch drift before users see it."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Pin exact model snapshot IDs in production and gate every version upgrade with regression evaluations and canary rollout."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why should production services pin an explicit model snapshot ID instead of a rolling alias?",
+          "a": "Rolling aliases can change model behavior (verbosity, tool-call habits, refusal edges) without notice; pinning ensures changes happen only after passing your regression evals."
+        },
+        {
+          "q": "How do you decide whether to route a step to Haiku instead of Sonnet or Opus?",
+          "a": "Test against your golden set and binding constraints: if Haiku meets the required quality floor on that subtask (e.g., routing, classification, simple extraction), its speed and lower cost make it the better fit."
+        },
+        {
+          "q": "What should a cross-release regression evaluation measure beyond basic task accuracy?",
+          "a": "Output token/character length distributions, schema validity, tool-call trajectories, latency, and segmented pass rates across edge cases."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A compliance pipeline processes 50,000 daily documents in two steps: Step A tags each document's language and type (`invoice`, `receipt`, `other`), and Step B reconciles complex multi-currency tax discrepancies across line items. Which tier pairing is best justified?",
+          "options": [
+            "Opus for Step A and Haiku for Step B",
+            "Opus for both steps to prevent any mismatch",
+            "Haiku for Step A (high-volume simple tagging) and Sonnet or Opus for Step B (complex tax reconciliation)",
+            "Haiku for both steps, running Step B five times with majority vote"
+          ],
+          "answer": 2,
+          "why": "Simple high-volume classification fits Haiku's speed and cost, while complex multi-currency arithmetic/policy reconciliation needs Sonnet or Opus reasoning."
+        },
+        {
+          "q": "A team upgraded their pinned Sonnet snapshot in staging and ran a 300-case golden set. Accuracy rose by 2%, but average `output_tokens` jumped 40% and two tool-calling tests invoked a redundant lookup. What should the team do?",
+          "options": [
+            "Promote immediately to production because overall accuracy improved by 2%",
+            "Revise the prompt/tool descriptions or `effort` setting in staging, re-run the regression suite until length and tool trajectories pass, then canary to prod",
+            "Switch production to an unpinned `-latest` alias so future fixes arrive automatically",
+            "Delete the two tool-calling tests from the golden set"
+          ],
+          "answer": 1,
+          "why": "Regression evals caught real behavioral shifts in verbosity and tool calling; tune the prompt/config against the candidate snapshot and verify before promoting."
+        },
+        {
+          "q": "Which binding constraint most strongly points toward Haiku over Opus?",
+          "options": [
+            "Interactive voice/chat pre-filter requiring `<350ms` response latency at high volume",
+            "Once-a-week architectural trade-off memo over 15 design docs",
+            "Deep security vulnerability audit on complex asynchronous C++ code",
+            "Ambiguous multi-jurisdiction legal contract synthesis"
+          ],
+          "answer": 0,
+          "why": "Sub-second interactive latency at high volume favors Haiku's speed and unit cost, whereas deep infrequent reasoning tasks justify higher tiers."
+        },
+        {
+          "q": "Why is testing a model upgrade only with '5 manual smoke prompts' risky in production?",
+          "options": [
+            "Manual prompts bypass `temperature` settings",
+            "The API bills manual staging prompts at batch rates",
+            "Snapshots ignore `system` prompts during smoke testing",
+            "Small smoke tests fail to expose statistical drift in edge cases, tool selection, output verbosity, or rare segments"
+          ],
+          "answer": 3,
+          "why": "Behavioral shifts across model releases often appear in specific segments, edge cases, or length/tool distributions that only a stratified regression eval catches."
+        }
+      ]
+    }
+  },
+  {
+    "id": "5.3",
+    "domain": 5,
+    "title": "Cost diagnosis and optimization",
+    "summary": "Lowering Claude API spend without sacrificing quality begins with inspecting `response.usage` to find the actual dominant cost driver—whether repeated uncached input prefixes, quadratic multi-turn history growth, expensive output/thinking tokens, or synchronous pricing on latency-tolerant jobs. Once diagnosed, engineers apply targeted levers—single, layered, or rolling prompt cache breakpoints, Message Batches API, and output/context token budgets—and verify savings quantitatively.",
+    "keyPoints": [
+      "Always decompose `response.usage` (`input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `output_tokens`) and multiply by tier rates—output tokens (including thinking tokens) typically cost ~5x input tokens.",
+      "Prompt caching matches an exact prefix up to each `cache_control: {\"type\": \"ephemeral\"}` breakpoint (above the model's minimum cacheable token threshold), turning ~90% of repeated prefix input cost into `cache_read_input_tokens` (~0.1x rate).",
+      "Choose the right caching pattern: **single** breakpoints for fixed system/tools prefixes; **layered** breakpoints (up to 4) ordered from static to semi-static to dynamic; and **rolling** breakpoints moved forward on the newest turn in growing multi-turn loops.",
+      "Use the **Message Batches API** for a flat 50% discount on both input and output tokens on non-blocking, latency-tolerant workloads (up to 24h window, `custom_id` tracking, no interactive tool loops mid-request).",
+      "When output tokens or bloated tool payloads drive cost, apply **token budgets**: lower `effort`, trim 40-field tool JSONs down to needed fields, enforce concise structured schemas, and compact stale sessions."
+    ],
+    "traps": [
+      {
+        "wrong": "Enable prompt caching everywhere by placing a single `cache_control` breakpoint at the very end of the final dynamic user message.",
+        "why": "Prefix caching requires an exact match from the start of the request up to the breakpoint; putting it after unique per-request user text guarantees 0% cache hits and adds cache-write surcharges."
+      },
+      {
+        "wrong": "Keep a single fixed cache breakpoint only on turn 1 of a 15-turn agentic loop.",
+        "why": "Without a **rolling** breakpoint advancing to the newest turn, turns 2 through 14 grow uncached on every iteration, causing quadratic input token spend."
+      },
+      {
+        "wrong": "Use prompt caching to fix a bill where 80% of total spend comes from verbose `output_tokens` and high-effort thinking.",
+        "why": "Prompt caching only discounts cached *input* prefixes; output-dominated spend must be reduced via concise schemas, lower `effort`, tighter `max_tokens`, or the Batches API."
+      },
+      {
+        "wrong": "Move a blocking pre-merge PR check or live customer chat onto the Message Batches API for the 50% discount.",
+        "why": "The Batches API processes asynchronously within a 24-hour window with no real-time SLA and cannot pause mid-request for interactive tool calls."
+      }
+    ],
+    "rule": "Profile `response.usage` first: fix repeated static/multi-turn input with proper cache breakpoints, verbose/high-effort output with token budgets, and offline bulk volume with Batches API.",
+    "scenarios": [
+      "Rolling Cache Breakpoints in Multi-Turn Agent Loops",
+      "Output-Dominated Cost Diagnosis & Batch Optimization",
+      "Layered Prefix Caching & Context Pruning"
+    ],
+    "examTip": "In cost-optimization exam scenarios, calculate which token bucket actually dominates the bill (`input` vs `cache_read` vs `output`), check whether cache breakpoints sit *before* volatile content, and verify latency SLAs before recommending Batch API.",
+    "study": {
+      "plain": "Cutting Claude costs blindly often wastes effort—like putting better tires on a car with a leaking fuel tank. First look at your `usage` bill to see what actually costs the most: repeating the same big prompt over and over (fix with prompt caching), re-sending a growing chat history every turn (fix with a rolling cache breakpoint and trimmed tool outputs), writing overly wordy answers (fix with token budgets and lower `effort`), or running overnight bulk jobs at real-time prices (fix with the Batch API).",
+      "analogy": "Think of printing a 100-page product catalog with a custom 1-page cover letter for each client: prompt caching keeps the 100-page catalog pre-printed on the shelf (`0.1x` cost) instead of re-typesetting it every time—provided you put the bookmark *after* the static catalog, not *after* the unique cover letter.",
+      "diagram": {
+        "type": "flow",
+        "title": "Data-driven cost diagnosis and optimization loop",
+        "steps": [
+          {
+            "label": "Inspect response.usage",
+            "note": "Compare input, cache_write, cache_read & output * rates",
+            "kind": "start"
+          },
+          {
+            "label": "Pinpoint dominant driver",
+            "note": "Repeated prefix vs growing turns vs output/thinking vs sync bulk",
+            "kind": "decision"
+          },
+          {
+            "label": "Apply matching optimization",
+            "note": "Cache breakpoints (single/layered/rolling) · Batch API · Budgets",
+            "kind": "tool"
+          },
+          {
+            "label": "Quantify & monitor impact",
+            "note": "Verify cache_read ratio, output tokens/req & quality evals",
+            "kind": "end"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Reading usage data to diagnose the dominant cost driver",
+          "body": "**Before picking any optimization, multiply `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, and `output_tokens` by their per-token prices to see what actually dominates the bill.**\n\nTwo workloads with identical total token counts can have completely different cost structures because output tokens (including thinking tokens) typically cost ~5x input tokens:\n\n- **Uncached input dominance**: `input_tokens` is huge and `cache_read_input_tokens` is near zero—often caused by missing or misplaced `cache_control` breakpoints, prefixes shorter than the model's cache minimum, or bloated unpruned `tool_result` JSONs.\n- **Output/thinking dominance**: `output_tokens` makes up 60–85% of dollars spent because `effort` is unnecessarily high or the prompt asks for multi-paragraph rationales when only structured JSON is needed.\n- **Full-rate offline volume**: Hundreds of thousands of async jobs pay standard synchronous prices when they have a 24-hour tolerance."
+        },
+        {
+          "h": "Prompt caching: single, layered, and rolling breakpoints",
+          "body": "**Prompt caching matches an exact prefix from the beginning of the request up to each `cache_control` breakpoint, so breakpoint placement determines hit rate.**\n\nCached writes pay a small premium (e.g., 1.25x for the default 5-minute ephemeral TTL) and subsequent hits read at ~0.1x (90% off). Place breakpoints (up to 4 per request) according to how your context changes:\n\n- **Single breakpoint**: Put `cache_control: {\"type\": \"ephemeral\"}` on the last static block (`tools` or `system`) when only the per-request user prompt changes.\n- **Layered breakpoints**: Order blocks from *least* volatile to *most* volatile—e.g., Breakpoint 1 after global `tools` + `system`, Breakpoint 2 after a shared codebase/tenant reference doc—leaving unique per-query text uncached at the end. Changing Breakpoint 2 still reuses Breakpoint 1.\n- **Rolling breakpoints**: In multi-turn conversations and agentic loops, advance a moving breakpoint onto the latest `user` / `tool_result` turn on every step so the growing history (`turn 1 .. turn N-1`) is read from cache at 0.1x instead of re-billed quadratically."
+        },
+        {
+          "h": "Batch processing vs token budgets and quantifying savings",
+          "body": "**Combine the Message Batches API (50% off offline work) and token budgets (smaller outputs and trimmed tool results) whenever input caching alone is not enough.**\n\nQuantify impact clearly before shipping:\n\n- **Batch processing**: Moves latency-tolerant async pipelines (nightly evals, catalog tagging, bulk extraction) to the Batches API for a **50% reduction** across both input and output tokens—while avoiding blocking SLAs and multi-turn mid-request tool execution.\n- **Token budgets & payload pruning**: Filtering a 45-field CRM tool response down to the 5 fields Claude actually needs shrinks every subsequent turn's input tokens; lowering `effort` from `high` to `low` and enforcing compact JSON output can cut `output_tokens` by 70–85%.\n- **Math check**: If a request has 20,000 static prefix tokens + 1,000 dynamic input tokens and hits a 95% cache read rate, effective static input cost drops by `0.95 * 90% ≈ 85.5%`."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Adding `cache_control` anywhere in `messages` automatically caches that individual block even if earlier blocks changed.",
+          "fact": "Prompt caching is strictly prefix-based from the start of `tools` -> `system` -> `messages` up to the breakpoint; any edit before a breakpoint invalidates every breakpoint after it."
+        },
+        {
+          "myth": "A 500-token system prompt can be cached with `cache_control` to save 90% on input cost.",
+          "fact": "Prompt caching enforces a minimum cacheable prefix length (such as 1,024, 2,048, or 4,096 tokens depending on model); blocks shorter than the minimum are not cached."
+        },
+        {
+          "myth": "Batch API jobs cost less only on input tokens.",
+          "fact": "The Message Batches API discounts both input and output tokens by 50% compared to standard synchronous pricing."
+        }
+      ],
+      "scenario": {
+        "title": "Why enabling prompt caching barely dented a $14,000 agent bill",
+        "story": "A developer-tools startup ran a multi-turn debugging agent averaging 10 turns per session. The static `system` prompt and 12 tool schemas totaled 4,500 tokens, and each turn's tool output added ~3,000 tokens of stack traces and file snippets. Seeing a huge input bill, the team added one `cache_control` breakpoint at the end of `system`.\n\nCosts dropped by only 15% instead of 80%. Inspecting `response.usage` explained why: the static 4,500-token prefix cached cleanly, yet turns 2 through 10 re-sent 3,000 -> 27,000 tokens of *uncached* conversation history every single step—adding up to 135,000 uncached input tokens per session! Worse, one verbose `get_logs` tool dumped 80 metadata fields per log line when the agent only used timestamp and message.\n\nThe engineers implemented two changes: they pruned `get_logs` down to 3 essential fields (cutting per-turn growth by 65%) and added a **rolling `cache_control` breakpoint** on the newest `user`/`tool_result` block in each turn while keeping Breakpoint 1 on `system`. `cache_read_input_tokens` jumped to 91% of total input, slashing per-session API spend by 76% with zero quality loss."
+      },
+      "example": {
+        "title": "Rolling cache breakpoint in a multi-turn loop with cost breakdown",
+        "lang": "python",
+        "code": "def build_cached_messages(history: list[dict]) -> list[dict]:\n    \"\"\"Attach a rolling cache_control breakpoint ONLY to the latest user turn.\"\"\"\n    cloned = []\n    last_user_idx = max((i for i, m in enumerate(history) if m[\"role\"] == \"user\"), default=-1)\n    for i, msg in enumerate(history):\n        content = msg[\"content\"]\n        if isinstance(content, str):\n            blocks = [{\"type\": \"text\", \"text\": content}]\n        else:\n            # Strip any stale cache_control from prior turns so we stay within max 4 breakpoints\n            blocks = [{k: v for k, v in b.items() if k != \"cache_control\"} for b in content]\n        if i == last_user_idx and blocks:\n            blocks[-1][\"cache_control\"] = {\"type\": \"ephemeral\"}\n        cloned.append({\"role\": msg[\"role\"], \"content\": blocks})\n    return cloned\n\ndef summarize_cost(usage, input_rate_per_m=3.0, output_rate_per_m=15.0) -> dict:\n    in_cost = (usage.input_tokens * 1.0\n               + usage.cache_creation_input_tokens * 1.25\n               + usage.cache_read_input_tokens * 0.10) * input_rate_per_m / 1_000_000\n    out_cost = usage.output_tokens * output_rate_per_m / 1_000_000\n    return {\"input_usd\": round(in_cost, 6), \"output_usd\": round(out_cost, 6), \"total_usd\": round(in_cost + out_cost, 6)}",
+        "variants": {
+          "csharp": "List<MessageParam> BuildCachedMessages(List<MessageParam> history)\n{\n    int lastUserIdx = history.FindLastIndex(m => m.Role == Role.User);\n    var cloned = new List<MessageParam>();\n    for (int i = 0; i < history.Count; i++)\n    {\n        // Clone blocks without stale cache_control; attach Ephemeral to final block of lastUserIdx\n        var blocks = StripCacheControl(history[i].Content);\n        if (i == lastUserIdx && blocks.Count > 0)\n            blocks[^1] = WithEphemeralCache(blocks[^1]);\n        cloned.Add(new MessageParam { Role = history[i].Role, Content = blocks });\n    }\n    return cloned;\n}\n\ndecimal TotalCostUsd(Usage u, decimal inRatePerM = 3.0m, decimal outRatePerM = 15.0m)\n{\n    decimal inCost = (u.InputTokens + u.CacheCreationInputTokens * 1.25m + u.CacheReadInputTokens * 0.10m) * inRatePerM / 1_000_000m;\n    decimal outCost = u.OutputTokens * outRatePerM / 1_000_000m;\n    return inCost + outCost;\n}",
+          "typescript": "function buildCachedMessages(history: Anthropic.MessageParam[]): Anthropic.MessageParam[] {\n  const lastUserIdx = history.map((m) => m.role).lastIndexOf(\"user\");\n  return history.map((msg, i) => {\n    const raw = typeof msg.content === \"string\" ? [{ type: \"text\" as const, text: msg.content }] : msg.content;\n    const blocks = raw.map(({ ...b }) => { delete (b as Record<string, unknown>).cache_control; return b; });\n    if (i === lastUserIdx && blocks.length > 0) {\n      (blocks[blocks.length - 1] as Record<string, unknown>).cache_control = { type: \"ephemeral\" };\n    }\n    return { role: msg.role, content: blocks };\n  });\n}\n\nfunction summarizeCost(usage: Anthropic.Usage, inRatePerM = 3.0, outRatePerM = 15.0) {\n  const inUsd = (usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) * 1.25 + (usage.cache_read_input_tokens ?? 0) * 0.1) * inRatePerM / 1e6;\n  const outUsd = usage.output_tokens * outRatePerM / 1e6;\n  return { inputUsd: +inUsd.toFixed(6), outputUsd: +outUsd.toFixed(6), totalUsd: +(inUsd + outUsd).toFixed(6) };\n}"
+        },
+        "notes": [
+          "Stripping old `cache_control` markers and placing one on the newest `user` turn keeps rolling multi-turn history cached without exceeding the 4-breakpoint limit.",
+          "Pair this rolling message breakpoint with a static breakpoint on the end of `system` or `tools` so turn 1 also shares the global prefix.",
+          "`summarize_cost` separates `cache_creation`, `cache_read` (`0.10x`), uncached `input`, and `output` (`5x` input rate) so you can verify which lever actually moves total spend."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Rolling Cache Breakpoints in Multi-Turn Agent Loops",
+          "title": "Growing 14-turn coding agent re-bills conversation history every step",
+          "context": "A coding assistant starts each session with 5,000 tokens of `system` + `tools` (marked with one `cache_control` breakpoint) and runs an average of 14 turns reading files via `tool_result`s, reaching 35,000 tokens by turn 14. Usage telemetry shows the static 5,000 tokens hit cache on every turn, yet total uncached `input_tokens` still average 210,000 per session.",
+          "question": "Which change cuts the repeated multi-turn input cost most effectively?",
+          "options": [
+            {
+              "text": "Move the existing single `cache_control` breakpoint from `system` to the end of turn 14's response.",
+              "trace": [
+                { "who": "app", "text": "Wait until turn 14? Prior turns 2..13 still have no checkpoint, and turn 14 only runs once." },
+                { "who": "system", "text": "Turns 2..13 still pay full input rate on growing history." }
+              ],
+              "result": "bad",
+              "verdict": "A static endpoint checkpoint cannot help earlier turns.",
+              "why": "Every turn sends a separate API call; caching turn `N` requires the checkpoint to be placed at turn `N-1` when turn `N-1` runs."
+            },
+            {
+              "text": "Switch the 14-turn interactive coding loop onto the Message Batches API.",
+              "trace": [
+                { "who": "app", "text": "Tries to batch an interactive multi-turn tool loop." },
+                { "who": "system", "text": "Batch API does not execute live tool turns mid-request and adds up to 24h async latency." }
+              ],
+              "result": "bad",
+              "verdict": "Batches API cannot run interactive multi-turn tool loops.",
+              "why": "Interactive coding turns require immediate tool execution and synchronous responses."
+            },
+            {
+              "text": "Keep the static breakpoint on `tools`/`system` and add a rolling `cache_control` breakpoint on the newest `user`/`tool_result` turn on every step (while pruning oversized tool outputs).",
+              "lang": "python",
+              "code": "# Turn k sends: [tools + system (static breakpoint)] + [turns 1..k-1] + [turn k (rolling breakpoint)]\nmessages = build_cached_messages(history)\nresp = client.messages.create(model=\"claude-sonnet-4-6\", max_tokens=4096, system=CACHED_SYSTEM, tools=TOOLS, messages=messages)",
+              "variants": {
+                "csharp": "var messages = BuildCachedMessages(history);\nvar resp = await client.Messages.Create(new MessageCreateParams {\n    Model = \"claude-sonnet-4-6\", MaxTokens = 4096, System = cachedSystem, Tools = tools, Messages = messages\n});",
+                "typescript": "const messages = buildCachedMessages(history);\nconst resp = await client.messages.create({\n  model: \"claude-sonnet-4-6\", max_tokens: 4096, system: CACHED_SYSTEM, tools: TOOLS, messages,\n});"
+              },
+              "trace": [
+                { "who": "app", "text": "Turn 2 caches turns 1..2; Turn 3 reads turns 1..2 at 0.1x and caches turn 3; ... Turn 14 reads 32K tokens at 0.1x." },
+                { "who": "system", "text": "`cache_read_input_tokens` covers ~90% of multi-turn history; session input cost drops ~80%." }
+              ],
+              "result": "good",
+              "verdict": "Rolling breakpoint turns quadratic history billing into 0.1x reads.",
+              "why": "Advancing one rolling breakpoint onto the latest turn caches the cumulative conversation prefix on every step while staying well within the 4-breakpoint limit."
+            },
+            {
+              "text": "Put `cache_control` on every single message block from turn 1 through turn 14.",
+              "trace": [
+                { "who": "app", "text": "Attaches 14 `cache_control` breakpoints by turn 14." },
+                { "who": "system", "text": "API rejects request (`400 invalid_request_error`: maximum 4 `cache_control` blocks exceeded)." }
+              ],
+              "result": "bad",
+              "verdict": "Exceeds the maximum 4 cache breakpoints per request.",
+              "why": "Requests allow at most 4 `cache_control` blocks; you must strip old rolling markers as you advance the checkpoint."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Use a rolling `cache_control` breakpoint on the latest turn (stripping prior rolling markers) to cache growing multi-turn agent histories."
+        },
+        {
+          "scenario": "Output-Dominated Cost Diagnosis & Batch Optimization",
+          "title": "Overnight catalog tagger spends $16,000/month despite short inputs",
+          "context": "Every night at midnight, a retail pipeline tags 120,000 new SKU descriptions into 1 of 12 categories with a 10-hour completion deadline. Usage logs per SKU show: `input_tokens = 450` (mostly unique SKU text), `output_tokens = 850` (because `effort: \"high\"` outputs long step-by-step explanations before the tag), running synchronously via Sonnet. Output tokens account for 90% of the $16,000 monthly bill.",
+          "question": "Which optimization plan delivers the largest cost drop without violating the 10-hour deadline?",
+          "options": [
+            {
+              "text": "Submit the nightly job via the Message Batches API (50% discount on input & output), switch to a concise schema (`category` + short reason) with `effort: \"low\"` (or Haiku if evals pass), reducing `output_tokens` from 850 to ~40.",
+              "trace": [
+                { "who": "app", "text": "Switches to concise `tool_use` schema + `effort: \"low\"` and submits 120K items via Batches API." },
+                { "who": "claude", "text": "Average `output_tokens` drops 850 -> 40 (~95% reduction in output cost)." },
+                { "who": "system", "text": "Batch completes in ~3 hours (inside 10h SLA) with 50% batch discount; monthly bill drops from $16,000 to <$1,000." }
+              ],
+              "result": "good",
+              "verdict": "Targets output dominance + async discount while beating the 10h SLA.",
+              "why": "Output tokens drove 90% of spend, so shrinking verbose output cuts the main cost driver by ~95%, and the Batches API halves remaining input and output rates well within the 10h deadline."
+            },
+            {
+              "text": "Enable prompt caching with a 1-hour TTL on the 300-token system prompt.",
+              "trace": [
+                { "who": "app", "text": "Adds `cache_control` to 300-token system prompt." },
+                { "who": "system", "text": "Below minimum cacheable threshold (0% cache hits), and output tokens still drive 90% of cost." }
+              ],
+              "result": "bad",
+              "verdict": "Too short to cache and ignores the 90% output cost driver.",
+              "why": "300 tokens falls below cache minimums, and caching input does nothing when 90% of the bill is verbose `output_tokens`."
+            },
+            {
+              "text": "Keep synchronous `effort: \"high\"` and 850-token prose, and only ask Claude to 'skip blank lines' to save output tokens.",
+              "trace": [
+                { "who": "claude", "text": "Outputs 810 tokens instead of 850; still pays full synchronous output rates." },
+                { "who": "system", "text": "Monthly bill stays near $15,200." }
+              ],
+              "result": "bad",
+              "verdict": "Cosmetic formatting saves <5% and leaves sync pricing untouched.",
+              "why": "Whitespace tweaks barely affect `output_tokens` and miss both `effort`/schema trimming and the 50% Batch discount."
+            },
+            {
+              "text": "Concatenate 100 SKUs into one giant user prompt and keep `effort: \"high\"` synchronously.",
+              "trace": [
+                { "who": "claude", "text": "Outputs ~80,000 tokens or hits `max_tokens`, misaligning SKU tags across items." },
+                { "who": "system", "text": "Output token count barely changes and tagging accuracy degrades." }
+              ],
+              "result": "bad",
+              "verdict": "Still pays full output cost and risks cross-item alignment errors.",
+              "why": "Bundling SKUs with the same verbose reasoning does not cut output tokens and risks item drift/truncation."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "When `output_tokens` dominate usage, shrink output via concise schemas and lower `effort`, and use the Batches API for async 50% savings."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why does placing a `cache_control` breakpoint *after* the user's dynamic question produce ~0% cache hits?",
+          "a": "Prompt caching hashes an exact prefix from the beginning of the request up to the breakpoint; any unique per-request text inside that prefix makes every key unique."
+        },
+        {
+          "q": "Why do `output_tokens` often dominate cost even when `input_tokens` and `output_tokens` look similar in count?",
+          "a": "Output tokens (including thinking tokens) are priced roughly 5x higher per token than standard input tokens—and 50x higher than `cache_read_input_tokens`."
+        },
+        {
+          "q": "When should you layer two cache breakpoints instead of using just one?",
+          "a": "When the prefix has two different change cadences—for example, Breakpoint 1 after static `tools` + `system` (changes rarely) and Breakpoint 2 after a per-tenant or per-repo doc (changes occasionally)—so the outer static prefix stays cached even when the inner doc updates."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A service sends 12,000 static tokens of tools and instructions, followed by a 25,000-token codebase index updated hourly, followed by a unique 200-token developer question. Where should cache breakpoints be placed?",
+          "options": [
+            "One breakpoint after the 200-token developer question",
+            "Breakpoint 1 after the 12,000 static tokens and Breakpoint 2 after the 25,000-token codebase index",
+            "One breakpoint at the start of `system` before any text",
+            "Four breakpoints spread evenly every 3,000 tokens inside the developer question"
+          ],
+          "answer": 1,
+          "why": "Layering breakpoints from least-volatile (static tools/system) to semi-volatile (hourly index) lets the 12K prefix stay cached across index updates and the 37K combined prefix stay cached across all questions within the hour."
+        },
+        {
+          "q": "You audit `response.usage` on a production workflow and find: `input_tokens=400`, `cache_read_input_tokens=18000`, `output_tokens=2200` (with Sonnet pricing: $3/M input, $0.30/M cache read, $15/M output). Which optimization cuts the largest share of total cost?",
+          "options": [
+            "Extending the cache TTL on the 18,000-token prefix",
+            "Trimming 100 tokens from the 400-token uncached input",
+            "Reducing `output_tokens` (e.g., concise structured output and lower `effort`) or using Batches API if async",
+            "Adding a third cache breakpoint inside the 400-token dynamic input"
+          ],
+          "answer": 2,
+          "why": "At these rates per 1M calls: cache reads cost $5.40, uncached input costs $1.20, while output costs $33.00 (83% of the bill!). Targeting `output_tokens` yields by far the biggest savings."
+        },
+        {
+          "q": "Which workload is a poor fit for the Message Batches API despite its 50% token discount?",
+          "options": [
+            "Overnight generation of unit-test drafts for 20,000 legacy files",
+            "Weekly evaluation runs against a 5,000-case golden set",
+            "Batch classification of last month's archived support transcripts",
+            "A blocking CI pre-merge check and an interactive live customer-support chat widget"
+          ],
+          "answer": 3,
+          "why": "The Batches API processes asynchronously up to 24 hours without interactive latency SLAs or mid-request tool execution, making it unsuitable for blocking CI checks or live chat."
+        },
+        {
+          "q": "In a 10-turn agentic loop, why must your code strip `cache_control` from previous turns when advancing a rolling breakpoint to turn `N`?",
+          "options": [
+            "Because the Messages API allows at most 4 `cache_control` breakpoints per request",
+            "Because keeping old breakpoints makes `output_tokens` bill at 1.25x",
+            "Because `cache_control` blocks cannot appear inside `user` messages",
+            "Because stripping old breakpoints converts `tool_use` into `end_turn`"
+          ],
+          "answer": 0,
+          "why": "Requests are capped at 4 `cache_control` blocks; moving a rolling checkpoint means removing the prior turn's marker so the limit is never exceeded."
+        }
+      ]
+    }
+  }
+]

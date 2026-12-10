@@ -1,5 +1,5 @@
 // Real-exam style checks for bank questions, shared by generation (main.js) and scripts/audit-bank.js.
-// The official guide (CCA-F Exam Guide v1.0): multiple-choice and multiple-response items, each stating how
+// The official guide (CCAR-F Exam Guide v1.1 and sibling exam guides): multiple-choice and multiple-response items, each stating how
 // many responses to select. Here that means one key and three distractors, or Select TWO with the stem
 // saying so. Stems are second person ("Your agent…", "You want to…") with no invented company names and
 // end in a question. Options are of similar length, the key not given away by being the longest.

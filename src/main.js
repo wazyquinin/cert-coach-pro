@@ -23,6 +23,7 @@ const activeExam = () => EXAMS.find((e) => e.id === loadSettings().exam) || EXAM
 const examOf = (r) => (r && r.exam) || DEFAULT_EXAM;
 const forActive = (list) => list.filter((r) => examOf(r) === activeExam().id);
 const notActive = (list) => list.filter((r) => examOf(r) !== activeExam().id);
+const validTasks = (exam) => new Set(exam.domains.flatMap((d, i) => d.tasks.map((_, j) => `${i + 1}.${j + 1}`)));
 
 // ---------- Local storage (userData folder) ----------
 const dataPath = (name) => path.join(app.getPath('userData'), name);
@@ -73,9 +74,12 @@ function saveSettings(patch) {
   for (const k of ['model', 'thinking', 'maxTokens', 'priceIn', 'priceOut', 'theme']) {
     if (patch[k] !== undefined) s[k] = patch[k];
   }
+  if (patch.uiScale !== undefined) s.uiScale = clampScale(patch.uiScale);
+  if (patch.fontStyle !== undefined) s.fontStyle = patch.fontStyle === 'serif' ? 'serif' : 'sans';
   if (EXAMS.some((e) => e.id === patch.exam)) s.exam = patch.exam;
   writeJson('settings.json', s);
   if (patch.theme) applyTheme(patch.theme);
+  if (patch.uiScale !== undefined) applyZoom(s.uiScale);
   return publicSettings();
 }
 
@@ -113,6 +117,8 @@ function publicSettings() {
     model: s.model || '',
     thinking: s.thinking || 'default',
     theme: s.theme || 'light',
+    uiScale: clampScale(s.uiScale),
+    fontStyle: s.fontStyle === 'serif' ? 'serif' : 'sans',
     exam: activeExam().id,
     maxTokens: s.maxTokens || 16000,
     priceIn: s.priceIn ?? d.priceIn,
@@ -270,8 +276,12 @@ function examVars(exam) {
   return {
     CODE: exam.id,
     NAME: exam.name,
+    VERSION: exam.version || '1.0',
+    EFFECTIVE: exam.effective || 'July 2026',
     ITEMS: exam.items,
+    SCORED_NOTE: exam.scoredItems ? ` (${exam.scoredItems} scored and ${exam.items - exam.scoredItems} unscored)` : '',
     MINUTES: exam.minutes,
+    FORMAT: exam.format || 'Scenario-based multiple-choice items; each item states how many responses to select',
     TASKS: tasks,
     GUIDE: fs.readFileSync(path.join(PROMPTS_DIR, 'blueprints', exam.blueprint), 'utf8').trim(),
   };
@@ -322,6 +332,21 @@ const titleBarOverlay = () =>
     : { color: '#f0eee6', symbolColor: '#141413', height: TITLEBAR_HEIGHT };
 
 // Appearance: light (default), dark or system. themeSource also sets prefers-color-scheme in the page.
+const clampScale = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(1.4, Math.max(0.85, Math.round(n * 20) / 20)) : 1;
+};
+function applyZoom(scale) {
+  const z = clampScale(scale);
+  if (win && !win.isDestroyed()) {
+    win.webContents.setZoomFactor(z);
+    if (process.platform !== 'darwin') {
+      try {
+        win.setTitleBarOverlay({ ...titleBarOverlay(), height: Math.round(TITLEBAR_HEIGHT * z) });
+      } catch {}
+    }
+  }
+}
 function applyTheme(theme) {
   nativeTheme.themeSource = ['light', 'dark', 'system'].includes(theme) ? theme : 'light';
 }
@@ -344,9 +369,16 @@ function createWindow() {
     },
   });
   win.setMenuBarVisibility(false);
-  const onTheme = () => process.platform !== 'darwin' && !win.isDestroyed() && win.setTitleBarOverlay(titleBarOverlay());
+  const onTheme = () => {
+    if (process.platform !== 'darwin' && !win.isDestroyed()) {
+      try {
+        win.setTitleBarOverlay({ ...titleBarOverlay(), height: Math.round(TITLEBAR_HEIGHT * clampScale(loadSettings().uiScale)) });
+      } catch {}
+    }
+  };
   nativeTheme.on('updated', onTheme);
   win.on('closed', () => nativeTheme.removeListener('updated', onTheme));
+  win.webContents.on('did-finish-load', () => applyZoom(loadSettings().uiScale));
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
   // Open external links in the default browser, never inside the app.
@@ -551,7 +583,7 @@ You are filling an offline question bank, not running an interactive session. Ig
 - \`concept\`: one line naming the principle and the concepts in tension, without the answer letter.
 
 ### Real-exam item style (overrides the rules above where they differ)
-The bank must read like the sample questions in the official exam guide (v1.0):
+The bank must read like the sample questions in the official exam guide:
 - Single answer: one correct answer and three distractors. Select TWO (when the request says so): two correct answers and two distractors, each key correct on its own (never two halves of one answer), and the stem ends with "(Select TWO.)" after its question.
 - Write to the reader in the second person ("You…", "Your agent…", "Your team…"). No invented company or product names.
 - 1–3 sentences of situation, then end the stem with one explicit question in the guide's phrasing, e.g. "What change would most effectively address this?", "What is the most appropriate action?", "What is the most likely root cause?", "Which approach should you take?".
@@ -609,7 +641,7 @@ function normalizeBankQuestion(q) {
   const letters = ['A', 'B', 'C', 'D'];
   const correct = [...new Set((q.correct || []).map((l) => String(l).toUpperCase()))].filter((l) => letters.includes(l)).sort();
   const ok =
-    /^[1-9]\.[1-9]$/.test(String(q.task_statement || '').trim()) &&
+    /^[1-9]\.[1-9][0-9]?$/.test(String(q.task_statement || '').trim()) &&
     ['Exam-level', 'Expert', 'Diabolical'].includes(q.difficulty) &&
     ['single', 'select_two'].includes(q.format) &&
     String(q.question || '').trim() &&
@@ -658,6 +690,7 @@ function builtInBank() {
 // Version info for Settings: the app version and the built-in bank's content version
 // (bankVersion / guide are stamped into data/*-bank.json; "version" there is the file format).
 ipcMain.handle('app:info', () => {
+  const exam = activeExam();
   const meta = (file) => {
     try {
       const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -666,7 +699,10 @@ ipcMain.handle('app:info', () => {
       return {};
     }
   };
-  return { appVersion: app.getVersion(), ...meta(DEFAULT_BANK_FILE), builtInCount: builtInBank().length };
+  const m = exam.id === DEFAULT_EXAM ? meta(DEFAULT_BANK_FILE) : {};
+  const guide = m.guide || (exam.version ? `${exam.id} Exam Guide v${exam.version}${exam.effective ? ` (${exam.effective})` : ''}` : null);
+  const builtInCount = exam.id === DEFAULT_EXAM ? builtInBank().length : 0;
+  return { appVersion: require('../package.json').version || app.getVersion(), ...m, guide, builtInCount };
 });
 
 ipcMain.handle('exams:list', () => EXAMS);
@@ -678,32 +714,68 @@ ipcMain.handle('guide:open', async (_e, id) => {
   return true;
 });
 
-// Learn tab content shipped with the app: lessons per task statement and a glossary.
-// data/study/*.json adds the in-depth study material (deep dive, example, playground) per lesson id.
+// Learn tab content shipped with the app: 5-step lessons, glossary, primer, study path, hands-on exercises and official facts.
 ipcMain.handle('learn:get', () => {
-  let learn;
-  try {
-    learn = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'learn.json'), 'utf8'));
-  } catch {
-    return { lessons: [], glossary: [] };
+  const exam = activeExam();
+  if (exam.id === DEFAULT_EXAM) {
+    let learn;
+    try {
+      learn = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'learn.json'), 'utf8'));
+    } catch {
+      return { lessons: [], glossary: [] };
+    }
+    const dir = path.join(__dirname, '..', 'data', 'study');
+    const study = {};
+    try {
+      for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+        try {
+          for (const s of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) if (s && s.id) study[s.id] = s;
+        } catch {}
+      }
+    } catch {}
+    for (const l of learn.lessons || []) if (study[l.id]) l.study = study[l.id];
+    try {
+      const ex = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'exam.json'), 'utf8'));
+      learn.path = (ex.domains || []).map((d) => ({ id: d.id, short: d.short, intro: d.intro, icon: d.icon, blurb: d.blurb }));
+      learn.handsOn = ex.handsOn || [];
+      learn.facts = ex.facts || null;
+      learn.scenarios = ex.scenarios || [];
+      learn.inScope = ex.inScope || [];
+      learn.outScope = ex.outScope || [];
+    } catch {}
+    return learn;
   }
-  const dir = path.join(__dirname, '..', 'data', 'study');
-  const study = {};
+
+  const cdir = path.join(__dirname, '..', 'data', 'curricula', exam.id);
+  let meta = {};
   try {
-    for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+    meta = JSON.parse(fs.readFileSync(path.join(cdir, 'meta.json'), 'utf8'));
+  } catch {
+    return { lessons: [], glossary: [], primer: [], path: [], handsOn: [] };
+  }
+  const byId = {};
+  try {
+    for (const f of fs.readdirSync(cdir).filter((f) => /^d\d+\.json$/.test(f)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
       try {
-        for (const s of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) if (s && s.id) study[s.id] = s;
+        for (const l of JSON.parse(fs.readFileSync(path.join(cdir, f), 'utf8'))) if (l && l.id) byId[l.id] = l;
       } catch {}
     }
   } catch {}
-  for (const l of learn.lessons || []) if (study[l.id]) l.study = study[l.id];
-  // data/exam.json (from the official guide): the study-path domain order and the 4 hands-on exercises.
-  try {
-    const ex = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'exam.json'), 'utf8'));
-    learn.path = (ex.domains || []).map((d) => ({ id: d.id, short: d.short, intro: d.intro }));
-    learn.handsOn = ex.handsOn || [];
-  } catch {}
-  return learn;
+  const custom = readJson(lessonsFile(exam), {});
+  for (const [k, v] of Object.entries(custom)) if (v && k) byId[k] = { ...(byId[k] || {}), ...v };
+  const lessons = Object.values(byId).sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
+  return {
+    source: meta.source || '',
+    lessons,
+    glossary: meta.glossary || [],
+    primer: meta.primer || [],
+    path: meta.path || [],
+    handsOn: meta.handsOn || [],
+    facts: meta.facts || null,
+    scenarios: meta.scenarios || [],
+    inScope: meta.inScope || [],
+    outScope: meta.outScope || [],
+  };
 });
 
 // ---------- Lessons for the exams without built-in ones (Learn tab) ----------
@@ -740,7 +812,8 @@ ipcMain.handle('lessons:list', () => {
   try {
     builtIn = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', lessonsFile(exam)), 'utf8'));
   } catch {}
-  return Object.values({ ...builtIn, ...readJson(lessonsFile(exam), {}) });
+  const tasks = validTasks(exam);
+  return Object.values({ ...builtIn, ...readJson(lessonsFile(exam), {}) }).filter((l) => l && tasks.has(l.id));
 });
 
 ipcMain.handle('lessons:generate', async (_e, id) => {
@@ -783,11 +856,13 @@ ipcMain.handle('lessons:generate', async (_e, id) => {
 ipcMain.handle('bank:list', () => {
   // The shipped copy of a built-in question wins over an older local copy with the same id,
   // so revised built-in questions reach people who generated the originals.
-  const builtIn = activeExam().id === DEFAULT_EXAM ? builtInBank() : [];
+  const exam = activeExam();
+  const builtIn = exam.id === DEFAULT_EXAM ? builtInBank() : [];
   const ids = new Set(builtIn.map((q) => q.id));
+  const tasks = validTasks(exam);
   // Older local questions that don't match the guide's item style (e.g. company-name stems, Select TWO without saying so)
-  // stay in the file but are left out of practice.
-  const mine = forActive(readJson('question-bank.json', [])).filter((q) => !ids.has(q.id) && !hardIssues(q).length);
+  // or belong to retired task numbers stay in the file but are left out of practice.
+  const mine = forActive(readJson('question-bank.json', [])).filter((q) => !ids.has(q.id) && tasks.has(q.task_statement) && !hardIssues(q).length);
   return { bank: [...builtIn, ...mine], jobs: forActive(readJson('bank-jobs.json', [])) };
 });
 
@@ -821,9 +896,13 @@ ipcMain.handle('bank:import', async () => {
   // Files exported before the switcher carry no exam; they belong to the exam that is active now.
   // Questions exported for a different exam are skipped.
   const exam = activeExam().id;
+  const validExamIds = new Set(EXAMS.map((e) => e.id));
+  const tagExam = (q) => (q.exam && validExamIds.has(q.exam) ? q.exam : exam);
   const mine = readJson('question-bank.json', []);
-  const seen = new Set([...mine, ...builtInBank()].flatMap((q) => [q.id, q.question]));
-  const fresh = incoming.filter((q) => (q.exam || exam) === exam && !seen.has(q.id) && !seen.has(q.question)).map((q) => ({ ...q, exam }));
+  const seen = new Set([...mine, ...builtInBank()].flatMap((q) => [`${examOf(q)}|${q.id}`, `${examOf(q)}|${q.question}`]));
+  const fresh = incoming
+    .map((q) => ({ ...q, exam: tagExam(q) }))
+    .filter((q) => !seen.has(`${q.exam}|${q.id}`) && !seen.has(`${q.exam}|${q.question}`));
   writeJson('question-bank.json', [...mine, ...fresh]);
   return { added: fresh.length, skipped: incoming.length - fresh.length };
 });
@@ -1043,6 +1122,42 @@ ipcMain.handle('sync:files', () => Object.fromEntries(syncFiles().map((f) => [f,
 ipcMain.handle('sync:apply', (_e, files) => {
   for (const f of syncFiles()) if (files && files[f] !== undefined) writeJson(f, files[f]);
   return true;
+});
+ipcMain.handle('backup:export', async (_e, payload = {}) => {
+  const res = await dialog.showSaveDialog(win, {
+    title: 'Export study progress backup',
+    defaultPath: `claude-cert-coach-backup-${new Date().toISOString().slice(0, 10)}.json`,
+    filters: [{ name: 'Study backup', extensions: ['json'] }],
+  });
+  if (res.canceled || !res.filePath) return null;
+  const data = {
+    format: 'claude-cert-coach-backup',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    files: payload.files || {},
+    store: payload.store || {},
+  };
+  fs.writeFileSync(res.filePath, JSON.stringify(data, null, 2), 'utf8');
+  return { file: res.filePath };
+});
+ipcMain.handle('backup:import', async () => {
+  const res = await dialog.showOpenDialog(win, {
+    title: 'Import study progress backup',
+    properties: ['openFile'],
+    filters: [{ name: 'Study backup', extensions: ['json'] }],
+  });
+  if (res.canceled || !res.filePaths.length) return null;
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(res.filePaths[0], 'utf8'));
+  } catch {
+    throw new Error('That file is not valid JSON.');
+  }
+  if (!raw || raw.format !== 'claude-cert-coach-backup' || typeof raw.files !== 'object' || typeof raw.store !== 'object') {
+    throw new Error('That file is not a Claude Cert Coach study backup.');
+  }
+  for (const f of syncFiles()) if (raw.files[f] !== undefined) writeJson(f, raw.files[f]);
+  return { store: raw.store, exportedAt: raw.exportedAt };
 });
 ipcMain.handle('sync:fetch', async (_e, { method = 'GET', url, body, auth }) => {
   const u = new URL(url);

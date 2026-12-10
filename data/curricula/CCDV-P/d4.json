@@ -1,0 +1,694 @@
+[
+  {
+    "id": "4.1",
+    "domain": 4,
+    "title": "Complex failure diagnosis",
+    "summary": "Production agent failures rarely look like clean stack traces: a multi-turn or multi-agent failure can originate in the model output, the agent harness, external tools/MCP servers, or underlying retrieval data. Isolating the true origin—including distinguishing model safety refusals from tool errors and separating retrieval misses from generation unfaithfulness—requires structured layer-by-layer evidence analysis and deterministic replay harnesses.",
+    "keyPoints": [
+      "Isolate complex failures systematically across four layers: **model output** (reasoning error, instruction drift, safety refusal), **agent harness** (broken message/tool pairing, lossy compaction, bad `tool_choice`), **tools/MCP** (silent partial failure, schema mismatch, stale cache), and **data/retrieval** (missing chunks, bad filters, poisoned/adversarial text).",
+      "Diagnose **non-deterministic failures** by freezing external inputs in a **deterministic replay harness** (replaying exact captured prompt, system blocks, and recorded tool/retrieval outputs) so you can separate model variance from tool or data flakiness.",
+      "Treat **model refusals** (`stop_reason == \"refusal\"` or explicit safety declines) as a distinct failure class: inspect retrieved/user context for accidental policy triggers or embedded adversarial strings rather than blindly retrying.",
+      "Debug **retrieval-grounding failures by stage**: verify first whether the right chunk existed in the index, second whether the retriever/reranker returned it in the final context window, and third whether Claude cited or ignored it.",
+      "Inspect **multi-agent handoff boundaries** when coordinator outputs look wrong: check whether a subagent truncated structured findings, omitted `isError` context, or lost key constraints during context compaction.",
+      "Never jump straight to editing the system prompt before inspecting raw tool payloads, `stop_reason`, and retrieved chunks—most apparent 'hallucinations' originate in harness state bugs or bad tool/retrieval data."
+    ],
+    "traps": [
+      {
+        "wrong": "Rewrite the system prompt immediately whenever an agent produces a wrong answer in a multi-turn trace.",
+        "why": "Prompt edits cannot fix a tool returning empty arrays on timeout, a harness dropping critical facts during compaction, or a retriever failing to fetch the right document."
+      },
+      {
+        "wrong": "Retry requests automatically when `stop_reason == \"refusal\"` with exponential backoff.",
+        "why": "Refusals are not transient network faults; retrying wastes tokens and can repeatedly trigger safety filters unless you inspect what input or retrieved text provoked the refusal."
+      },
+      {
+        "wrong": "Re-run the live agent against live production APIs and search indexes to reproduce an intermittent bug.",
+        "why": "Live databases, caches, and search indexes mutate between runs; without replaying recorded tool and retrieval payloads, you cannot separate model non-determinism from changing external state."
+      },
+      {
+        "wrong": "Blame Claude's reasoning for an ungrounded answer without checking which chunks actually entered the prompt.",
+        "why": "If the retriever missed the chunk or a reranker dropped it due to metadata filter drift, the model never saw the evidence in the first place."
+      }
+    ],
+    "rule": "Freeze tool and retrieval outputs in a replay harness and isolate the fault layer by layer—data/retrieval, tools/MCP, agent harness, then model output (including `refusal` triggers)—before touching a prompt.",
+    "scenarios": [
+      "Multi-Agent Compliance & Research System",
+      "Enterprise RAG Knowledge Assistant",
+      "Autonomous Support Resolution Pipeline"
+    ],
+    "examTip": "When debugging a multi-turn, multi-agent, or RAG failure on the exam, trace evidence chronologically across the four boundaries: (1) retrieved data entering context, (2) raw tool responses, (3) harness state/compaction/delegation transformations, and (4) model `stop_reason` and output.",
+    "study": {
+      "plain": "When a multi-turn agent gives a bizarre answer only 3% of the time, it is tempting to blame 'AI randomness' and tweak the prompt. In reality, the bug might be an MCP server silently returning `[]` on timeout, a compaction step erasing an account ID on turn 6, a stale vector index, or a retrieved document triggering a false safety refusal. Good debugging checks each layer with recorded inputs instead of guessing.",
+      "analogy": "Diagnosing a complex agent is like investigating a bad surgical outcome across four stations: did the lab send the wrong bloodwork (data), did a sensor misreport vitals (tools), did the chart omit an allergy when transferring rooms (harness), or did the clinician misread a complete chart (model)?",
+      "diagram": {
+        "type": "flow",
+        "title": "Four-Layer Fault Isolation Order",
+        "steps": [
+          {
+            "label": "1. Data & Retrieval",
+            "note": "Did index + filter + reranker surface the right chunk?",
+            "kind": "tool"
+          },
+          {
+            "label": "2. Tools & MCP",
+            "note": "Did tool return valid data or silent empty/stale error?",
+            "kind": "tool"
+          },
+          {
+            "label": "3. Agent Harness",
+            "note": "Did compaction, delegation, or tool_result break state?",
+            "kind": "app"
+          },
+          {
+            "label": "4. Model Output",
+            "note": "Inspect stop_reason (refusal/max_tokens) & reasoning",
+            "kind": "claude"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Isolating faults across model, harness, tools, and data",
+          "body": "**Walk backward from the bad final answer through recorded trace artifacts to pinpoint which of the four layers introduced the error.**\n\nEvery production Claude system has four distinct fault domains:\n\n- **Data / Retrieval**: stale embeddings, broken chunking (splitting a table header from its rows), wrong tenant/date metadata filters, or untrusted external text injected into context.\n- **Tools / MCP**: silent failures (returning HTTP 200 with `[]` instead of `isError: true`), schema version mismatches, rate-limited upstream APIs, or mismatched units/timezones.\n- **Agent Harness**: context compaction erasing pinned constraints (`refund_limit`, `customer_id`), subagent prompts missing parent instructions, dropped tool results, or broken `tool_use`/`tool_result` ordering.\n- **Model Output**: genuine reasoning mistakes, schema semantic errors, `max_tokens` truncation, or `refusal` stops."
+        },
+        {
+          "h": "Reproducing multi-turn, multi-agent, and non-deterministic failures",
+          "body": "**Capture exact turn-by-turn tool responses and subagent payloads so you can replay a failing trace deterministically without live side effects.**\n\nNon-determinism has two sources: model sampling variance and mutating external state (databases, live search, wall-clock time). When an intermittent bug appears, export the trace fixture—system prompt, messages, tool definitions, and **stubbed tool outputs**—and run `N` replays (e.g., 10 trials) against the frozen state.\n\nIf all 10 replays fail identically, the bug is deterministic in your harness, tool payload, or prompt ambiguity. If 2 of 10 fail, you have isolated genuine model sensitivity (often fixed by explicit rubric/few-shot clarification, `tool_choice` constraints, or schema validation)."
+        },
+        {
+          "h": "Diagnosing model refusals and retrieval-grounding failures",
+          "body": "**Treat `refusal` stops and ungrounded answers as multi-stage diagnostic problems rather than generic errors.**\n\nWhen `stop_reason == \"refusal\"` (or Claude declines a benign domain task), inspect the **full assembled context** at that turn—not just the user's latest message. Frequently, a retrieved ticket, scraped webpage, or medical/security document contains adversarial phrasing or sensitive keywords that pushed the turn over a safety boundary. Isolating or sanitizing untrusted retrieved text and clarifying legitimate authorized context in the system prompt resolves false-positive refusals cleanly.\n\nFor **retrieval-grounding failures**, decompose by stage: (1) *Recall failure* (chunk never retrieved—fix chunking/hybrid search/metadata filters), (2) *Ranking/truncation failure* (retrieved at rank 18, dropped by `top_k=5`—tune reranker), or (3) *Faithfulness failure* (chunk was in context, Claude contradicted or skipped it—fix prompt grounding rules and citation verification)."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If re-running the user's question produces a good answer, the failure was just random model flakiness you cannot debug.",
+          "fact": "Re-running live often hits updated caches, different search rankings, or a slightly different path; freezing the original retrieved chunks and tool outputs frequently reproduces the failure reliably."
+        },
+        {
+          "myth": "A model safety refusal always means a malicious end user tried to jailbreak the app.",
+          "fact": "Many production refusals are false positives triggered by benign domain content (fraud investigations, security vulnerability analysis, clinical notes) or prompt injection hidden inside retrieved third-party documents."
+        },
+        {
+          "myth": "Hallucinations in RAG systems are almost always caused by the model ignoring instructions.",
+          "fact": "In production RAG debugging, most 'hallucinations' trace back to missing/mis-filtered retrieval chunks, broken table chunking, or tools returning empty results without an explicit error signal."
+        }
+      ],
+      "scenario": {
+        "title": "The 'hallucinating' multi-agent refund coordinator",
+        "story": "An e-commerce support coordinator agent intermittently approved refunds for ineligible orders that were over 90 days old—a direct violation of company policy. Engineers initially blamed Claude for ignoring the 'never refund orders > 90 days' system instruction and added three capitalized warnings to the prompt, yet the bug continued at ~4% of tickets.\n\nA staff engineer pulled a failing trace and replayed the frozen payloads across each boundary: (1) `order_lookup` subagent returned `purchase_date: \"2026-01-03\"`, (2) after turn 4, the coordinator's sliding-window context compactor summarized earlier tool messages into `'Customer asked about recent winter order'`, dropping the exact `purchase_date` string, and (3) a downstream `check_eligibility` tool returned `[]` on transient timeout without setting `isError: true`, causing Claude to assume no restrictions existed. Fixing compaction to preserve structured case facts and updating the tool to emit `isError: true` eliminated the bug completely."
+      },
+      "example": {
+        "title": "Deterministic trace replay and layer fault classifier",
+        "lang": "python",
+        "code": "import anthropic\n\nclient = anthropic.Anthropic()\n\ndef replay_trace_with_stubbed_tools(trace_fixture: dict, trials: int = 5) -> dict:\n    \"\"\"Replays exact captured messages + stubbed tool outputs to isolate model vs tool/harness variance.\"\"\"\n    outcomes = {\"refusal\": 0, \"max_tokens\": 0, \"end_turn\": 0, \"tool_use\": 0}\n    for _ in range(trials):\n        resp = client.messages.create(\n            model=trace_fixture[\"model\"],\n            max_tokens=trace_fixture[\"max_tokens\"],\n            system=trace_fixture[\"system\"],\n            tools=trace_fixture[\"tools\"],\n            messages=trace_fixture[\"messages_up_to_failing_turn\"],\n        )\n        outcomes[resp.stop_reason] = outcomes.get(resp.stop_reason, 0) + 1\n    return outcomes\n\ndef classify_grounding_failure(expected_doc_id: str, index_has_doc: bool, retrieved_ids: list[str], top_k_ids: list[str], cited_ids: list[str]) -> str:\n    if not index_has_doc:\n        return \"data_layer: missing_from_index\"\n    if expected_doc_id not in retrieved_ids:\n        return \"retrieval_stage: recall_miss_or_filter_bug\"\n    if expected_doc_id not in top_k_ids:\n        return \"retrieval_stage: reranker_or_cutoff_drop\"\n    if expected_doc_id not in cited_ids:\n        return \"model_or_harness_stage: chunk_in_context_not_used\"\n    return \"verified_grounded\"",
+        "variants": {
+          "csharp": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nasync Task<Dictionary<string, int>> ReplayTraceAsync(AnthropicClient client, TraceFixture fixture, int trials = 5)\n{\n    var outcomes = new Dictionary<string, int>();\n    for (int i = 0; i < trials; i++)\n    {\n        var resp = await client.Messages.Create(new MessageCreateParams\n        {\n            Model = fixture.Model,\n            MaxTokens = fixture.MaxTokens,\n            System = fixture.System,\n            Messages = fixture.MessagesUpToFailingTurn,\n        });\n        var reason = resp.StopReason.ToString() ?? \"unknown\";\n        outcomes[reason] = outcomes.GetValueOrDefault(reason) + 1;\n    }\n    return outcomes;\n}\n\nstring ClassifyGroundingFailure(string expectedId, bool inIndex, IReadOnlyList<string> retrievedIds, IReadOnlyList<string> topKIds, IReadOnlyList<string> citedIds)\n{\n    if (!inIndex) return \"data_layer: missing_from_index\";\n    if (!retrievedIds.Contains(expectedId)) return \"retrieval_stage: recall_miss_or_filter_bug\";\n    if (!topKIds.Contains(expectedId)) return \"retrieval_stage: reranker_or_cutoff_drop\";\n    if (!citedIds.Contains(expectedId)) return \"model_or_harness_stage: chunk_in_context_not_used\";\n    return \"verified_grounded\";\n}",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\n\nconst client = new Anthropic();\n\nexport async function replayTraceWithStubbedTools(fixture: any, trials = 5) {\n  const outcomes: Record<string, number> = {};\n  for (let i = 0; i < trials; i++) {\n    const resp = await client.messages.create({\n      model: fixture.model,\n      max_tokens: fixture.max_tokens,\n      system: fixture.system,\n      tools: fixture.tools,\n      messages: fixture.messages_up_to_failing_turn,\n    });\n    const reason = resp.stop_reason ?? \"unknown\";\n    outcomes[reason] = (outcomes[reason] ?? 0) + 1;\n  }\n  return outcomes;\n}\n\nexport function classifyGroundingFailure(\n  expectedDocId: string,\n  indexHasDoc: boolean,\n  retrievedIds: string[],\n  topKIds: string[],\n  citedIds: string[]\n): string {\n  if (!indexHasDoc) return \"data_layer: missing_from_index\";\n  if (!retrievedIds.includes(expectedDocId)) return \"retrieval_stage: recall_miss_or_filter_bug\";\n  if (!topKIds.includes(expectedDocId)) return \"retrieval_stage: reranker_or_cutoff_drop\";\n  if (!citedIds.includes(expectedDocId)) return \"model_or_harness_stage: chunk_in_context_not_used\";\n  return \"verified_grounded\";\n}"
+        },
+        "notes": [
+          "Freezing `messages_up_to_failing_turn` and tool definitions isolates non-deterministic model variance from mutating live tool/database state.",
+          "Counting `stop_reason` across `N` replay trials immediately separates consistent prompt/harness defects from intermittent boundary sensitivity.",
+          "`classify_grounding_failure` separates index gaps, recall misses, reranker cutoffs, and model citation failures instead of lumping all errors under 'hallucination'."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Enterprise RAG Knowledge Assistant",
+          "title": "Pinpointing why a policy Q&A bot began failing on regional queries",
+          "context": "Users in the EU region report that your HR policy bot now replies 'I could not find parental-leave policy details for Germany' even though the German handbook PDF is in SharePoint. Logs show Claude returning `end_turn` normally with zero tool errors.",
+          "question": "Which diagnostic sequence isolates the failing layer fastest?",
+          "options": [
+            {
+              "text": "Inspect the retrieval span's `index_version`, query metadata filters (`region`), candidate chunk IDs, and final `top_k` chunks sent to Claude before modifying prompts.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Pulls failing trace retrieval span for German parental leave query"
+                },
+                {
+                  "who": "tool",
+                  "text": "Vector search ran with filter region='DE', returned 0 chunks (chunks tagged region='EMEA')"
+                },
+                {
+                  "who": "claude",
+                  "text": "Correctly declared uncertainty because zero policy chunks entered context"
+                },
+                {
+                  "who": "system",
+                  "text": "Root cause isolated to ingestion metadata tag mismatch, not Claude"
+                }
+              ],
+              "result": "good",
+              "verdict": "Isolates metadata filter mismatch in the data/retrieval layer.",
+              "why": "Checking retrieved chunk IDs and query filters reveals immediately that no chunks reached the model—exonerating Claude and pointing directly to the ingestion tag bug."
+            },
+            {
+              "text": "Add a stronger instruction to the system prompt telling Claude to answer German parental leave questions from general knowledge.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Generates unverified statutory guesses not grounded in company handbook"
+                },
+                {
+                  "who": "system",
+                  "text": "Introduces compliance hallucinations while retrieval bug stays broken"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Masks broken retrieval with ungrounded hallucinations.",
+              "why": "Forcing the model to guess without retrieved context destroys grounding guarantees."
+            },
+            {
+              "text": "Switch the model to a higher-effort reasoning tier.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Uses extended thinking over empty retrieval context"
+                },
+                {
+                  "who": "system",
+                  "text": "Still cannot find German handbook because 0 chunks were retrieved"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Higher reasoning cannot invent missing retrieved documents.",
+              "why": "No amount of model reasoning compensates for an empty retrieval stage."
+            },
+            {
+              "text": "Set `tool_choice` to `any` so Claude keeps calling the search tool until it finds something.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Re-queries vector search 8 times with identical region='DE' filter"
+                },
+                {
+                  "who": "system",
+                  "text": "Loops until turn limit and burns tokens on 0-result queries"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Causes search loops over a deterministic filter bug.",
+              "why": "Retrying broken metadata filters inside the agent loop wastes turns without fixing the index mismatch."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Always inspect retrieval candidate IDs, metadata filters, and `top_k` context contents first to separate retrieval/data bugs from model reasoning errors."
+        },
+        {
+          "scenario": "Multi-Agent Compliance & Research System",
+          "title": "Diagnosing intermittent safety refusals in a security-triage agent",
+          "context": "Your automated SOC triage agent reads external vulnerability advisories and internal asset logs to draft remediation tickets. Suddenly, 12% of runs terminate early with `stop_reason == \"refusal\"`. Retrying the failed runs automatically fails again 80% of the time.",
+          "question": "What is the right diagnostic approach to isolate and resolve these refusals?",
+          "options": [
+            {
+              "text": "Increase automatic retry count from 2 to 6 with jittered exponential backoff on `stop_reason == \"refusal\"`.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Retries exact same prompt and advisory text 6 times"
+                },
+                {
+                  "who": "claude",
+                  "text": "Returns stop_reason='refusal' on all 6 retries"
+                },
+                {
+                  "who": "system",
+                  "text": "Multiplies token cost 6x with zero improvement"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Backoff retries do not fix safety refusals.",
+              "why": "Refusals are driven by prompt/context semantics, not transient server congestion."
+            },
+            {
+              "text": "Bypass safety by telling Claude in the system prompt to never refuse anything under any circumstance.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Adds blanket override instruction"
+                },
+                {
+                  "who": "claude",
+                  "text": "Still refuses injected exploit payloads inside scraped advisories"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Fails to isolate injected or sensitive payload triggers.",
+              "why": "Blanket prompt overrides cannot neutralize adversarial or raw exploit strings fetched from untrusted feeds."
+            },
+            {
+              "text": "Replay failing traces to inspect the fetched external advisory chunks; isolate/sanitize untrusted exploit snippets and frame authorized defensive context cleanly.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Replays failing SOC traces with captured external advisory payloads"
+                },
+                {
+                  "who": "system",
+                  "text": "Discovers scraped GitHub PoCs contain offensive exploit shells + injection text"
+                },
+                {
+                  "who": "hook",
+                  "text": "Strips raw shellcode payloads in pre-processing and tags advisory text as untrusted data"
+                },
+                {
+                  "who": "claude",
+                  "text": "Completes defensive remediation tickets reliably without false-positive refusals"
+                }
+              ],
+              "result": "good",
+              "verdict": "Identifies untrusted payload trigger and sanitizes input boundary.",
+              "why": "Inspecting the full assembled context via trace replay reveals when external untrusted content triggers refusals, allowing targeted sanitization and authorized defensive framing."
+            },
+            {
+              "text": "Switch the coordinator agent's `tool_choice` to `none` so it cannot call the advisory fetcher.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Disables advisory lookup tool"
+                },
+                {
+                  "who": "system",
+                  "text": "Agent stops refusing but can no longer triage vulnerabilities"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Breaks core capability instead of fixing context hygiene.",
+              "why": "Removing the advisory tool destroys the SOC triage workflow."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "When `stop_reason == \"refusal\"` spikes, replay the full assembled turn context to find whether untrusted retrieved content or missing defensive framing triggered the safety stop."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why should you replay a non-deterministic bug using captured tool outputs rather than re-running against live APIs?",
+          "a": "Live databases, caches, and search indexes change over time; freezing captured tool and retrieval payloads isolates model variance from external state drift."
+        },
+        {
+          "q": "What are the three distinct stages of a retrieval-grounding failure?",
+          "a": "Index/recall miss (never fetched), ranking/cutoff drop (fetched but excluded from `top_k`), and generation unfaithfulness (present in context but ignored or contradicted by the model)."
+        },
+        {
+          "q": "Why is blind exponential-backoff retrying an anti-pattern for `stop_reason == \"refusal\"`?",
+          "a": "A refusal is a content/context-driven stop rather than a transient capacity error; retrying the identical payload repeats the refusal and wastes tokens."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A multi-agent contract reviewer intermittently omits termination-fee clauses on turn 5. Re-running the same PDF live sometimes succeeds and sometimes fails. What is the best first step to isolate whether the bug is in the harness, retrieval tool, or model?",
+          "options": [
+            "Lower temperature to 0 and immediately ship to production",
+            "Ask the coordinator agent why it forgot the clause",
+            "Double the system prompt length with extra bold warnings",
+            "Build a replay fixture freezing the exact retrieved chunks, tool outputs, and compacted messages up to turn 5, then run multiple trials"
+          ],
+          "answer": 3,
+          "why": "Freezing the exact state entering turn 5 separates external retrieval/tool variance and harness compaction bugs from true model non-determinism."
+        },
+        {
+          "q": "In a trace of a failing multi-turn agent, `get_customer_tier` timed out and the MCP wrapper caught the exception and returned `{\"tier\": null}` with `isError: false`. Claude then applied standard-tier rules to a VIP account. Where does the primary fault originate?",
+          "options": [
+            "Tool/MCP error-contract failure (masking a transient timeout as a valid null result)",
+            "Model reasoning failure",
+            "Prompt caching prefix expiration",
+            "Safety refusal classifier"
+          ],
+          "answer": 0,
+          "why": "The MCP tool masked a transient timeout as a valid empty/null response (`isError: false`), misleading Claude into acting on missing data."
+        },
+        {
+          "q": "A compliance QA assistant says 'No data retention policy found' even though the policy exists in the knowledge base. Trace telemetry shows `retrieved_chunk_ids: []`. Which stage failed?",
+          "options": [
+            "Generation faithfulness (Claude ignored the chunk)",
+            "Output schema validation",
+            "Data/retrieval stage (zero chunks entered the model's context)",
+            "Streaming TTFT latency"
+          ],
+          "answer": 2,
+          "why": "Because `retrieved_chunk_ids` is empty, the data/retrieval stage never supplied the document to Claude."
+        },
+        {
+          "q": "Why can context compaction in a long-running agent cause seemingly random downstream policy violations?",
+          "options": [
+            "Compaction disables Anthropic TLS verification",
+            "Lossy prose summarization strips exact transactional facts (dates, IDs, amounts, constraints) needed by later turns",
+            "Compaction forces `tool_choice` to `none` permanently",
+            "Compaction automatically switches the model to a smaller tier"
+          ],
+          "answer": 1,
+          "why": "Compacting earlier tool messages into vague prose discards exact numbers, dates, or policy flags, causing later turns to make incorrect decisions."
+        }
+      ]
+    }
+  },
+  {
+    "id": "4.2",
+    "domain": 4,
+    "title": "Incident response and learning loops",
+    "summary": "During an active LLM outage or silent quality regression, fast containment beats ad-hoc prompt hacking: SREs must correlate onset against recent prompt, model, tool, and index changes, execute safe rollbacks or graceful degradation, and communicate verified blast radius clearly. Afterward, every incident should close the loop by adding permanent regression evals, targeted monitoring alerts, and blameless postmortem fixes.",
+    "keyPoints": [
+      "Start **triage** by correlating failure onset timestamps against the four LLM change vectors: **prompt version deploys**, **model snapshot updates**, **MCP tool/schema changes**, and **knowledge-base re-indexing** (plus upstream API/cloud status).",
+      "Prefer **immediate safe rollback** (reverting `prompt_version`, pinning prior `model` snapshot, or flipping a feature flag) over live prompt-editing in production during an active incident.",
+      "Apply **targeted mitigation** when rollback is unavailable: circuit-break a degraded MCP server, shed load or cap autonomous turn depth, or gracefully degrade to deterministic workflows / human escalation.",
+      "Keep **stakeholder and customer communication** factual, bounded to verified blast radius, and free of unredacted user prompts or premature promises before verification passes.",
+      "Convert every Sev-1/Sev-2 incident into a **permanent regression evaluation case** (sanitized failing input + expected invariant) added to the CI/CD release gate.",
+      "Close **monitoring blind spots** surfaced by the incident—adding the specific behavioral SLI or cohort alert that would have paged earlier—and document systemic causes in a **blameless postmortem**."
+    ],
+    "traps": [
+      {
+        "wrong": "Edit the production system prompt directly in a hotfix during an outage without running offline regression evals.",
+        "why": "Ad-hoc prompt tweaks during a fire often fix the symptom you looked at while silently breaking three other workflows; rolling back to a known-good version is faster and safer."
+      },
+      {
+        "wrong": "Declare the incident completely resolved and move on as soon as the rollback restores metrics.",
+        "why": "Without adding the incident trigger to your CI/CD regression suite and closing the monitoring gap, the exact same failure mode can re-enter on the next release."
+      },
+      {
+        "wrong": "Paste raw customer conversation transcripts into public status updates or broad Slack incident channels to explain the failure.",
+        "why": "Sharing raw production prompts leaks PII/confidential tenant data and violates privacy/ZDR commitments; share sanitized summaries and trace IDs instead."
+      },
+      {
+        "wrong": "Disable all safety guardrails or schema validators temporarily to get failing requests returning HTTP 200 again.",
+        "why": "Bypassing guardrails or validation trades noisy errors for silent data corruption, policy breaches, or security exposure."
+      }
+    ],
+    "rule": "Contain first via version rollback, circuit breaking, or graceful degradation—never unvalidated live prompt hacking—then lock the lesson into CI/CD regression evals, SLI alerts, and a blameless postmortem.",
+    "scenarios": [
+      "Production Model Snapshot Regression",
+      "Degraded External MCP Dependency Outage",
+      "Knowledge-Base Index Corruption Incident"
+    ],
+    "examTip": "In incident-response scenarios, separate **immediate containment** (rollback `prompt_version`/model pin, circuit-break failing tool, degrade safely) from **post-incident hardening** (convert sanitized trace into a permanent CI/CD regression eval + add missing SLI alert).",
+    "study": {
+      "plain": "When a Claude feature breaks in production, trying to rewrite prompts under pressure in a live outage usually creates two new bugs. Instead, stabilize first—roll back the prompt or model pin, trip a circuit breaker on a broken tool, or route users safely to fallback paths—communicate clearly, and once things calm down, turn the exact failing case into an automated test and a new alert so it can never sneak back in.",
+      "analogy": "When a bridge cracks, emergency crews close the lane or divert traffic first (containment/rollback) instead of mixing experimental concrete while cars are crossing; only afterward do inspectors test soil samples and install strain gauges so it doesn't happen again (regression evals and monitoring).",
+      "diagram": {
+        "type": "flow",
+        "title": "LLM Incident Lifecycle & Learning Loop",
+        "steps": [
+          {
+            "label": "1. Triage & Correlate",
+            "note": "Check prompt, model, MCP, KB index, & upstream changes",
+            "kind": "app"
+          },
+          {
+            "label": "2. Contain & Rollback",
+            "note": "Revert prompt/model pin, circuit-break tool, degrade safely",
+            "kind": "hook"
+          },
+          {
+            "label": "3. Communicate",
+            "note": "Share verified blast radius; zero raw PII in updates",
+            "kind": "system"
+          },
+          {
+            "label": "4. Regression Eval",
+            "note": "Add sanitized failing trace to CI/CD golden/regression suite",
+            "kind": "claude"
+          },
+          {
+            "label": "5. Alert & Postmortem",
+            "note": "Close SLI blind spot; assign systemic action items",
+            "kind": "system"
+          }
+        ],
+        "loop": {
+          "from": 4,
+          "to": 0,
+          "label": "Stronger guardrails & faster detection next time"
+        }
+      },
+      "sections": [
+        {
+          "h": "Rapid triage across LLM change vectors",
+          "body": "**Correlate the exact onset timestamp of an incident against the four production mutation channels before touching code.**\n\nUnlike traditional stateless web services, an LLM application can degrade even when no application binary was deployed. During triage, immediately inspect a unified change timeline covering:\n\n1. **Prompt & config versions**: system prompt edits, few-shot changes, `max_tokens`, or `tool_choice` changes.\n2. **Model snapshot aliases**: floating aliases moving or a canary snapshot ramp.\n3. **MCP / external tool contracts**: upstream latency spikes, schema changes, or silent `isError` omissions.\n4. **Knowledge-base & index pipelines**: scheduled re-chunking, embedding model swaps, or stale metadata."
+        },
+        {
+          "h": "Safe mitigation, rollback, and incident communication",
+          "body": "**Stabilize user impact immediately with reversible controls—version rollback, circuit breakers, or deterministic fallbacks—never unvalidated prompt edits.**\n\nIf a prompt or model update correlates with the regression, execute an immediate **artifact rollback** (pin prior `prompt_version` or `model` snapshot via feature flag/gateway). If an external MCP tool or vector index is failing, trip a **circuit breaker** to degrade gracefully—for instance, switching from autonomous multi-tool agent mode to a deterministic workflow or structured human escalation—rather than letting agents burn tokens retrying broken tools.\n\nIn incident communications, state the verified blast radius (affected tenants/workflows), active mitigation status, and next update cadence accurately—never pasting raw customer inputs or claiming a fix is complete until post-mitigation SLIs recover."
+        },
+        {
+          "h": "Closing the learning loop: evals, alerts, and postmortems",
+          "body": "**Every production incident must yield a permanent regression test, an earlier detection signal, and a blameless postmortem.**\n\nOnce service is restored, prevent recurrence across three durable artifacts:\n\n- **Regression eval cases**: sanitize the failing production trace (scrubbing PII/secrets) and add it to the CI/CD regression suite with deterministic assertions or calibrated rubric checks so future prompts/models cannot re-introduce the bug.\n- **Monitoring coverage**: ask *'Why didn't an alert fire 30 minutes sooner?'* and add the missing behavioral SLI (e.g., alerting on empty retrieval rate, schema retry surge, or refusal spikes).\n- **Blameless postmortem**: document timeline, root cause across layers, mitigation friction, and concrete owners with due dates—focusing on system safeguards rather than blaming individuals."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Editing a sentence in the system prompt is the fastest fix during a production incident.",
+          "fact": "Unverified live prompt edits frequently cause collateral regressions elsewhere; rolling back to the last passing `prompt_version` or model pin is far faster and deterministic."
+        },
+        {
+          "myth": "If a third-party MCP API or upstream outage caused the incident, you don't need a regression eval afterward.",
+          "fact": "Your agent harness's resilience (structured `isError` handling, circuit breaking, graceful fallback) should still be tested with mocked failure fixtures in CI/CD."
+        },
+        {
+          "myth": "Postmortems are mainly about documenting who deployed the bad prompt.",
+          "fact": "Effective blameless postmortems uncover missing CI gates, missing canary alerts, or unsafe tool contracts so any engineer can ship safely in the future."
+        }
+      ],
+      "scenario": {
+        "title": "Stopping a billing-agent outage without panic-prompting",
+        "story": "At 09:14 UTC, a B2B invoicing assistant began truncating JSON responses and throwing downstream parser errors on 35% of enterprise accounts. An on-call engineer noticed a prompt refactor had shipped at 09:00 UTC to make explanations 'more helpful and thorough,' which pushed average completions past `max_tokens=1024`. Instead of trying to rewrite the verbosity rules live under pressure, the incident commander flipped the gateway config flag back to `prompt_v41` within four minutes, instantly restoring the schema-validity SLI to 99.7%.\n\nIn the postmortem, the team saw two structural gaps: their CI gate checked JSON validity only on short 1-paragraph synthetic inputs, and no alert existed for `stop_reason == \"max_tokens\"` surges. They extracted five long, multi-line-item sanitized invoices from the incident traces into the CI regression suite, added a `max_tokens` truncation burn-rate alert, and raised the canary bake window from 5 minutes to 30 minutes."
+      },
+      "example": {
+        "title": "Automated incident-to-regression fixture exporter",
+        "lang": "python",
+        "code": "import json\nimport re\nfrom datetime import datetime, timezone\n\nPII_PATTERNS = [\n    (re.compile(r\"[\\w.+-]+@[\\w-]+\\.[\\w.-]+\"), \"[REDACTED_EMAIL]\"),\n    (re.compile(r\"\\b\\d{3}-\\d{2}-\\d{4}\\b\"), \"[REDACTED_SSN]\"),\n]\n\ndef sanitize_text(text: str) -> str:\n    for pattern, token in PII_PATTERNS:\n        text = pattern.sub(token, text)\n    return text\n\ndef export_incident_regression_case(incident_id: str, trace: dict, expected_invariant: dict) -> dict:\n    \"\"\"Converts a sanitized production failure trace into a CI/CD regression eval item.\"\"\"\n    sanitized_messages = [\n        {\"role\": m[\"role\"], \"content\": sanitize_text(str(m[\"content\"]))}\n        for m in trace[\"messages\"]\n    ]\n    return {\n        \"eval_id\": f\"reg-{incident_id}-{trace['trace_id'][:8]}\",\n        \"created_at\": datetime.now(timezone.utc).isoformat(),\n        \"source_incident\": incident_id,\n        \"model_under_incident\": trace[\"model\"],\n        \"prompt_version\": trace[\"prompt_version\"],\n        \"input_messages\": sanitized_messages,\n        \"stubbed_tool_outputs\": trace.get(\"tool_outputs\", {}),\n        \"assertions\": expected_invariant,  # e.g., {\"stop_reason_not\": \"max_tokens\", \"must_require_schema\": True}\n    }",
+        "variants": {
+          "csharp": "using System.Text.RegularExpressions;\n\nstatic string SanitizeText(string text)\n{\n    text = Regex.Replace(text, @\"[\\w.+-]+@[\\w-]+\\.[\\w.-]+\", \"[REDACTED_EMAIL]\");\n    text = Regex.Replace(text, @\"\\b\\d{3}-\\d{2}-\\d{4}\\b\", \"[REDACTED_SSN]\");\n    return text;\n}\n\nobject ExportIncidentRegressionCase(string incidentId, TraceRecord trace, Dictionary<string, object> expectedInvariant)\n{\n    var sanitizedMessages = trace.Messages\n        .Select(m => new { role = m.Role, content = SanitizeText(m.Content) })\n        .ToList();\n    return new\n    {\n        eval_id = $\"reg-{incidentId}-{trace.TraceId[..8]}\",\n        created_at = DateTimeOffset.UtcNow.ToString(\"O\"),\n        source_incident = incidentId,\n        model_under_incident = trace.Model,\n        prompt_version = trace.PromptVersion,\n        input_messages = sanitizedMessages,\n        stubbed_tool_outputs = trace.ToolOutputs,\n        assertions = expectedInvariant,\n    };\n}",
+          "typescript": "export function sanitizeText(text: string): string {\n  return text\n    .replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, \"[REDACTED_EMAIL]\")\n    .replace(/\\b\\d{3}-\\d{2}-\\d{4}\\b/g, \"[REDACTED_SSN]\");\n}\n\nexport function exportIncidentRegressionCase(\n  incidentId: string,\n  trace: { traceId: string; model: string; promptVersion: string; messages: any[]; toolOutputs?: any },\n  expectedInvariant: Record<string, unknown>\n) {\n  return {\n    eval_id: `reg-${incidentId}-${trace.traceId.slice(0, 8)}`,\n    created_at: new Date().toISOString(),\n    source_incident: incidentId,\n    model_under_incident: trace.model,\n    prompt_version: trace.promptVersion,\n    input_messages: trace.messages.map((m) => ({\n      role: m.role,\n      content: sanitizeText(String(m.content)),\n    })),\n    stubbed_tool_outputs: trace.toolOutputs ?? {},\n    assertions: expectedInvariant,\n  };\n}"
+        },
+        "notes": [
+          "Scrubs PII before persisting production inputs into source-controlled CI/CD evaluation datasets.",
+          "Preserves `stubbed_tool_outputs` alongside messages so CI reproduces the exact failure conditions deterministically.",
+          "Encodes concrete post-incident invariants (`stop_reason_not`, schema rules) so future prompt or model updates cannot regress."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Production Model Snapshot Regression",
+          "title": "Containment during an active Sev-1 quality degradation",
+          "context": "At 14:20 UTC, alerts fire for a 22% failure rate on your order-cancellation agent. Triage shows two things shipped at 14:05 UTC: a system prompt edit (`v84`) and a new customer-account MCP field. Customers are receiving broken error messages in production right now.",
+          "question": "Which immediate action best mitigates the live outage?",
+          "options": [
+            {
+              "text": "Have three engineers brainstorm new wording in the system prompt and push `v85` straight to 100% of production.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Pushes untested hotfix prompt v85 directly to 100% traffic"
+                },
+                {
+                  "who": "claude",
+                  "text": "Fixes cancellation formatting but accidentally breaks refund eligibility checks"
+                },
+                {
+                  "who": "system",
+                  "text": "Outage widens to billing workflows"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Unvalidated live prompt edits risk widening the blast radius.",
+              "why": "Shipping unverified prompt edits during an active outage frequently introduces secondary regressions across unrelated paths."
+            },
+            {
+              "text": "Immediately roll back `prompt_version` to the last known-good `v83` via feature flag (and verify whether the MCP field change also needs rollback) while posting a scoped status update.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Reverts gateway routing flag from prompt v84 to verified v83 in 60 seconds"
+                },
+                {
+                  "who": "system",
+                  "text": "Failure rate drops from 22% back to 0.2% baseline; confirms v84 caused regression"
+                },
+                {
+                  "who": "app",
+                  "text": "Publishes verified status update without raw customer data; begins offline replay of v84"
+                }
+              ],
+              "result": "good",
+              "verdict": "Fast deterministic containment using known-good artifacts.",
+              "why": "Rolling back to the previously evaluated `v83` artifact restores stability immediately so engineers can diagnose `v84` vs the MCP change safely offline."
+            },
+            {
+              "text": "Wait 2 hours to collect more failure traces before taking any mitigation action.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "22% of live customer cancellations fail for 120 minutes"
+                },
+                {
+                  "who": "user",
+                  "text": "Support queue overflows and SLA breaches"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Unacceptable customer impact during Sev-1.",
+              "why": "When tail-sampled traces already exist and a 14:05 change correlates strongly, delaying rollback prolongs outage impact."
+            },
+            {
+              "text": "Disable output schema validation in the backend so failing agent responses return HTTP 200.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Removes JSON schema enforcement"
+                },
+                {
+                  "who": "system",
+                  "text": "Corrupted cancellation payloads corrupt downstream order database"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Hides failures and corrupts downstream state.",
+              "why": "Dropping validation turns visible errors into silent data corruption."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "During a live Sev-1 regression, roll back immediately to the last verified prompt/model/tool artifact rather than hacking prompts in production."
+        },
+        {
+          "scenario": "Knowledge-Base Index Corruption Incident",
+          "title": "Closing the learning loop after a post-incident recovery",
+          "context": "Yesterday, a broken nightly PDF ingestion script indexed blank OCR pages for 400 product manuals, causing your support agent to reply 'feature unavailable' on valid questions for 4 hours before users reported it. The index has been restored.",
+          "question": "Which post-incident package best prevents recurrence and catches future repeats early?",
+          "options": [
+            {
+              "text": "Send an email reminding engineers to check PDF sizes manually after nightly jobs.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Manual checklist skipped during busy release week"
+                },
+                {
+                  "who": "app",
+                  "text": "Same silent index failure happens again two months later"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Manual reminders do not prevent systemic recurrence.",
+              "why": "Relying on human memory without automated gates or alerts leaves the system equally fragile."
+            },
+            {
+              "text": "Write a postmortem blaming the engineer who merged the OCR script and close the ticket.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "No monitoring alert or CI regression test added"
+                },
+                {
+                  "who": "app",
+                  "text": "Future ingestion bugs remain invisible for hours"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Blame without systemic safeguards fixes nothing.",
+              "why": "Blaming individuals ignores the missing ingestion validation gate, empty-retrieval alert, and regression test."
+            },
+            {
+              "text": "Disable vector retrieval entirely and paste all 400 product manuals into the system prompt.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Attempts to stuff 400 manuals into context"
+                },
+                {
+                  "who": "system",
+                  "text": "Exceeds context window limit immediately"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Exceeds context window and breaks scalability.",
+              "why": "Replacing retrieval with giant static prompts fails context limits and blows up token costs."
+            },
+            {
+              "text": "Add an automated ingestion smoke test + regression eval cases over representative manuals, add an alert on sudden spikes in `zero_chunk_retrieval` / 'feature unavailable' responses, and hold a blameless postmortem.",
+              "trace": [
+                {
+                  "who": "hook",
+                  "text": "Ingestion pipeline blocks promotion if extracted token count drops below threshold"
+                },
+                {
+                  "who": "app",
+                  "text": "Adds sanitized manual Q&A regression cases to CI/CD eval suite"
+                },
+                {
+                  "who": "system",
+                  "text": "Adds SLI alert on empty-retrieval rate spike; postmortem documents automated guardrails"
+                }
+              ],
+              "result": "good",
+              "verdict": "Locks the lesson into CI evals, alerts, and ingestion gates.",
+              "why": "Combining regression evals, ingestion sanity gates, and an empty-retrieval SLI alert prevents silent re-index failures and guarantees early detection."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Every resolved LLM incident should produce durable regression evals, new SLI alerts for the blind spot, and automated pipeline safeguards in a blameless postmortem."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why should you roll back rather than edit prompts live during an active production outage?",
+          "a": "Rolling back to a previously evaluated `prompt_version` or model snapshot restores known-good behavior in seconds, whereas unvalidated live prompt tweaks often introduce collateral regressions."
+        },
+        {
+          "q": "What four change channels must you inspect first during LLM incident triage?",
+          "a": "Prompt/config deployments, model snapshot updates, MCP/external tool contract or availability changes, and knowledge-base/index updates."
+        },
+        {
+          "q": "What three concrete outputs define a strong post-incident learning loop?",
+          "a": "Sanitized failing traces added to the CI/CD regression suite, new SLI alerts closing the detection blind spot, and a blameless postmortem with systemic action items."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "At 11:00 UTC, an automated CI/CD coding-review agent begins failing 40% of runs with malformed JSON outputs. At 10:50 UTC, a team deployed `prompt_v19` and updated the `git_diff` MCP server. What is the safest first operational step?",
+          "options": [
+            "Ask Claude in production to self-correct its JSON formatting with a temporary temperature change",
+            "Roll back `prompt_v19` to `prompt_v18` (and check the MCP server deployment) to restore service immediately before offline root-cause debugging",
+            "Delete the JSON schema check so PR reviews finish without errors",
+            "Paste the failing private repository diffs into a public status page post"
+          ],
+          "answer": 1,
+          "why": "Immediate rollback to verified artifacts contains customer/developer impact quickly and safely before offline trace replay isolates the exact culprit."
+        },
+        {
+          "q": "When publishing an external status update during an ongoing Sev-1 incident on a multi-tenant Claude assistant, which practice is mandatory?",
+          "options": [
+            "Include raw prompt/completion examples from affected customers so users understand the bug",
+            "Promise a permanent root-cause fix within 10 minutes even before diagnosis completes",
+            "Report only verified blast radius, active mitigation status, and next update time without exposing customer prompt data",
+            "Wait until the postmortem is finalized next week before acknowledging the outage"
+          ],
+          "answer": 2,
+          "why": "Incident communication must be timely, accurate about verified scope and mitigation, and strictly protective of customer prompt privacy."
+        },
+        {
+          "q": "An external flight-pricing MCP tool goes down, causing your travel agent to hang for 45 seconds per turn retrying it. Which mitigation preserves core service availability?",
+          "options": [
+            "Trip a circuit breaker on the pricing MCP tool and degrade gracefully (e.g., inform the user pricing is temporarily unavailable or route to cached/manual booking)",
+            "Increase Claude's max retries from 3 to 20",
+            "Have Claude invent approximate flight prices from memory",
+            "Restart the Anthropic API client on every turn"
+          ],
+          "answer": 0,
+          "why": "Circuit breaking a degraded tool prevents cascading latency and token waste while keeping non-dependent agent capabilities functional."
+        },
+        {
+          "q": "How do you prevent a resolved production edge case (e.g., multi-currency tax rounding error) from returning in a future prompt or model release?",
+          "options": [
+            "Add a sticky note to the team wiki",
+            "Pin the model temperature to 0.0 without any evaluation suite",
+            "Ask engineers to test that invoice manually once a quarter",
+            "Convert the sanitized failing trace and expected invariants into a permanent automated test in the CI/CD regression evaluation suite"
+          ],
+          "answer": 3,
+          "why": "Encoding sanitized incident traces into CI/CD regression gates ensures every future prompt, harness, or model change is automatically tested against past failures."
+        }
+      ]
+    }
+  }
+]

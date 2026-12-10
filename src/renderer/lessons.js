@@ -1,4 +1,4 @@
-/* Claude Cert Coach — Learn tab for the exams without built-in lessons (Developer, Associate, Architect – Professional).
+/* Claude Cert Coach — Learn tab for the exams without built-in lessons (Developer – Foundations/Professional, Associate, Architect – Professional).
  * Offline it shows the official outline: every domain and task statement with the guide's own description, your
  * progress per task, and practice from your bank or live. "Generate lesson" asks Claude (your API key) to write a
  * lesson from the guide text. main.js saves it per exam, so it opens offline afterwards and also feeds the study
@@ -39,7 +39,7 @@ function otherNav() {
     const r = ids.filter((id) => read.has(id)).length;
     return `<div class="ln-dom" style="--dc: var(--d${d})"><div class="ln-dom-h"><span><i class="ln-dot"></i>D${d} ${esc(DOMAIN_NAMES[d])}</span><span>${r}/${ids.length}</span></div>${items}</div>`;
   }).join('');
-  $('#learnNav').innerHTML = `<button class="ln-top${learn.view === 'overview' ? ' active' : ''}" data-view="overview">📚 Curriculum</button>${doms}`;
+  $('#learnNav').innerHTML = `<div class="ln-group">${lnTopBtn('overview', 'Curriculum')}</div>${doms}`;
 }
 
 function otherOverview() {
@@ -71,7 +71,7 @@ function otherOverview() {
         <div class="row wrap"><button class="ghost" data-pdf="${esc(CERT.id)}">Open the official guide ↗</button></div>
       </div>
     </div>
-    <div class="facts"><span><b>${CERT.items}</b> questions</span><span><b>${CERT.minutes}</b> minutes</span><span><b>${ids.length}</b> task statements</span><span><b>${learn.lessons.length}</b> of ${ids.length} lessons saved</span></div>
+    <div class="facts"><span><b>${CERT.items}</b> questions${CERT.scoredItems ? ` (${CERT.scoredItems} scored)` : ''}</span><span><b>${CERT.minutes}</b> minutes</span><span><b>720</b>/1000 to pass</span><span><b>${ids.length}</b> task statements</span><span><b>${learn.lessons.length}</b> of ${ids.length} lessons saved</span></div>
     <h2 class="ov-h">Domains</h2>
     <div class="dom-cards">${cards}</div>
   </div>`;
@@ -158,13 +158,13 @@ async function writeLesson(id) {
 }
 // The request can outlive a tab change: redraw only while the Learn tab is showing.
 function redrawOther(id) {
-  if (architect() || !$('#screen-learn').classList.contains('active')) return;
+  if (architect() || learn.lessons.some((l) => l.study) || !$('#screen-learn').classList.contains('active')) return;
   otherNav();
   if (learn.view === id) otherTask(id);
 }
 
 $('#screen-learn').addEventListener('click', (e) => {
-  if (architect()) return; // learn.js handles Architect – Foundations
+  if (architect() || learn.lessons.some((l) => l.study)) return; // learn.js handles full curricula
   const b = e.target.closest('[data-lesson], [data-view], [data-act]');
   if (!b || b.disabled) return;
   const d = b.dataset;

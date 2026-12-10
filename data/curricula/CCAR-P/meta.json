@@ -1,0 +1,358 @@
+{
+  "source": "Written for this app from the official CCAR-P v1.1 exam guide (December 7, 2026)",
+  "facts": {
+    "items": "70 (60 scored, 10 unscored)",
+    "scoredItems": 60,
+    "minutes": 120,
+    "fee": "$175 USD",
+    "validity": "12 months from the date the credential is awarded",
+    "prerequisites": "None. CCAR-F recommended, not required.",
+    "format": "Scenario-based multiple-choice items; each item states how many responses to select",
+    "structure": "Scenario-based multiple-choice items across 7 enterprise architecture domains",
+    "delivery": "Proctored online (OnVUE) or at a Pearson VUE test center; registration via Anthropic Partner Academy",
+    "passing": "Scaled score of 720 on a scale of 100–1,000",
+    "reporting": "Pass/fail with scaled score (100–1,000), plus percent-correct by domain on the score report (criterion-referenced)",
+    "registration": "Register on Anthropic Partner Academy -> Continue to Pearson; schedule online proctoring (OnVUE) or a Pearson VUE test center ($175 USD fee; partner discount applies at checkout)",
+    "cancellation": "OnVUE can be canceled or rescheduled up to 1 hour before appointment; test center appointments up to 48 hours before (refunds take 7–10 business days)",
+    "identification": "Valid unexpired government-issued photo ID matching registration exactly; Partner Academy profile name edits sync near real time for OnVUE and once per day (24h+) for test centers, and lock once confirmed",
+    "accommodations": "Request and receive Pearson VUE approval before scheduling your appointment at pearsonvue.com/us/en/test-takers/accommodations",
+    "retake": "14 days after 1st fail, 30 days after 2nd, 90 days after 3rd; max 4 attempts per exam in a rolling 12-month period ($175 USD fee applies per attempt)",
+    "renewal": "Valid 12 months; on-time renewal is a free non-proctored Partner Academy assessment unless exam content changes significantly",
+    "audience": "Mid- to senior-level solution architects, AI/ML engineers, technical leads, and senior software engineers (3+ years in systems/platform architecture, 6+ months with Claude in production) who own the full lifecycle of production Claude solutions ($175 USD exam fee)."
+  },
+  "scenarios": [
+    {
+      "name": "Regulated Financial Services Platform",
+      "text": "You are architecting a contract-review and compliance-intelligence platform inside a bank's cloud boundary under strict data-residency attestations, zero-data-retention requirements, deterministic HITL approval gates, and audit-log traceability."
+    },
+    {
+      "name": "Multi-Tenant Enterprise SaaS Copilot",
+      "text": "You are designing a multi-tenant B2B product assistant that isolates tenant data and credentials, routes queries across Haiku/Sonnet/Opus tiers, maximizes prompt-cache reuse, and enforces strict SLA and per-tenant token budgets."
+    },
+    {
+      "name": "High-Throughput Agentic Operations Mesh",
+      "text": "You are evaluating an orchestrator/subagent platform connected to CRM, billing, and ticketing systems via MCP and direct APIs—diagnosing failure propagation, idempotency races, least-privilege tool scoping, and telemetry blind spots."
+    },
+    {
+      "name": "Enterprise Knowledge & Retrieval Pipeline",
+      "text": "You are selecting among full-corpus context, pre-built contextual RAG, and agentic search across millions of internal policies, then validating groundedness, latency, and cost with calibrated LLM-as-judge evaluation suites."
+    },
+    {
+      "name": "Organization-Wide Engineering Enablement",
+      "text": "You are rolling out standardized Claude Code plugins, managed settings, headless CI review gates, and Agent SDK permission policies across hundreds of engineers while preserving human accountability for AI-generated code."
+    }
+  ],
+  "path": [
+    {
+      "id": 1,
+      "short": "Solution Design",
+      "intro": "Start with architectural foundations: human-vs-Claude delegation, end-to-end failure analysis, pattern and orchestrator selection, business value alignment, and cloud deployment surfaces.",
+      "icon": "🏛️",
+      "blurb": "Delegation boundaries, end-to-end architecture evaluation, pattern & orchestrator selection, value trade-offs, and deployment surface/runtime choice."
+    },
+    {
+      "id": 2,
+      "short": "Models, Prompts & Context",
+      "intro": "Translate architecture into model and context mechanics: tier selection, prompt diagnosis, reasoning effort, token economics, cache breakpoints, and long-session context lifecycles.",
+      "icon": "🧠",
+      "blurb": "Model tiers, system prompt fixes, prompting techniques, token/cache economics, reusable Skills, and reasoning effort."
+    },
+    {
+      "id": 3,
+      "short": "Integration",
+      "intro": "Master the highest-weighted domain (21%): least-privilege tools, auth posture, RAG vs agentic retrieval, MCP vs direct APIs, progressive discovery, observability, and idempotent reliability.",
+      "icon": "🔌",
+      "blurb": "Least-privilege tools, auth/secrets, performance bottlenecks, observability, retrieval, connection mechanisms, and reliability."
+    },
+    {
+      "id": 4,
+      "short": "Eval & Optimization",
+      "intro": "Verify and tune production behavior: evaluation coverage gaps, business-derived suites, unbiased LLM-as-judge rubrics, A/B experimental design, trace root-cause analysis, and model migration.",
+      "icon": "📊",
+      "blurb": "Eval coverage, business-derived metrics, judge calibration, experimental design, trace diagnosis, cost/latency tuning, and migrations."
+    },
+    {
+      "id": 5,
+      "short": "Governance & Safety",
+      "intro": "Engineer defense-in-depth: guardrail placement, indirect prompt-injection controls, risk ranking, reversibility-based HITL gates, compliance evidence, and bias source mitigation.",
+      "icon": "🛡️",
+      "blurb": "Guardrails, prompt-injection defense, risk ranking, HITL checkpoints, compliance controls, and bias mitigation."
+    },
+    {
+      "id": 6,
+      "short": "Stakeholders & Lifecycle",
+      "intro": "Bridge architecture and delivery leadership: catch unsupportable SLAs in discovery, write honest Architecture Decision Records, and ensure complete operational handoffs.",
+      "icon": "📋",
+      "blurb": "Discovery SLA vetting, Architecture Decision Records with explicit residual risk, and operational handoff readiness."
+    },
+    {
+      "id": 7,
+      "short": "Dev Productivity & Ops",
+      "intro": "Scale AI-assisted engineering safely: package Claude Code plugins and managed settings, configure Agent SDK permission modes and hooks, and preserve human code accountability.",
+      "icon": "⚙️",
+      "blurb": "Plugin distribution, managed settings, Agent SDK/Claude Code modes and hooks, and code-review accountability."
+    }
+  ],
+  "handsOn": [
+    {
+      "id": "ex1",
+      "title": "Design a Regulated Multi-Cloud Architecture & ADR",
+      "objective": "Select a cloud deployment surface and agent runtime under residency and SLA constraints, decompose an orchestrator/subagent system, and document residual risks in an ADR.",
+      "domains": [1, 5, 6],
+      "topics": ["1.1", "1.2", "1.3", "1.4", "1.6", "5.4", "5.5", "6.1", "6.2"],
+      "steps": [
+        "Map a multi-step enterprise workflow (intake, policy lookup, risk scoring, customer notification, financial adjustment) across human-only, collaborative, and Claude-delegated boundaries justified by reversibility and accountability.",
+        "Evaluate candidate deployment surfaces (Anthropic API vs. Amazon Bedrock vs. Google Vertex AI vs. Microsoft Foundry) and runtimes (Messages API loop, self-hosted Agent SDK, Claude Managed Agents) against data-residency attestations, VPC access, and feature-lag trade-offs.",
+        "Design a hub-and-spoke orchestrator/subagent decomposition with explicit error-recovery contracts, HITL pre-execution gates on irreversible steps, and compliance controls (ZDR, PII redaction, audit logging).",
+        "Audit a draft SLA for unsupportable deterministic guarantees and write an Architecture Decision Record (ADR) making trade-offs, fallback paths, and residual model risk explicit."
+      ]
+    },
+    {
+      "id": "ex2",
+      "title": "Architect a High-Throughput Retrieval & MCP Integration",
+      "objective": "Optimize prompt caching, select retrieval and connection mechanisms, enforce least-privilege tool scoping, and harden side-effecting integrations.",
+      "domains": [2, 3],
+      "topics": ["2.1", "2.4", "2.5", "3.1", "3.2", "3.5", "3.6", "3.7", "3.8"],
+      "steps": [
+        "Profile a workload's token composition and order static system instructions, tool schemas, and Skill definitions ahead of dynamic user context using cache breakpoints.",
+        "Choose among full-corpus context, contextual RAG indexing, and agentic search based on corpus size, freshness, and p95 latency bounds, configuring progressive discovery instead of monolithic tool loading.",
+        "Refactor an over-privileged integration into scoped, least-privilege MCP/API tools with short-lived workload identity tokens, eliminating shared static credentials and cross-tenant exposure.",
+        "Instrument distributed traces across agent loops and add idempotency keys, error-class-aware retries, and fallback routing so transient timeouts never duplicate side effects."
+      ]
+    },
+    {
+      "id": "ex3",
+      "title": "Build a Calibrated Eval Harness & Execute a Model Migration",
+      "objective": "Close production eval coverage gaps, calibrate an LLM-as-judge against human labels, run a controlled multi-trial experiment, and plan a safe model version migration.",
+      "domains": [2, 4],
+      "topics": ["2.2", "2.3", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.7"],
+      "steps": [
+        "Derive success metrics and test distributions directly from business outcomes (accuracy, groundedness, latency, cost, safety) to catch failures previously missed in pre-release testing.",
+        "Audit a failing LLM-as-judge evaluator for position, verbosity, self-preference, or drift bias and recalibrate its rubric and pairwise/anchor protocol against human review.",
+        "Run a multi-trial A/B experiment within a fixed sample and token budget to separate genuine configuration effects from run-to-run variance, isolating root causes from traces (prompt vs. retrieval vs. tool vs. model mismatch).",
+        "Evaluate a candidate model snapshot against a deprecation deadline using regression benchmarks, deciding whether to pin, re-tune prompts, re-baseline evaluations, or defer rollout."
+      ]
+    },
+    {
+      "id": "ex4",
+      "title": "Defend an Agentic System & Roll Out Org-Wide Claude Code Governance",
+      "objective": "Harden untrusted inputs against prompt injection, package team workflows into governed Claude Code plugins, and produce an operational handoff package.",
+      "domains": [5, 6, 7],
+      "topics": ["5.1", "5.2", "5.3", "5.6", "6.3", "7.1", "7.2", "7.3"],
+      "steps": [
+        "Map every indirect prompt-injection surface (retrieved docs, tool results, third-party MCP responses, external Skills) and place deterministic guardrails and structural data/instruction separation without breaking legitimate workflows.",
+        "Rank deployment risks by exposure across attack surface, failure modes, token/quota exhaustion, and supply-chain dependencies, and audit outputs for data vs. prompt-framing vs. eval bias.",
+        "Package a proven engineering workflow into a Claude Code plugin (Skills, hooks, subagents, commands, scoped MCP) distributed via an internal marketplace, locking non-negotiable security controls in centrally managed settings while leaving local conveniences configurable.",
+        "Configure Agent SDK / Claude Code permission modes (`plan`, `acceptEdits`, `auto`, `dontAsk`, `bypassPermissions` only in isolated CI) with human code-review accountability gates, and compile a complete operational handoff runbook."
+      ]
+    }
+  ],
+  "primer": [
+    {
+      "term": "Direct Claude API vs. Bedrock, Vertex AI, and Microsoft Foundry",
+      "plain": "The **Anthropic API** offers immediate access to newest features, native Claude Managed Agents, and Anthropic-hosted ZDR options. **Amazon Bedrock**, **Google Vertex AI**, and **Microsoft Foundry** keep model inference inside your existing cloud VPC/IAM and data-residency attestations, at the trade-off of feature lag and self-managed agent orchestration."
+    },
+    {
+      "term": "Multi-Agent Orchestration & Claude Managed Agents",
+      "plain": "Complex workloads split into a **coordinator** (planning, routing, synthesis, error handling) and **scoped subagents** with isolated context windows. You can run that loop via the self-hosted **Claude Agent SDK** inside your VPC or on **Claude Managed Agents** when you want Anthropic-managed session state and container sandboxing."
+    },
+    {
+      "term": "Enterprise MCP Governance",
+      "plain": "The **Model Context Protocol (MCP)** standardizes connections to external tools, resources, and prompts, but introduces attack and sprawl risks at scale. Enterprise governance requires curated allowlists, least-privilege tool scoping, short-lived per-user/workload credentials, and treating all MCP responses as untrusted data."
+    },
+    {
+      "term": "Prompt Caching & Batch Economics",
+      "plain": "Ordering stable prefixes (system instructions, tool schemas, Skills, reference docs) ahead of dynamic inputs with `cache_control` breakpoints slashes input cost and TTFT. Non-blocking bulk workloads shift to the **Message Batches API** for 50% cost reduction within a 24-hour window without consuming real-time rate-limit headroom."
+    },
+    {
+      "term": "Model Migration & Eval Pipelines",
+      "plain": "Production systems pin exact dated model snapshots and gate every prompt or model change behind business-derived offline evals, deterministic checks, and calibrated **LLM-as-judge** rubrics. Before a model deprecation deadline, architects run multi-trial regression suites to decide whether to migrate, re-tune prompts, or re-baseline."
+    },
+    {
+      "term": "RBAC & Multi-Tenant Isolation",
+      "plain": "Agents must never become a confused deputy across tenants or privilege tiers. Enterprise integrations propagate caller identity (OAuth/workload identity federation), enforce tenant-scoped retrieval filters and tool authorization at the backend boundary, and isolate caches, memory, and audit logs per tenant."
+    },
+    {
+      "term": "Structured Output & Schema Versioning",
+      "plain": "Using `tool_use` or constrained JSON schemas guarantees syntactic validity, while semantic rules (cross-field sums, nullable missing values, extensible `other` enums) must still be validated in application code. Version tool schemas cleanly so prompt and MCP updates roll out without breaking downstream consumers."
+    },
+    {
+      "term": "Human-in-the-Loop (HITL) Governance",
+      "plain": "Placement of human approval gates must track **reversibility, stakes, and accountability** rather than gating every step or trusting model self-reported confidence. Read-only and reversible actions run autonomously with audit trails, while irreversible financial, security, or external-commit steps pause at deterministic pre-execution gates."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "Reversibility & Stakes Matrix",
+      "def": "Decision framework mapping process steps to full automation, human-Claude collaboration, or human-only execution based on blast radius, undoability, and legal/compliance accountability.",
+      "task": "1.1"
+    },
+    {
+      "term": "First-to-Fail Component Analysis",
+      "def": "Evaluating an end-to-end architecture (input, processing, output, feedback) under peak load or hostile trust conditions to pinpoint the earliest bottleneck or security boundary breach.",
+      "task": "1.2"
+    },
+    {
+      "term": "Augmented LLM vs. Workflow vs. Agent",
+      "def": "Spectrum from a single model call enhanced with retrieval/tools (augmented LLM), to code-orchestrated fixed paths (workflow), to model-directed dynamic tool loops (agent).",
+      "task": "1.3"
+    },
+    {
+      "term": "Skills-Based Architectural Pattern",
+      "def": "Packaging domain procedures, instructions, and scripts into modular, on-demand Skills that load progressively so capabilities remain reusable and governed across teams.",
+      "task": "1.3"
+    },
+    {
+      "term": "Hub-and-Spoke Orchestrator",
+      "def": "Multi-agent pattern where one coordinator owns task decomposition, subagent dispatch, error recovery, and final synthesis while subagents run in isolated contexts.",
+      "task": "1.4"
+    },
+    {
+      "term": "Value-Based Architecture Trade-Off",
+      "def": "Selecting among competing designs by quantifying business impact (efficiency, transformation, productivity) against hard cost ceilings and performance SLAs.",
+      "task": "1.5"
+    },
+    {
+      "term": "Deployment Surface",
+      "def": "The hosting endpoint for Claude inference—Anthropic API, Amazon Bedrock, Google Vertex AI, or Microsoft Foundry—governing data residency, IAM, compliance attestations, and feature parity.",
+      "task": "1.6"
+    },
+    {
+      "term": "Claude Managed Agents",
+      "def": "Anthropic's hosted, sandboxed agent runtime that manages session state, container isolation, and tool-loop execution without requiring self-hosted orchestration infrastructure.",
+      "task": "1.6"
+    },
+    {
+      "term": "Model Tier Routing / Cascade",
+      "def": "Assigning Haiku, Sonnet, or Opus per task slice—or escalating only hard cases to heavier tiers—to meet binding latency, cost, and quality constraints.",
+      "task": "2.1"
+    },
+    {
+      "term": "Native Thinking vs. Prompted Reasoning",
+      "def": "Using Claude's native extended/adaptive thinking tokens for complex multi-constraint reasoning versus lightweight prompt-level scratchpads or direct output when token budgets are tight.",
+      "task": "2.3"
+    },
+    {
+      "term": "Cache Breakpoint Ordering",
+      "def": "Structuring prompts so static content (tools, system prompt, Skills, shared corpus) precedes dynamic per-request content, maximizing prompt-cache hit rates.",
+      "task": "2.5"
+    },
+    {
+      "term": "Context Compaction & Memory Tool",
+      "def": "Lifecycle strategies that summarize or prune older conversation turns, edit stale tool outputs, and persist durable facts externally so long-running sessions stay accurate.",
+      "task": "2.6"
+    },
+    {
+      "term": "Least-Privilege Tool Footprint",
+      "def": "Restricting each agent or subagent to the minimum set of scoped, read-only or tightly parameterized tools needed for its role, keeping context lean and blast radius small.",
+      "task": "3.1"
+    },
+    {
+      "term": "Confused Deputy Risk",
+      "def": "Privilege escalation where an agent holding broad service credentials executes unauthorized tenant or user actions tricked by caller input or indirect injection.",
+      "task": "3.2"
+    },
+    {
+      "term": "Binding Performance Constraint",
+      "def": "The primary bottleneck—either quality/accuracy or latency—governing which configuration lever (retrieval depth, caching, tier, parallel calls) improves the target with minimal penalty.",
+      "task": "3.3"
+    },
+    {
+      "term": "Contextual Retrieval",
+      "def": "Prepending concise chunk-level context summaries before embedding and BM25 indexing so retrieved passages retain document provenance and disambiguate references.",
+      "task": "3.5"
+    },
+    {
+      "term": "Progressive Discovery",
+      "def": "Loading tool schemas, Skill bodies, or document sections on demand via lightweight indexes rather than stuffing the entire catalog into initial context.",
+      "task": "3.7"
+    },
+    {
+      "term": "Idempotency Key",
+      "def": "A unique per-operation token attached to side-effecting tool calls (payments, ticket creation) so client retries after timeouts return the original result without duplicating effects.",
+      "task": "3.8"
+    },
+    {
+      "term": "Groundedness Metric",
+      "def": "Evaluation dimension measuring whether every factual claim in Claude's response is directly supported by retrieved or provided source evidence rather than fabricated.",
+      "task": "4.1"
+    },
+    {
+      "term": "LLM-as-Judge Bias",
+      "def": "Systematic scoring distortion in automated evaluators—such as position bias, verbosity preference, self-preference for the judge model's own style, or rubric drift across versions.",
+      "task": "4.3"
+    },
+    {
+      "term": "Multi-Trial Experimental Design",
+      "def": "Running multiple trials per evaluation case within a fixed sample and cost budget so statistical comparison separates real configuration gains from stochastic variance.",
+      "task": "4.4"
+    },
+    {
+      "term": "Model Behavioral Drift",
+      "def": "Subtle changes in formatting, refusal rates, tool calling, or instruction adherence between model snapshots requiring prompt re-tuning or eval re-baselining.",
+      "task": "4.7"
+    },
+    {
+      "term": "Indirect Prompt Injection",
+      "def": "Malicious instructions embedded inside retrieved documents, tool outputs, MCP payloads, or third-party Skills attempting to hijack agent control flow or exfiltrate data.",
+      "task": "5.2"
+    },
+    {
+      "term": "Deterministic Pre-Execution Gate",
+      "def": "Code-enforced or hook-enforced pause requiring explicit human or policy approval before executing an irreversible or high-stakes tool call.",
+      "task": "5.4"
+    },
+    {
+      "term": "Zero Data Retention (ZDR)",
+      "def": "Contractual/API configuration preventing prompt and completion storage at rest on the provider side; satisfies retention policies but does not by itself satisfy regional data residency.",
+      "task": "5.5"
+    },
+    {
+      "term": "Data vs. Prompt-Framing vs. Eval Bias",
+      "def": "Distinguishing whether disparate group outcomes stem from skewed training/retrieval data, biased prompt wording, or an evaluation rubric that penalizes valid group variations.",
+      "task": "5.6"
+    },
+    {
+      "term": "Unsupportable SLA Commitment",
+      "def": "A discovery or contract promise—such as 100% deterministic accuracy or sub-200ms multi-turn Opus reasoning—that probabilistic model behavior or physics prevents an architecture from meeting.",
+      "task": "6.1"
+    },
+    {
+      "term": "Architecture Decision Record (ADR)",
+      "def": "Versioned engineering artifact capturing context, evaluated options, chosen architecture, binding trade-offs, and explicit residual risks without overstating model certainty.",
+      "task": "6.2"
+    },
+    {
+      "term": "Managed Settings & Plugin Marketplace",
+      "def": "Enterprise distribution mechanism for packaging Claude Code Skills, hooks, subagents, and MCP configs while enforcing non-overridable security controls centrally.",
+      "task": "7.1"
+    },
+    {
+      "term": "Claude Code Permission Modes",
+      "def": "Execution governance modes (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`) balancing developer speed against unattended blast radius.",
+      "task": "7.2"
+    },
+    {
+      "term": "Human Code Ownership Controls",
+      "def": "Review, attribution, provenance, and CI verification policies ensuring human engineers understand, test, and remain accountable for AI-generated code.",
+      "task": "7.3"
+    }
+  ],
+  "inScope": [
+    "End-to-end Claude architecture design, human-vs-AI delegation, orchestrator/subagent decomposition, and business-value trade-offs",
+    "Deployment surface selection (Anthropic API, Amazon Bedrock, Google Vertex AI, Microsoft Foundry) and agent runtime choice (Messages loop, Agent SDK, Claude Managed Agents)",
+    "Model tier selection, system prompt diagnosis, native thinking vs prompting techniques, prompt cache breakpoints, Skills packaging, and long-context lifecycle",
+    "Least-privilege tool design, OAuth/workload identity auth, RAG vs agentic retrieval vs full-corpus context, MCP vs direct APIs, observability, and idempotent reliability",
+    "Business-derived evaluation suites, LLM-as-judge calibration, multi-trial A/B experiments, trace root-cause isolation, cost/latency tuning, and model migration",
+    "Layered guardrail placement, indirect prompt-injection defense, risk ranking, reversibility-based HITL gates, compliance evidence (residency, ZDR, PII, audit), and bias mitigation",
+    "Stakeholder discovery SLA vetting, Architecture Decision Records (ADRs), and complete operational handoff runbooks",
+    "Organization-wide Claude Code plugin packaging, managed settings, Agent SDK permission modes/hooks, headless CI, and human code accountability"
+  ],
+  "outScope": [
+    "Training, pre-training, fine-tuning, or RLHF weight customization of foundation models from scratch",
+    "Consumer claude.ai personal productivity tips unrelated to production system architecture or enterprise enablement",
+    "Vendor-specific cloud infrastructure administration (e.g., Kubernetes internals, Terraform syntax, or raw AWS/GCP/Azure billing consoles) beyond Claude surface constraints",
+    "Memorizing transient token prices or undated promotional quotas rather than applying architectural token economics and trade-off reasoning",
+    "Writing custom cryptographic algorithms, TLS internals, or low-level network packet inspection"
+  ]
+}

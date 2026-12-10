@@ -1,0 +1,1110 @@
+[
+  {
+    "id": "2.1",
+    "domain": 2,
+    "title": "Output Evaluation and Fitness for Purpose",
+    "summary": "Fluent prose often masks subtle omissions, off-target framing, or source drift. Evaluating an output for fitness for purpose means checking it systematically against your prompt requirements, source material, and professional standards, then classifying it as ready to use, requiring revision, or requiring human correction.",
+    "keyPoints": [
+      "Evaluate every output on four dimensions: **accuracy** (faithful to sources), **completeness** (every prompt requirement met), **relevance** (fits audience and decision goal), and **professional standards** (tone, clarity, compliance).",
+      "Classify outputs into three triage states: `Ready to use` (accurate, complete, appropriate), `Requires revision` (fixable through a targeted prompt follow-up), or `Requires human correction` (judgment, sensitive nuance, or direct edits you should make yourself).",
+      "Check omissions as carefully as errors: Claude can write a smooth summary that quietly skips one of three required risk sections or drops an unfavorable caveat.",
+      "Do not confuse polish with fitness—confident tone, clean formatting, and helpful headings do not prove accuracy or completeness.",
+      "Know when direct human editing beats re-prompting: fixing two nuanced sentences yourself takes 20 seconds, whereas prompting three more rounds risks altering sections that were already right."
+    ],
+    "traps": [
+      {
+        "wrong": "Judge an output 'ready to use' because it reads smoothly, has zero typos, and matches the requested bullet structure.",
+        "why": "Surface polish says nothing about source fidelity, omitted requirements, or whether the recommendations fit actual company constraints."
+      },
+      {
+        "wrong": "Keep re-prompting Claude four more times to fix two small judgment-heavy sentences in an otherwise strong draft.",
+        "why": "When an output only needs localized human judgment or sensitive phrasing, direct human correction is faster and preserves the parts already verified."
+      },
+      {
+        "wrong": "Evaluate an output only against what looks plausible in isolation without checking back against your original prompt and source files.",
+        "why": "Plausible prose can still ignore constraints, drop mandatory items, or subtly alter source numbers."
+      },
+      {
+        "wrong": "Discard an entire useful draft and start over when one formatting requirement was missed in a clean, accurate response.",
+        "why": "A localized format or scope gap belongs in the 'requires revision' bucket—one targeted follow-up turn fixes it cleanly."
+      }
+    ],
+    "rule": "Never judge by polish alone → evaluate accuracy, completeness, relevance, and standards against your brief, then triage as ready, revise with Claude, or edit directly yourself.",
+    "scenarios": [
+      "Operations & Project Management",
+      "Marketing & Communications",
+      "Learning & Enablement"
+    ],
+    "examTip": "Distinguish between 'requires revision' (structural/scope gaps Claude can fix quickly) and 'requires human correction' (sensitive judgment, factual fixes from private knowledge, or small final edits faster done by hand).",
+    "study": {
+      "plain": "Reading a Claude draft and asking 'Does this sound good?' is a trap because Claude almost always sounds good. Real evaluation asks: 'Did it answer every part of my brief? Do the facts match my uploaded file? Does this actually fit the person who will read it?' Once you spot what is off, you decide whether to ship it, ask Claude for one targeted revision, or edit the last 10% yourself.",
+      "analogy": "Inspecting a catered tray by glancing at the garnish misses whether the vegetarian option was forgotten or an allergen was swapped. A quick checklist against the original order tells you whether to serve it, send one dish back to the kitchen, or adjust the final plating yourself.",
+      "diagram": {
+        "type": "flow",
+        "title": "Fitness-for-purpose evaluation & triage loop",
+        "steps": [
+          {
+            "label": "1. Check Requirements",
+            "note": "Every section, length cap & exclusion met?"
+          },
+          {
+            "label": "2. Check Source Fidelity",
+            "note": "Claims & caveats match uploaded files?"
+          },
+          {
+            "label": "3. Check Audience Fit",
+            "note": "Tone, depth & actionability match reader?"
+          },
+          {
+            "label": "4. Triage Output",
+            "note": "Ready to use · Revise · Human correction",
+            "kind": "gate"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "The four dimensions of fitness for purpose",
+          "body": "**Evaluating an output means checking it against external anchors—your brief, your sources, and professional standards—rather than your gut reaction to fluent prose.**\n\n- **Accuracy**: Every claim, timeline, number, and recommendation aligns with the attached source files and known business reality.\n- **Completeness**: All explicit questions, required sections, and edge cases from your prompt are addressed—nothing quietly skipped.\n- **Relevance**: Content stays focused on the decision at hand without padding, generic definitions, or detail aimed at the wrong stakeholder level.\n- **Professional standards**: Tone, inclusivity, formatting, and brand/policy conventions fit the delivery setting."
+        },
+        {
+          "h": "Classifying outputs: ready, revise, or human correction",
+          "body": "**Every evaluation ends with one of three clear triage decisions so you neither ship flawed drafts nor waste turns over-prompting.**\n\n- **Ready to use**: All requirements met, facts verified against sources, tone appropriate. Apply final human sign-off and send.\n- **Requires revision (send back to Claude)**: Systematic or structural issues—such as wrong length, missing a section from the brief, wrong format (prose instead of comparison table), or overlooking one attached document.\n- **Requires human correction (edit yourself)**: Substantive business judgment, nuanced interpersonal framing (such as sensitive performance or client relationship messaging), or a couple of small factual/wording tweaks faster fixed directly in your editor."
+        },
+        {
+          "h": "Spotting silent omissions and subtle framing drift",
+          "body": "**The hardest defects to notice in a clean draft are what Claude left out or subtly softened.**\n\nWhen summarizing dense documents, Claude often smooths away qualifying language—turning *\"pilot results in two stores showed a 6% lift before holiday promos\"* into *\"store results showed a 6% lift.\"* That subtle drop changes the business meaning.\n\nBuild a quick 60-second habit before accepting any draft:\n\n1. Scan your original prompt line by line and tick off each requirement.\n2. Check whether negative findings, exceptions, and caveats from the source survived intact.\n3. Confirm the main takeaway matches the real takeaway of the underlying material, not an artificially upbeat summary."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If an output is well-organized with crisp headings and confident language, it is almost certainly complete.",
+          "fact": "Neat formatting often hides omitted prompt requirements or dropped caveats from the middle of long source documents."
+        },
+        {
+          "myth": "Good AI users never manually edit Claude's text; they always prompt until the output is 100% copy-paste ready.",
+          "fact": "The Discernment competency knows when human editing is faster and safer—especially for final judgment calls, sensitive tone, or minor last-mile polish."
+        },
+        {
+          "myth": "Checking fitness for purpose is only necessary on external reports, not internal drafts.",
+          "fact": "Flawed internal summaries drive bad operational decisions; only the *depth* of verification changes with risk, not whether you evaluate requirements and relevance."
+        }
+      ],
+      "scenario": {
+        "title": "The upbeat retention summary that buried a churn warning",
+        "story": "Daniel, a customer success operations manager, uploaded Q4 account health notes and asked Claude for a one-page retention brief covering renewal trends, top churn drivers, and regional risks ahead of a leadership sync. Claude returned a sharp, optimistic four-bullet brief highlighting 91% gross retention and praising onboarding improvements.\n\nBecause the brief read so cleanly, Daniel almost dropped it straight into the meeting packet. Doing a quick check against his original prompt and notes, he caught two problems: first, Claude omitted the entire 'regional risks' section he had asked for; second, the source notes showed that three enterprise accounts totaling 18% of EMEA ARR had given non-renewal notices, which Claude had softened into 'isolated EMEA renewal timing shifts.' Daniel classified the output as *requires revision* for the missing regional section and *requires human correction* for the exact risk phrasing—using one follow-up to extract the EMEA risks table, then writing the final two leadership sentences himself."
+      },
+      "example": {
+        "title": "Worked example: output evaluation & triage checklist",
+        "lang": "markdown",
+        "code": "### 4-Point Fitness Check (Apply Before Using Any Output)\n1. ACCURACY: Do all metrics, dates, and caveats match my uploaded sources?\n   - Pass? [ ]  If caveats were softened or facts conflict -> flag exact discrepancy.\n2. COMPLETENESS: Did Claude answer EVERY part of my brief (sections, edge cases, constraints)?\n   - Pass? [ ]  If a section is missing -> ask Claude for targeted revision.\n3. RELEVANCE: Is every paragraph useful to this specific reader and decision?\n   - Pass? [ ]  If bloated or off-audience -> tighten scope or trim directly.\n4. STANDARDS: Does tone, clarity, and policy compliance meet professional norms?\n   - Pass? [ ]  If sensitive judgment/wording is off -> apply human correction.\n\n### Triage Decision\n- [ ] READY TO USE: All 4 pass; human owner signs off.\n- [ ] REQUIRES REVISION: Missing section, wrong format, or systematic tone shift -> 1 targeted follow-up.\n- [ ] REQUIRES HUMAN CORRECTION: Nuanced judgment, sensitive phrasing, or 2–3 quick factual edits -> edit directly.",
+        "notes": [
+          "Separating accuracy, completeness, relevance, and standards prevents smooth grammar from masking missing requirements.",
+          "Triage makes the next move obvious: revise with Claude for structural/scope fixes, or edit yourself when human judgment or speed wins.",
+          "Notice that caveats ('softened risks') are explicitly checked under Accuracy so optimistic phrasing does not distort reality."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Operations & Project Management",
+          "title": "Triaging a quarterly facility readiness draft",
+          "context": "A facilities manager asks Claude to turn inspection notes from four warehouses into a readiness memo with: (1) an overall status summary, (2) a site-by-site compliance table, and (3) three budget-neutral corrective actions. Claude delivers an accurate summary and a great site-by-site table, but suggests hiring two new full-time safety contractors ($180K) as the corrective actions.",
+          "question": "How should the manager classify and handle this output?",
+          "options": [
+            {
+              "text": "Classify as 'Requires revision': keep the verified summary and table, and send one targeted follow-up asking Claude to replace only section 3 with three budget-neutral actions grounded in the inspection notes.",
+              "lang": "prompt",
+              "code": "Sections 1 and 2 are accurate—keep them unchanged. Replace Section 3 with three corrective actions that require zero additional headcount or budget, using only options supported by the inspection notes.",
+              "trace": [
+                { "who": "user", "text": "Approves Sections 1–2 and sends surgical follow-up targeting only Section 3's violated constraint." },
+                { "who": "claude", "text": "Preserves the verified table and replaces Section 3 with three zero-budget process/scheduling fixes." },
+                { "who": "user", "text": "Verifies new Section 3 against notes and marks memo ready." }
+              ],
+              "result": "good",
+              "verdict": "Accurate triage and minimal surgical revision.",
+              "why": "Sections 1 and 2 already pass; isolating the violated budget-neutral constraint in one targeted follow-up fixes completeness without discarding good work."
+            },
+            {
+              "text": "Classify as 'Ready to use' because the summary and table are accurate and hiring contractors is a reasonable safety idea.",
+              "trace": [
+                { "who": "user", "text": "Sends memo recommending $180K in new contractors." },
+                { "who": "system", "text": "Finance rejects memo because it violates the explicit budget-neutral requirement." }
+              ],
+              "result": "bad",
+              "verdict": "Fails completeness/constraint check.",
+              "why": "A plausible suggestion that violates an explicit prompt constraint ('budget-neutral') is not fit for purpose."
+            },
+            {
+              "text": "Discard the entire chat, switch models, and re-upload all four inspection reports from scratch.",
+              "trace": [
+                { "who": "user", "text": "Throws away verified Sections 1 and 2 and restarts completely." },
+                { "who": "system", "text": "Extra effort and re-verification time spent unnecessarily." }
+              ],
+              "result": "bad",
+              "verdict": "Unnecessary full restart when 70% of the output is already solid.",
+              "why": "When the thread is clean and only one section missed a constraint, targeted revision beats starting over."
+            },
+            {
+              "text": "Ask Claude 'Is this memo fit for purpose?' and follow whatever answer Claude gives.",
+              "trace": [
+                { "who": "user", "text": "\"Is this memo fit for purpose?\"" },
+                { "who": "claude", "text": "\"Yes, it covers readiness, sites, and strong corrective actions.\"" },
+                { "who": "system", "text": "Budget constraint violation goes uncaught." }
+              ],
+              "result": "bad",
+              "verdict": "Delegates Discernment back to the model.",
+              "why": "Fitness-for-purpose evaluation against business requirements is a human responsibility, not a yes/no check you outsource to Claude."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Check every output against all prompt constraints; when one section misses a constraint on a clean draft, classify as 'requires revision' and fix that section surgically."
+        },
+        {
+          "scenario": "Marketing & Communications",
+          "title": "Re-prompting vs direct human correction",
+          "context": "A communications manager drafts an internal restructuring FAQ with Claude using approved HR talking points. After checking every line against the source doc, 95% of the FAQ is accurate and clear, except two answers sound slightly too abrupt for a sensitive team transition and mention an internal project nickname employees wouldn't recognize.",
+          "question": "What is the best triage decision for this output?",
+          "options": [
+            {
+              "text": "Send it as-is because internal FAQs do not require tone adjustments.",
+              "trace": [
+                { "who": "user", "text": "Publishes abrupt wording and unfamiliar internal project nickname." },
+                { "who": "system", "text": "Employees feel blindsided and confused by unexplained jargon." }
+              ],
+              "result": "bad",
+              "verdict": "Ignores audience relevance and empathy standards.",
+              "why": "Sensitive restructuring communications carry high human stakes; abrupt phrasing and internal jargon make the draft unfit without edits."
+            },
+            {
+              "text": "Start a new multi-stage decomposition prompt workflow from scratch to regenerate the whole FAQ.",
+              "trace": [
+                { "who": "user", "text": "Rebuilds a 95%-finished document across multiple new turns." },
+                { "who": "system", "text": "Wastes time and risks introducing new factual drift into already-verified answers." }
+              ],
+              "result": "bad",
+              "verdict": "Over-engineers a small last-mile polish.",
+              "why": "Regenerating a 95%-verified sensitive document is slower and risks altering already-checked HR wording."
+            },
+            {
+              "text": "Tell Claude to use high effort mode and regenerate 5 creative tone variations for every question in the FAQ.",
+              "trace": [
+                { "who": "user", "text": "Asks for 5 full variants across all questions." },
+                { "who": "system", "text": "Creates 5x more text to re-verify for HR compliance when only 2 sentences needed adjustment." }
+              ],
+              "result": "bad",
+              "verdict": "Multiplies verification burden unnecessarily.",
+              "why": "Generating multiple full rewrites creates unnecessary verification work when only two sensitive answers need gentle human shaping."
+            },
+            {
+              "text": "Classify as 'Requires human correction': move the verified draft into your editor, replace the unfamiliar nickname, and personally refine those two sensitive sentences.",
+              "trace": [
+                { "who": "user", "text": "Copies verified FAQ, swaps out project nickname, and carefully softens the two sensitive lines directly." },
+                { "who": "app", "text": "Draft stays 100% faithful to approved HR facts while matching human empathy standards." }
+              ],
+              "result": "good",
+              "verdict": "Applies human correction where judgment and speed win.",
+              "why": "When 95% is verified and the remaining 5% involves sensitive empathy and two quick terminology edits, human correction is faster and safer than re-prompting."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Classify sensitive final nuances and small last-mile edits as 'requires human correction' rather than endlessly re-prompting an already-verified draft."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What are the four criteria for judging an output's fitness for purpose?",
+          "a": "Accuracy (faithful to sources), completeness (all requirements covered), relevance (audience and decision fit), and professional standards (tone, clarity, compliance)."
+        },
+        {
+          "q": "What is the difference between 'Requires revision' and 'Requires human correction'?",
+          "a": "'Requires revision' means Claude should fix a structural, scope, or formatting gap via a targeted follow-up; 'Requires human correction' means you should edit directly when nuanced judgment, sensitive empathy, or quick localized fixes are needed."
+        },
+        {
+          "q": "Why is fluent, well-structured prose dangerous during output evaluation?",
+          "a": "Clean formatting creates an illusion of quality that can hide omitted prompt requirements, softened risk caveats, or subtle deviations from source material."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A project coordinator receives a well-written status summary from Claude that looks executive-ready, but upon checking the original prompt realizes Claude skipped the required 'Budget Variance' section entirely. How should this output be classified?",
+          "options": [
+            "Requires revision—keep the strong sections and send a targeted follow-up requesting the missing Budget Variance section from the source notes.",
+            "Ready to use—minor structural omissions do not affect executive readability.",
+            "Requires human correction—delete the whole summary and write everything manually from memory.",
+            "Ready to use after asking Claude to confirm whether anything was missed."
+          ],
+          "answer": 0,
+          "why": "Skipping a required section fails completeness, making it 'requires revision' with one targeted follow-up while preserving the verified sections."
+        },
+        {
+          "q": "Which flaw in an AI-generated summary represents 'subtle framing drift' rather than an obvious typo?",
+          "options": [
+            "Using American spelling instead of British spelling",
+            "Turning a source warning that 'three pilot clinics failed connectivity checks' into 'clinics are progressing toward pilot rollout readiness'",
+            "Using bullet points instead of a numbered list",
+            "Writing 320 words instead of 300 words"
+          ],
+          "answer": 1,
+          "why": "Softening or reversing negative caveats changes the substantive accuracy of the source material even though the prose sounds polished."
+        },
+        {
+          "q": "A manager generated a 2-page client onboarding checklist with Claude. After checking all 18 steps against internal SOPs, 17 steps are exact, and 1 step mentions an old portal name that changed yesterday. What is the most efficient next action?",
+          "options": [
+            "Rewrite the prompt with 5 few-shot examples and regenerate the entire checklist.",
+            "Switch to a higher-tier model and run a three-stage decomposition workflow.",
+            "Classify as 'requires human correction' and update the single portal name directly before sharing.",
+            "Publish it as-is since 17 of 18 steps are correct."
+          ],
+          "answer": 2,
+          "why": "Fixing one changed proper noun in an otherwise verified 18-step document takes seconds by hand and avoids risking drift across the other 17 steps."
+        },
+        {
+          "q": "What should you always compare a Claude draft against when evaluating fitness for purpose?",
+          "options": [
+            "Claude's own self-rating of how confident it feels",
+            "How impressive the vocabulary and formatting appear",
+            "The number of turns it took to generate",
+            "Your original prompt requirements, the underlying source material, and the intended audience's professional standards"
+          ],
+          "answer": 3,
+          "why": "Fitness for purpose is anchored in external ground truths—your brief, source files, and professional standards—not surface polish or model self-assessment."
+        }
+      ]
+    }
+  },
+  {
+    "id": "2.2",
+    "domain": 2,
+    "title": "Hallucination Detection and Verification",
+    "summary": "Claude can produce fluent text containing fabricated citations, invented statistics, misattributed quotes, internal contradictions, or subtle framing bias. Detecting unsupported content and verifying claims against original sources or independent records—never relying on Claude to confirm its own claims—is essential before any output is used.",
+    "keyPoints": [
+      "Treat **high-specificity details** as prime hallucination suspects: exact percentages, statutory or clause numbers, publication dates, named studies, URLs, and direct quotes.",
+      "Watch for **internal inconsistencies** (such as a narrative stating costs fell 12% while a summary table shows an increase) and **subtle bias** (cherry-picking supportive evidence or presenting contested claims as settled fact).",
+      "Apply real verification techniques: **source checking** against uploaded files, **citation review** (opening actual linked pages/reports to confirm the quote or figure exists and says what Claude claims), and **independent confirmation** via primary records or code-executed calculation.",
+      "Never ask Claude *\"Are you sure these citations and figures are accurate?\"* as your verification step—self-confirmation is not independent verification and frequently doubles down on hallucinations.",
+      "Remove, correct, or explicitly flag as unverified any claim that cannot be confirmed from an authoritative source before the deliverable leaves your desk."
+    ],
+    "traps": [
+      {
+        "wrong": "Ask Claude in a follow-up turn to double-check its own citations and add a 'Verified' note.",
+        "why": "Claude checking its own prior message is not independent verification; it often confirms fabricated citations with equal confidence."
+      },
+      {
+        "wrong": "Trust statistics or quotes simply because they include a specific percentage, a real-sounding journal name, or a named official.",
+        "why": "Hallucinations frequently mimic authoritative formatting—real organization names paired with invented percentages, dates, or misattributed quotes."
+      },
+      {
+        "wrong": "Assume that uploading reference PDFs makes it impossible for Claude to invent outside claims or misquote them.",
+        "why": "Even with files attached, Claude can blend background training patterns with source text, misread tables, or extrapolate numbers not actually in the PDF."
+      },
+      {
+        "wrong": "Strip out every specific fact, date, and number indiscriminately rather than verifying which claims are actually supported.",
+        "why": "Deleting verified specifics needlessly weakens the deliverable; proper verification separates confirmed evidence from unsupported claims."
+      }
+    ],
+    "rule": "Specific numbers, named citations, or quotes → verify directly against original sources or independent records; never trust Claude to verify itself.",
+    "scenarios": [
+      "HR & People Analytics",
+      "Finance & Executive Briefing",
+      "Consulting & Client Proposals"
+    ],
+    "examTip": "Whenever a distractor option says 'ask Claude to confirm its figures' or 'trust it because it cites a named standard/report,' eliminate it immediately—verification must be external and independent.",
+    "study": {
+      "plain": "When Claude doesn't have an exact fact—or tries to summarize fast—it sometimes stitches together a super believable imitation: a real-sounding law section, a crisp percentage like 34.7%, or a quote that sounds exactly like something an expert would say. The catch is that it looks identical to real evidence on the page. Only checking the actual source document or an independent authoritative record tells you what is real.",
+      "analogy": "If an assistant hands you a travel itinerary with flight numbers and gate times, asking the same assistant 'Are you sure you didn't make those up?' won't catch a typo—checking the airline's live departure board will.",
+      "diagram": {
+        "type": "hub",
+        "title": "High-risk hallucination patterns & how to verify each",
+        "center": {
+          "label": "Unsupported Claim",
+          "note": "Looks fluent & confident",
+          "kind": "warn"
+        },
+        "spokes": [
+          {
+            "label": "Fabricated Citations",
+            "note": "Check real URL, PDF page, or statute number directly"
+          },
+          {
+            "label": "Invented Specifics",
+            "note": "Cross-check exact %, dates & dollar figures in source"
+          },
+          {
+            "label": "Internal Contradictions",
+            "note": "Compare prose claims against tables & totals"
+          },
+          {
+            "label": "Misattributed Quotes",
+            "note": "Search exact quote text in original transcript/article"
+          },
+          {
+            "label": "Framing Bias",
+            "note": "Check whether counter-evidence or caveats were dropped"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "What unsupported content looks like in business drafts",
+          "body": "**Hallucinations in workplace writing rarely look absurd—they look hyper-specific and authoritative.**\n\nCommon patterns to flag on sight include:\n\n- **Fabricated or mismatched citations**: Real organization names paired with invented report titles, wrong publication years, or clause numbers that belong to a different policy.\n- **Confident invented specifics**: Unrequested precision such as *\"reduces onboarding attrition by 22.4%\"* or exact regulatory deadlines when your notes never contained that figure.\n- **Misattributed or paraphrased quotes**: Quotation marks around a clean summary sentence that nobody actually spoke verbatim.\n- **Internal inconsistencies and bias**: Executive bullets contradicting the appendix table, or presenting one side of a split survey as unanimous consensus."
+        },
+        {
+          "h": "Why self-verification fails—and what real verification looks like",
+          "body": "**Asking Claude whether its own draft is accurate is circular and unreliable; verification must be anchored outside the chat.**\n\nWhen you ask *\"Are you 100% sure about these numbers?\"*, Claude predicts a plausible follow-up response—which often means politely reaffirming its own mistake or apologizing and inventing a slightly different number.\n\nInstead, apply three concrete verification methods:\n\n1. **Source checking**: Open the uploaded PDF, transcript, or internal wiki and confirm each figure, clause, and quote word-for-word (you can ask Claude to list *exact page/line quotes* alongside claims to speed up your manual lookup, then verify those quotes yourself).\n2. **Citation review**: Click URLs and verify that the linked page exists, comes from a credible authority, and actually supports the specific claim attached to it.\n3. **Independent confirmation**: Recompute table totals using code-executed analysis or check primary systems of record (ERP, HRIS, official government statute portals) before publishing."
+        },
+        {
+          "h": "Handling unconfirmed or conflicting claims responsibly",
+          "body": "**Once verification catches an unsupported claim, fix or remove it rather than deleting useful verified evidence alongside it.**\n\nIf three of five cited compliance rules match your policy PDF and two cannot be found anywhere in the document, keep the three verified rules (with exact section references) and either verify the remaining two against legal counsel or remove/flag them as `[Unconfirmed—Pending Review]`. Dropping *all* specifics destroys analytical value unnecessarily, while shipping unconfirmed specifics exposes your organization to compliance, financial, or reputational harm."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If Claude gives a link or cites an official ISO/OSHA/GDPR article number, it must have pulled it verbatim.",
+          "fact": "Models can combine real standard names with wrong article numbers or dead URLs; every external citation must be opened and checked."
+        },
+        {
+          "myth": "Uploading source documents guarantees zero hallucinations.",
+          "fact": "Even with sources attached, Claude can misread multi-column tables, blend two different documents, or fill small narrative gaps from general knowledge."
+        },
+        {
+          "myth": "Enabling Research mode eliminates the need to check citations.",
+          "fact": "Research improves grounding by retrieving live pages, but sources can still be misread, outdated, or low-credibility—citation review remains mandatory."
+        }
+      ],
+      "scenario": {
+        "title": "The benefits compliance memo with an invented statutory deadline",
+        "story": "Nadia, an HR policy specialist, needed a summary of upcoming parental-leave reporting rules across two jurisdictions, uploading her team's internal legal intake notes. Claude produced a crisp memo citing \"State Labor Code § 412(b), requiring employers with 25+ staff to file quarterly notices by March 15\" and quoted a guidance bullet attributed to the state labor commissioner.\n\nBefore routing the memo to payroll, Nadia checked the uploaded legal notes and searched the official state labor portal. Neither mentioned § 412(b) or a 25-employee threshold—the actual statute applied to 50+ employees with an April 30 annual filing, and the quote was a paraphrase stitched from an unrelated FAQ. Nadia replaced the fabricated statute number and threshold with the verified primary-source rules, verified the remaining dates against the uploaded notes, and documented the primary government URLs in the memo footer."
+      },
+      "example": {
+        "title": "Worked example: Source-Verification Audit Log before external release",
+        "lang": "markdown",
+        "code": "| Claim in Claude Draft | Risk Pattern | Independent Check Method | Finding & Action |\n|---|---|---|---|\n| \"Vendor uptime averaged 99.94% in Q3\" | Exact figure | Compare against uploaded Q3 SLA log CSV via code-executed check | Actual Q3 average was 99.41% -> **FIX to 99.41%** |\n| \"ISO 27001 Annex A.9.4 mandates 14-day log retention\" | Specific clause + number | Check official ISO mapping doc in Project Knowledge | Clause A.9.4 is access control, not 14-day logs -> **REMOVE / verify with InfoSec** |\n| \"Procurement lead stated: 'We cut intake time in half'\" | Direct quote | Search verbatim string in uploaded interview transcript | Transcript says \"cut intake from 6 days to ~4 days\" -> **REWRITE as accurate paraphrase without false quote** |\n| \"All 4 regions preferred Option B\" | Absolute generalization / bias | Check raw survey counts by region | Only 2 of 4 regions preferred Option B -> **CORRECT to reflect regional split** |",
+        "notes": [
+          "Every check points back to an independent ground truth (CSV, policy PDF, verbatim transcript, raw counts)—never asking Claude to confirm itself.",
+          "Notice that verified facts stay while specific unconfirmed or distorted claims are corrected or escalated.",
+          "The fourth row catches framing bias ('All 4 regions') that flatters a recommendation while misrepresenting split evidence."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Finance & Executive Briefing",
+          "title": "Auditing a grant application draft with specific citations",
+          "context": "An education nonprofit director uploads three internal program evaluation summaries and asks Claude to draft a foundation grant proposal. The draft includes two impressive national statistics attributed to a named federal education report, an exact dollar cost-per-student figure, and a direct quote from a school principal.",
+          "question": "Which verification workflow should the director execute before submitting the grant?",
+          "options": [
+            {
+              "text": "Send the draft as-is because the named federal report and exact dollar figure give strong credibility to grant reviewers.",
+              "trace": [
+                { "who": "user", "text": "Submits grant proposal unchecked." },
+                { "who": "system", "text": "Funder due diligence finds the federal report citation doesn't match and the cost-per-student figure contradicts audit filings." }
+              ],
+              "result": "bad",
+              "verdict": "Confuses specific citations with verified truth.",
+              "why": "Specific report names and exact figures are classic hallucination artifacts unless independently confirmed."
+            },
+            {
+              "text": "Ask Claude to list its confidence score (0–100%) for each statistic and submit anything rated above 90%.",
+              "trace": [
+                { "who": "user", "text": "\"Rate your confidence 0–100% for every statistic and quote above.\"" },
+                { "who": "claude", "text": "Rates the invented federal stat 95% confident because it sounds plausible." },
+                { "who": "system", "text": "Hallucinated statistic stays in the grant submission." }
+              ],
+              "result": "bad",
+              "verdict": "Self-reported confidence is not verification.",
+              "why": "Unverified self-confidence scores do not prove a claim came from a real source."
+            },
+            {
+              "text": "Verify the cost-per-student figure and principal quote directly against the three uploaded evaluation files, look up the named federal report independently to confirm the two national stats, and replace or remove anything unconfirmed.",
+              "trace": [
+                { "who": "user", "text": "Checks cost-per-student & quote in uploaded summaries; opens official federal report directly." },
+                { "who": "app", "text": "Confirms cost-per-student, catches slight misquote of principal, and finds one national stat was from an outdated 2019 edition." },
+                { "who": "user", "text": "Updates the stat to the verified current figure, fixes the quote, and submits with clean citations." }
+              ],
+              "result": "good",
+              "verdict": "Independent source & citation verification preserves accuracy.",
+              "why": "Cross-checking internal numbers against uploaded evaluations and external stats against the actual federal report catches errors while preserving strong verified evidence."
+            },
+            {
+              "text": "Delete all numbers, report citations, and quotes from the proposal so nothing factual can be challenged.",
+              "trace": [
+                { "who": "user", "text": "Strips every quantitative metric and quote from the grant." },
+                { "who": "system", "text": "Grant becomes vague and uncompetitive despite having real verified evaluation data available." }
+              ],
+              "result": "bad",
+              "verdict": "Overcorrects by throwing away verified evidence.",
+              "why": "Deleting every specific discards real evidence you already have in your uploaded evaluations instead of separating verified from unverified claims."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Verify internal claims against uploaded source files and external citations against the primary source itself—never rely on self-ratings or strip valid facts indiscriminately."
+        },
+        {
+          "scenario": "Consulting & Client Proposals",
+          "title": "Catching inconsistency and bias in a supplier comparison",
+          "context": "A procurement analyst asks Claude to compare three cloud payroll vendors based on five uploaded RFP responses. In the executive narrative, Claude recommends Vendor A as 'unanimously preferred on security and lowest 3-year total cost,' but the appendix table later shows Vendor A has a higher 3-year cost than Vendor C and lacks SOC 2 Type II certification.",
+          "question": "What caused this issue and what should the analyst do next?",
+          "options": [
+            {
+              "text": "The narrative contains an internal contradiction and framing bias; ask Claude to 'make the narrative more persuasive' so it matches the recommendation.",
+              "trace": [
+                { "who": "user", "text": "Asks Claude to strengthen the recommendation for Vendor A." },
+                { "who": "system", "text": "Worsens bias and leaves contradictory cost figures in the appendix." }
+              ],
+              "result": "bad",
+              "verdict": "Amplifies bias instead of resolving the factual conflict.",
+              "why": "Making an unsupported recommendation more persuasive hides real cost and compliance risks."
+            },
+            {
+              "text": "Identify the internal contradiction and bias, verify exact 3-year TCO and SOC 2 status directly in the uploaded RFP responses (using code-executed math for TCO if needed), and rewrite the recommendation to reflect the verified facts.",
+              "trace": [
+                { "who": "user", "text": "Opens Vendor A and C RFP files directly and verifies 3-year pricing via code execution." },
+                { "who": "tool", "text": "Confirms Vendor C is 14% cheaper over 3 years and Vendor A lacks SOC 2 Type II." },
+                { "who": "user", "text": "Corrects the narrative and removes the false 'unanimously preferred' framing." }
+              ],
+              "result": "good",
+              "verdict": "Catches contradiction, verifies primary RFPs, and removes bias.",
+              "why": "Comparing narrative against tables reveals contradictions, and verifying the raw RFP documents establishes ground truth before any vendor recommendation."
+            },
+            {
+              "text": "Assume the appendix table is right and delete the executive narrative without checking the RFP documents.",
+              "trace": [
+                { "who": "user", "text": "Assumes table is infallible without checking raw RFPs." },
+                { "who": "system", "text": "Table itself could contain an extraction error on Vendor C's implementation fee." }
+              ],
+              "result": "bad",
+              "verdict": "Trusts one unverified section over another without checking sources.",
+              "why": "When prose and a table contradict, neither should be trusted blindly—check the original RFP responses."
+            },
+            {
+              "text": "Tell Claude to review both sections and pick whichever Vendor A fact sounds more consistent.",
+              "trace": [
+                { "who": "user", "text": "\"Resolve the contradiction between your summary and table.\"" },
+                { "who": "claude", "text": "Rewrites the table or narrative without necessarily checking back accurately unless grounded." },
+                { "who": "system", "text": "No independent source check occurred." }
+              ],
+              "result": "bad",
+              "verdict": "Resolves contradiction aesthetically without confirming truth.",
+              "why": "Asking Claude to reconcile its own inconsistency without human source checking can make both sections consistently wrong."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Internal contradictions between narrative and tables are a top red flag—always check the underlying source documents directly to establish which claim is true."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why is asking Claude 'Are you sure these citations are real?' ineffective?",
+          "a": "Because self-confirmation is generated by the same model without external ground truth; Claude frequently reaffirms fabricated citations or swaps in another guess."
+        },
+        {
+          "q": "Which elements in a Claude output carry the highest hallucination risk?",
+          "a": "Exact statistics/percentages, named studies or legal/policy clause numbers, external URLs, dates, and verbatim-looking attributed quotes."
+        },
+        {
+          "q": "What should you do when you discover a contradiction between an executive summary and a data table in Claude's output?",
+          "a": "Verify both directly against the uploaded source documents (and recompute numbers with code execution if needed) rather than trusting either section blindly."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An operations analyst asks Claude to summarize a newly uploaded 30-page safety manual. The summary cites 'Section 14.3: Monthly forklift battery log sign-off' and gives a specific fine amount ($12,500). Before issuing the memo to warehouse leads, what is the required verification step?",
+          "options": [
+            "Open the uploaded safety manual and confirm whether Section 14.3 and the $12,500 penalty actually appear verbatim as stated.",
+            "Ask Claude in the same chat: 'Double-check Section 14.3 and confirm the $12,500 fine is accurate.'",
+            "Keep the memo unchanged because uploaded documents prevent Claude from introducing unstated figures.",
+            "Remove all section numbers and fine amounts from the memo without checking the manual."
+          ],
+          "answer": 0,
+          "why": "Specific section numbers and dollar penalties must be independently checked against the uploaded manual; self-checking is unreliable and blanket deletion discards potentially valid rules."
+        },
+        {
+          "q": "Which of the following is a warning sign of framing bias or unsupported generalization in a Claude synthesis?",
+          "options": [
+            "Using markdown bullet points instead of numbered lists",
+            "Summarizing mixed customer feedback from 3 regions as 'overwhelming customer enthusiasm' while omitting 2 negative regional findings",
+            "Including publication dates next to each source reference",
+            "Flagging missing metrics as [Not Specified in Source]"
+          ],
+          "answer": 1,
+          "why": "Flattening mixed or negative evidence into sweeping positive consensus is classic framing bias that distorts decision-making."
+        },
+        {
+          "q": "A consultant uses Claude Research mode to gather industry benchmarks for a client deck and receives four statistics with URLs. What is the correct next step?",
+          "options": [
+            "Include the statistics directly because Research mode already verified every URL.",
+            "Ask Claude to summarize the four URLs a second time at higher effort to confirm accuracy.",
+            "Open each cited URL independently to confirm the source is credible, current, and actually states the exact statistic quoted.",
+            "Remove the URLs so the slide looks cleaner while keeping the four statistics."
+          ],
+          "answer": 2,
+          "why": "Even with Research mode, citation review requires opening the actual cited pages to verify credibility, currency, and exact numerical accuracy."
+        },
+        {
+          "q": "When auditing an AI-drafted summary against two source PDFs, you confirm four claims are directly supported and one attributed quote does not exist anywhere in the PDFs. How should you proceed?",
+          "options": [
+            "Keep the quote anyway if it accurately captures the speaker's general attitude.",
+            "Remove or replace the fabricated quote with verified source content while keeping the four confirmed claims.",
+            "Delete the entire document and rewrite all five sections from scratch.",
+            "Leave the quote in quotation marks and add '(paraphrased by AI)' next to it."
+          ],
+          "answer": 1,
+          "why": "Never leave an invented quote in a deliverable; verify and retain supported claims while removing or correcting unsupported specifics."
+        }
+      ]
+    }
+  },
+  {
+    "id": "2.3",
+    "domain": 2,
+    "title": "Review Depth and Escalation",
+    "summary": "Not every Claude output needs the same level of scrutiny. Review depth must scale with the consequence of error, audience exposure (internal draft vs external delivery), and domain risk—while recognizing when an output must be escalated to legal, financial, compliance, HR, or leadership specialists before action.",
+    "keyPoints": [
+      "Scale review depth to the **risk and accountability profile**: low-stakes internal brainstorming needs quick sanity checks, whereas external client deliverables, public statements, financial commitments, and HR/legal actions require thorough independent verification.",
+      "You—not Claude—retain **full human accountability** for every decision, promise, and claim in AI-assisted work.",
+      "Distinguish **internal-draft standards** (directional exploration, fast iteration, clearly marked `[AI Draft - Unverified]`) from **external-delivery standards** (zero unverified claims, brand/contract compliance, formal sign-off).",
+      "Escalate to qualified human specialists whenever output touches legal/regulatory interpretation, binding pricing or SLAs, medical/safety guidance, sensitive employee/disciplinary actions, or ambiguous policy exceptions.",
+      "Never let speed pressure or stakeholder urgency downgrade review depth on high-consequence deliverables."
+    ],
+    "traps": [
+      {
+        "wrong": "Apply the exact same light skim you use for an internal brainstorm to a client-facing contract summary or public FAQ.",
+        "why": "External and high-consequence deliverables carry financial, legal, and reputational exposure that demands line-by-line verification and specialist sign-off."
+      },
+      {
+        "wrong": "Add a disclaimer like 'Drafted with AI' to a client or regulatory submission instead of verifying and escalating high-risk claims.",
+        "why": "Disclaimers do not transfer accountability; the human sender and organization remain fully responsible for errors sent externally."
+      },
+      {
+        "wrong": "Treat Claude's fluent analysis of a legal clause, tax rule, or HR termination letter as sufficient without specialist escalation.",
+        "why": "Regulated, legal, financial, and high-stakes HR outputs require qualified human domain review regardless of how confident Claude's explanation sounds."
+      },
+      {
+        "wrong": "Demand formal multi-department legal sign-off on every routine internal brainstorming outline.",
+        "why": "Over-escalating low-risk internal ideation slows teams down without reducing real risk; match review rigor to consequence of error."
+      }
+    ],
+    "rule": "Review depth scales with consequence of error → light check for reversible internal drafts; independent verification plus specialist escalation for external, contractual, financial, legal, or people-impacting outputs.",
+    "scenarios": [
+      "Consulting & Client Proposals",
+      "HR & People Analytics",
+      "Finance & Executive Briefing"
+    ],
+    "examTip": "Identify two things in every scenario: (1) who sees the output (internal draft vs external/binding) and (2) what happens if it is wrong (consequence of error). High consequence or external release always triggers independent verification and/or SME escalation.",
+    "study": {
+      "plain": "If Claude helps you brainstorm ten workshop icebreakers, a small miss costs almost nothing—you just pick a different idea. If Claude drafts a customer SLA commitment, a layoff letter, or a compliance answer, one wrong sentence can trigger a lawsuit, lost revenue, or real harm to a person. Good professionals match how hard they inspect—and who else needs to sign off—to what breaks if the output is wrong.",
+      "analogy": "You don't ask a structural engineer to inspect a sticky-note sketch for rearranging your living room furniture, and you don't skip the engineer before knocking down a load-bearing wall. Same principle: match inspection and escalation to the stakes.",
+      "diagram": {
+        "type": "compare",
+        "title": "Internal draft vs External / High-consequence delivery",
+        "left": {
+          "title": "Low-stakes internal draft",
+          "tone": "good",
+          "items": [
+            "Reversible, internal-only audience",
+            "Examples: brainstorms, rough meeting notes, early outlines",
+            "Check: relevance, clarity & clear '[Draft]' label",
+            "Escalation: none needed unless sensitive data involved"
+          ]
+        },
+        "right": {
+          "title": "External or high-consequence product",
+          "tone": "warn",
+          "items": [
+            "Client, public, financial, legal, safety, or HR impact",
+            "Examples: proposals, press releases, tax/audit memos, disciplinary docs",
+            "Check: full independent source & math verification",
+            "Escalation: mandatory Legal, Finance, HR, or SME review"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "Assessing the risk and accountability profile",
+          "body": "**Before acting on any Claude output, evaluate both the likelihood of subtle error and the consequence if an error slips through.**\n\nAsk three quick risk questions:\n\n1. **Audience exposure**: Is this staying in a working scratchpad, going to internal leadership, or leaving the company to clients, regulators, or the public?\n2. **Reversibility**: If a number or phrase is wrong, can we correct it in two minutes, or does it create a binding commitment, financial loss, compliance breach, or personal harm?\n3. **Accountability**: Because Claude cannot be held legally or professionally liable, *you* own every word under your name—especially where domain expertise is required."
+        },
+        {
+          "h": "Internal-draft vs external-delivery standards",
+          "body": "**Treat internal working drafts and external deliverables under two distinct quality bars.**\n\nFor an **internal working draft** (brainstorming, early structuring, personal synthesis), fast sanity checking is appropriate—as long as unverified placeholders are clearly marked (e.g., `[Unverified AI draft—needs finance check]`) so nobody mistakes rough ideas for approved numbers.\n\nFor **external delivery** (client proposals, marketing copy, customer support policies, investor updates, partner contracts), the standard is strict: every claim, pricing term, SLA metric, and citation must be independently verified against authoritative records, brand/legal rules checked, and sensitive commitments approved before release."
+        },
+        {
+          "h": "Clear triggers for human escalation",
+          "body": "**Escalate to a qualified human specialist whenever an AI output crosses into regulated, binding, or high-empathy judgment territory.**\n\nMandatory escalation triggers include:\n\n- **Legal & Regulatory**: Contract terms, liability disclaimers, privacy notices, statutory compliance interpretations.\n- **Financial & Commercial Commitments**: Pricing quotes, SLA penalties, tax guidance, audited financial figures.\n- **People & HR Decisions**: Performance evaluations, disciplinary or termination communications, accommodations, compensation disputes.\n- **Safety & Clinical/Technical Sign-Off**: Health, workplace safety, or engineering specifications where mistakes risk physical or operational harm.\n- **Ambiguous Policy Exceptions**: Cases where company policy is silent or conflicting and an exception requires manager or executive authority."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Adding 'Generated with AI assistance' at the bottom protects the sender from accountability.",
+          "fact": "A disclaimer never excuses inaccurate, biased, or non-compliant external work; the sender and organization remain fully accountable."
+        },
+        {
+          "myth": "If the source documents were internal and approved, the resulting client deliverable doesn't need specialist escalation.",
+          "fact": "Claude can recombine approved internal clauses into an unintended legal commitment or omit critical conditions; external legal/commercial terms still require human sign-off."
+        },
+        {
+          "myth": "Everything touched by Claude must go through Legal and Compliance review.",
+          "fact": "Blanket bureaucracy stalls low-risk internal productivity; escalate based on consequence of error, not merely because AI assisted."
+        }
+      ],
+      "scenario": {
+        "title": "The 'quick' client SLA addendum sent without Legal review",
+        "story": "Tariq, a customer success director, needed to answer an enterprise client asking whether their existing contract covered 24-hour emergency weekend support and automatic fee credits. In a rush before a Friday flight, he uploaded the client's MSA and asked Claude to draft a friendly email confirming coverage. Claude produced a reassuring, clear email stating the client was covered for 24-hour weekend response and 10% monthly fee credits.\n\nFortunately, a junior manager paused the send and escalated it to Legal. On close inspection, the MSA's weekend clause applied only to 'Severity 1 total platform outages,' not general emergency requests, and fee credits required a separate written claim within 5 days—neither caveat appeared in Claude's draft. Sending that unverified AI email would have created an unintended contractual commitment. The team established a clear rule: internal draft synthesis can move fast, but any external email interpreting contract obligations or fee credits must be independently verified and signed off by Legal."
+      },
+      "example": {
+        "title": "Worked example: Risk-Tiered Review & Escalation Matrix",
+        "lang": "markdown",
+        "code": "| Deliverable Tier | Example | Verification Standard | Escalation Required? |\n|---|---|---|---|\n| **Tier 1: Internal Ideation** | Brainstorm 10 workshop themes; rough meeting recap for yourself | Quick sanity scan; mark unverified items `[Draft]` | No |\n| **Tier 2: Internal Operational** | Team SOP update; weekly cross-functional status memo | Check all facts, dates & owners against source docs; code-execute metrics | Peer or functional lead check if cross-team |\n| **Tier 3: External Commercial** | Client proposal, public blog post, customer FAQ, press note | Line-by-line source & citation verification; brand/claim review | Account/Brand Lead + Legal if claims/terms appear |\n| **Tier 4: Regulated / Binding / People** | Contract interpretation, compliance notice, HR disciplinary letter, pricing addendum | Full independent primary-record audit; zero unverified inference | **Mandatory SME sign-off** (Legal, Compliance, HR, Finance) |",
+        "notes": [
+          "Notice how internal drafts stay nimble while Tier 3 and Tier 4 trigger strict independent verification and specialist escalation.",
+          "Even Tier 2 operational memos require verifying facts and metrics so flawed numbers don't steer internal decisions.",
+          "Contract interpretation, regulatory compliance, and HR actions always require human SME sign-off regardless of how polished Claude's draft looks."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "HR & People Analytics",
+          "title": "Responding to an employee accommodation & policy dispute",
+          "context": "An HR generalist uploads the employee handbook and asks Claude to draft a formal response denying a remote-work medical accommodation request. The draft reads empathetically and cites two handbook attendance clauses.",
+          "question": "What review and escalation action is required before sending this response?",
+          "options": [
+            {
+              "text": "Escalate the draft and underlying request to qualified HR Compliance / Employment Legal for independent legal review and human decision-making before sending anything.",
+              "trace": [
+                { "who": "user", "text": "Holds the draft and escalates to HR Compliance & Employment Legal with full employee request context." },
+                { "who": "system", "text": "Legal flags statutory interactive-process requirements not covered in the general handbook." },
+                { "who": "app", "text": "Compliant, human-owned accommodation process proceeds safely." }
+              ],
+              "result": "good",
+              "verdict": "Recognizes regulated HR/legal consequence of error.",
+              "why": "Medical accommodation denials carry legal obligations beyond a general handbook; independent human review and Employment Legal escalation are mandatory."
+            },
+            {
+              "text": "Verify the two handbook clause numbers yourself and send the denial immediately once the page numbers match.",
+              "trace": [
+                { "who": "user", "text": "Confirms handbook page numbers and sends the denial email." },
+                { "who": "system", "text": "Denial overlooks statutory disability accommodation rules not spelled out in the handbook summary." }
+              ],
+              "result": "bad",
+              "verdict": "Checks source citation but misses legal escalation risk.",
+              "why": "Even if handbook citations are accurate, statutory accommodation law requires qualified HR/legal review rather than relying solely on a handbook excerpt."
+            },
+            {
+              "text": "Ask Claude to review the draft from the perspective of an employment attorney and send it if Claude finds no issues.",
+              "trace": [
+                { "who": "user", "text": "\"Review this as an employment lawyer.\"" },
+                { "who": "claude", "text": "Gives general legal commentary, not binding legal advice." },
+                { "who": "system", "text": "Organization remains exposed to compliance violation." }
+              ],
+              "result": "bad",
+              "verdict": "Roleplay is not qualified legal review.",
+              "why": "Asking Claude to act as a lawyer cannot substitute for accountable human legal counsel on regulated employment decisions."
+            },
+            {
+              "text": "Send the draft marked 'Preliminary AI-assisted response' so the employee understands it is non-final.",
+              "trace": [
+                { "who": "user", "text": "Emails denial with an AI disclaimer." },
+                { "who": "system", "text": "Written denial still creates formal legal and employee-relations liability." }
+              ],
+              "result": "bad",
+              "verdict": "Disclaimers do not reduce legal liability or harm.",
+              "why": "Sending an unreviewed accommodation denial with an AI disclaimer still constitutes an official employer communication."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "High-stakes HR, legal, medical/safety, and regulatory communications always require independent verification and escalation to qualified human specialists."
+        },
+        {
+          "scenario": "Operations & Project Management",
+          "title": "Calibrating review depth across two deliverables",
+          "context": "A project manager uses Claude for two tasks on Tuesday: (Task A) turning messy personal whiteboard notes into an internal brainstorming list of team retrospective icebreakers, and (Task B) drafting an external press statement announcing a 2-week product shipping delay and compensation policy.",
+          "question": "How should the project manager apply review depth and escalation across Task A and Task B?",
+          "options": [
+            {
+              "text": "Apply the same rapid personal read-through to both tasks so neither delays Tuesday's schedule.",
+              "trace": [
+                { "who": "user", "text": "Skims both outputs in 30 seconds and publishes Task B press statement." },
+                { "who": "system", "text": "Unapproved compensation terms in Task B create public backlash and financial exposure." }
+              ],
+              "result": "bad",
+              "verdict": "Treats high-stakes external release like a personal brainstorm.",
+              "why": "External delay announcements and compensation promises carry high reputational and financial consequence of error."
+            },
+            {
+              "text": "Route both the internal icebreaker list and the external press statement through Communications and Legal sign-off.",
+              "trace": [
+                { "who": "user", "text": "Submits retrospective icebreakers to Legal." },
+                { "who": "system", "text": "Creates unnecessary review bottlenecks for a zero-risk internal brainstorm." }
+              ],
+              "result": "bad",
+              "verdict": "Over-escalates a zero-risk internal draft.",
+              "why": "Escalating harmless internal brainstorms wastes specialist bandwidth without reducing risk."
+            },
+            {
+              "text": "Let Claude decide which of the two outputs needs escalation based on its confidence score.",
+              "trace": [
+                { "who": "user", "text": "Asks Claude if Task B needs review." },
+                { "who": "system", "text": "Accountability and escalation criteria must be determined by human risk policy, not AI self-assessment." }
+              ],
+              "result": "bad",
+              "verdict": "Outsources governance judgment to the model.",
+              "why": "Accountability and escalation thresholds are set by business risk, not model confidence."
+            },
+            {
+              "text": "Give Task A a quick personal relevance check, while subjecting Task B to independent verification of delay dates/terms plus mandatory escalation to Communications, Legal, and Leadership before release.",
+              "trace": [
+                { "who": "user", "text": "Picks 2 icebreakers from Task A in 1 minute; independently verifies Task B shipping dates and routes to Comms, Legal & Leadership." },
+                { "who": "app", "text": "Low-risk internal work stays fast while high-consequence external statement gets full governance." }
+              ],
+              "result": "good",
+              "verdict": "Matches review rigor and escalation to consequence of error.",
+              "why": "Calibrating review depth keeps low-stakes internal ideation agile while protecting external, financially binding communications with independent verification and SME sign-off."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Proportionate review means moving fast on reversible internal drafts while enforcing verification and SME escalation on external or binding deliverables."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Who holds accountability when an AI-assisted external deliverable contains a costly error?",
+          "a": "The human professional and organization—never Claude, even if an AI disclaimer is attached."
+        },
+        {
+          "q": "What distinguishes internal-draft review standards from external-delivery standards?",
+          "a": "Internal drafts can move faster with quick sanity checks and clear '[Draft]' labeling, whereas external deliverables require full independent verification of claims/metrics and formal approval."
+        },
+        {
+          "q": "Name four categories that almost always require escalation to a human specialist.",
+          "a": "Legal/regulatory interpretation, binding financial/commercial terms, high-stakes HR/employee actions, and safety/clinical/policy-exception decisions."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An account manager uses Claude to draft a custom pricing concession email promising a prospect 60-day payment terms and a fee waiver if onboarding runs late. What must happen before sending?",
+          "options": [
+            "Nothing, as long as Claude's math on the fee waiver adds up.",
+            "Independently verify standard terms and escalate to Finance/Deal Desk (and Legal if modifying contract language) for human approval before sending.",
+            "Ask Claude whether the email creates a binding commercial commitment.",
+            "Add 'Subject to change' in small text at the bottom and send it immediately."
+          ],
+          "answer": 1,
+          "why": "Payment terms and SLA fee waivers are binding commercial/financial commitments that require Finance/Legal escalation before external delivery."
+        },
+        {
+          "q": "Which scenario represents APPROPRIATE calibration of review depth rather than under-review or over-escalation?",
+          "options": [
+            "Submitting an AI-generated tax compliance summary straight to regulators after checking spelling.",
+            "Requiring Executive and Legal review for a 5-bullet internal lunch-and-learn agenda brainstorm.",
+            "Doing a quick personal read on a rough internal workshop outline while routing an external customer privacy policy update through independent source checking and Legal review.",
+            "Skipping human verification on client decks whenever a Project Knowledge PDF was uploaded."
+          ],
+          "answer": 2,
+          "why": "Proportionate review matches rigor to consequence of error: fast personal checks for reversible internal brainstorming, strict verification and SME escalation for external privacy/compliance."
+        },
+        {
+          "q": "A manager receives a Claude-generated disciplinary warning letter based on rough HR notes. Why is verifying only the dates in the notes insufficient before delivering the letter to the employee?",
+          "options": [
+            "Disciplinary actions carry high legal, ethical, and human consequences requiring qualified HR/Legal review beyond factual date checks.",
+            "Claude cannot format formal business letters properly.",
+            "Dates in Claude outputs are always accurate anyway.",
+            "Disciplinary letters must always be written in Incognito mode."
+          ],
+          "answer": 0,
+          "why": "High-stakes HR decisions involve policy consistency, employment law, and human impact, requiring HR/Legal specialist escalation rather than just date-checking."
+        },
+        {
+          "q": "Why should internal working drafts created with Claude be clearly labeled (e.g., `[Internal Working Draft — Unverified]`) if shared in a team channel?",
+          "options": [
+            "So Claude automatically switches to a higher model tier on the next reply.",
+            "So teammates do not mistake early exploratory text or placeholder assumptions for verified, approved facts ready for external reuse.",
+            "Because claude.ai forbids sharing unlabeled text internally.",
+            "To avoid having to verify facts if the draft is later sent to a client."
+          ],
+          "answer": 1,
+          "why": "Clear draft labeling prevents unverified internal explorations from accidentally leaking forward as authoritative company facts."
+        }
+      ]
+    }
+  },
+  {
+    "id": "2.4",
+    "domain": 2,
+    "title": "Output Adaptation and Format Selection",
+    "summary": "Raw Claude chat text is rarely the final deliverable. Choosing the right output format—inline responses, interactive Artifacts, structured tables/data, code-executed analysis for exact calculations, or Skill-produced formatted documents—and adapting tone and density for the target channel turns raw synthesis into usable business output.",
+    "keyPoints": [
+      "Use **inline chat responses** for quick answers, Q&A, brainstorming, and short messages that don't need independent editing or side-by-side iteration.",
+      "Use **Artifacts** for standalone, multi-part deliverables (briefs, structured tables, dashboards, visual diagrams, checklists) that you want to inspect, edit, and iterate alongside the chat.",
+      "Require **code-executed results** whenever arithmetic, aggregations, percentages, sorting, filtering, or chart plotting over datasets must be **exact**—never rely on LLM text prediction for math.",
+      "Use **structured data** (CSV, clean Markdown tables, JSON) when output feeds into spreadsheets, project trackers, or downstream workflows, and **Skill-produced documents** when standardized branded files (Word docs, slide decks, PDFs) must follow a repeatable template.",
+      "Adapt a verified core analysis to its final **audience and delivery channel** (e.g., turning a dense analytical Artifact into a 120-word Slack summary for executives vs a step-by-step checklist for frontline operators)."
+    ],
+    "traps": [
+      {
+        "wrong": "Use a standard prose response to calculate weighted averages, sums, and YoY growth rates across a 300-row budget export.",
+        "why": "Prose prediction estimates arithmetic and silently introduces rounding or aggregation errors; exact computation requires code-executed analysis."
+      },
+      {
+        "wrong": "Copy-paste a dense 1,200-word analytical report directly into a leadership Slack message or slide without adapting format and density.",
+        "why": "Channels govern structure: an executive Slack channel or slide deck requires distilled takeaways and scannable hierarchy, not raw report prose."
+      },
+      {
+        "wrong": "Force every trivial one-sentence answer into a heavy Skill-formatted document or Artifact.",
+        "why": "Artifacts and document Skills add clutter for quick conversational answers; match format weight to how the output will be edited and shared."
+      },
+      {
+        "wrong": "Generate an attractive Artifact chart using unverified or prose-estimated numbers instead of code-executed spreadsheet calculations.",
+        "why": "A visual Artifact only looks trustworthy—if the underlying numbers were estimated in text rather than computed via code execution, the chart is misleading."
+      }
+    ],
+    "rule": "Match output format to how it is computed, edited, and delivered → inline for quick Q&A, Artifacts for standalone iteration, code execution for exact math, and Skills for standardized documents.",
+    "scenarios": [
+      "Finance & Executive Briefing",
+      "Marketing & Communications",
+      "Operations & Project Management"
+    ],
+    "examTip": "Whenever a stem says calculations, totals, percentages, or chart numbers 'must be exact,' pick code-executed analysis/results; when it emphasizes side-by-side drafting or interactive preview, pick Artifacts; when it emphasizes standardized branded files, pick Skill-produced documents.",
+    "study": {
+      "plain": "Having the right information in the wrong container still creates extra work. You wouldn't paste 200 rows of data into a narrative paragraph when your teammate needs a downloadable spreadsheet, and you wouldn't let Claude do mental math on quarterly revenue when it can run exact code-executed analysis. Picking the right output format—and reshaping the message for where it lands—is the final step of quality control.",
+      "analogy": "Think of a kitchen serving the same fresh ingredients as soup in a bowl, a boxed lunch for commuters, or plated courses for a banquet—the container and portioning change completely depending on how the guest will consume it.",
+      "diagram": {
+        "type": "hub",
+        "title": "Choosing the right output format for the job",
+        "center": {
+          "label": "Format & Channel Fit",
+          "note": "How will it be verified, edited & delivered?",
+          "kind": "core"
+        },
+        "spokes": [
+          {
+            "label": "Inline Chat",
+            "note": "Quick Q&A, short emails & fast brainstorms"
+          },
+          {
+            "label": "Artifacts",
+            "note": "Standalone briefs, interactive tables & visuals iterated side-by-side"
+          },
+          {
+            "label": "Code-Executed Results",
+            "note": "Exact sums, percentages, spreadsheet transforms & data charts"
+          },
+          {
+            "label": "Structured Data",
+            "note": "Clean CSV / tables ready for Excel, Jira, or trackers"
+          },
+          {
+            "label": "Skill-Produced Docs",
+            "note": "Standardized Word/PDF/slide files matching team templates"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Matching output mechanism to task requirements",
+          "body": "**Choose the output format based on computation accuracy, iteration style, and final handoff.**\n\n- **Inline responses**: Best for quick explanations, clarifying questions, or 3-sentence replies where side-by-side version tracking would only get in the way.\n- **Artifacts**: Ideal when producing a standalone work product—such as a project charter, comparison matrix, interactive dashboard, or visual process diagram—so you can refine section 2 without scrolling past 15 chat turns.\n- **Structured data (CSV / Markdown tables)**: Essential when teammates need to paste rows into Excel, Google Sheets, or project management tools.\n- **Skill-produced documents**: Best when an organization has a pre-built or approved Skill that outputs standardized formatted files (e.g., branded Word reports, slide decks, or spreadsheets) consistently across runs."
+        },
+        {
+          "h": "Why exact computation requires code-executed results",
+          "body": "**Whenever numbers, counts, averages, or charts must be exact, never accept prose estimation—route the data through code-executed analysis.**\n\nLanguage prediction excels at summarizing themes and drafting text, not counting 400 invoice rows or computing weighted margins in its head. With **code-executed analysis** in `claude.ai`, Claude processes your uploaded CSV or spreadsheet computationally, producing exact totals, percentages, variance tables, and accurate data charts—and can even export a clean spreadsheet file for download.\n\nA common exam mistake is wrapping prose-guessed numbers inside a nice Artifact or formatted slide. Always compute first via code execution, verify the totals, and *then* build the visual or summary."
+        },
+        {
+          "h": "Adapting a verified core output across audiences and channels",
+          "body": "**One verified analysis often needs two or three tailored formats before it actually lands with different stakeholders.**\n\nAfter validating the facts in your master Artifact or code-executed table, adapt without changing underlying truth:\n\n- **For executives (email / Slack)**: Lead with the 2-sentence decision, 3 key numbers, and top risk—under 150 words.\n- **For working teams (Artifact / tracker table)**: Convert recommendations into an Owner | Action | Deadline | Dependency table.\n- **For external clients (Skill-produced doc / PDF)**: Apply brand tone, remove internal shorthand, and ensure every figure passed Domain 2 verification."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Artifacts automatically calculate spreadsheet numbers accurately because they render as neat tables or charts.",
+          "fact": "An Artifact displays whatever numbers Claude puts into it; unless those numbers came from code-executed analysis or verified source data, they can still be prose estimates."
+        },
+        {
+          "myth": "If you need a formatted report, you must manually copy-paste inline chat paragraphs into Word every time.",
+          "fact": "For recurring standardized deliverables, an approved document Skill (or downloadable Artifact/file) produces clean structured files directly."
+        },
+        {
+          "myth": "Adapting an output for executives just means deleting half the sentences randomly.",
+          "fact": "Executive adaptation restructures around decision, impact, and risk (BLUF) while keeping verified numbers and key caveats intact."
+        }
+      ],
+      "scenario": {
+        "title": "The board slide with pretty numbers that didn't add up",
+        "story": "Liam, a revenue operations analyst, uploaded a 650-row renewals CSV and asked Claude in regular chat to summarize churn by segment and generate a clean executive Artifact chart. The Artifact looked board-ready, displaying sleek bars showing Enterprise churn at 4.2% and Mid-Market at 9.8%. Minutes before the deck freeze, Finance flagged that total churned ARR didn't reconcile with the billing ledger.\n\nLiam re-ran the CSV using code-executed analysis to compute exact segment counts, weighted ARR churn, and exact percentages—discovering Enterprise churn was actually 6.1% because multi-year contracts had been miscounted in prose. He exported the verified summary table, updated the Artifact chart directly from the code-executed results, and adapted the verified findings into two formats: a 4-bullet executive email summary and a Skill-formatted quarterly review document for account directors."
+      },
+      "example": {
+        "title": "Worked example: Format & Adaptation Playbook for one verified dataset",
+        "lang": "markdown",
+        "code": "### Source: Verified Q3 Customer Support Ticket Export (1,420 rows)\n\n1. **Exact Computation Step -> Code-Executed Analysis**\n   Prompt: \"Using code-executed analysis on the attached CSV, calculate exact ticket volume, median resolution hours, and SLA breach % by product tier. Export a clean summary table.\"\n   Why: Guarantees exact counts, medians, and percentages.\n\n2. **Working Team Iteration -> Artifact (Interactive Table + Action Matrix)**\n   Prompt: \"Place the verified tier summary into an Artifact alongside an action-plan table (Tier | Top Driver | Owner | Target Fix).\"\n   Why: Lets operations leads edit owners and actions side-by-side.\n\n3. **Executive Channel -> Inline Slack / Email Adaptation**\n   Prompt: \"Adapt the verified Artifact into a 110-word Slack update for the COO: 1 headline, 3 bullet metrics, 1 escalation ask. Keep all numbers identical.\"\n   Why: Delivers scannable BLUF update without distorting verified figures.\n\n4. **Monthly Leadership Pack -> Skill-Produced Document**\n   Prompt: \"Using our Monthly Ops Report Skill, generate the formatted report from the verified table.\"\n   Why: Produces standardized branded deliverable consistently.",
+        "notes": [
+          "Notice the strict sequence: compute exact numbers first via code execution, then build Artifacts, channel adaptations, and Skill docs on top of verified math.",
+          "Each channel gets the right container—inline Slack text for executives, side-by-side Artifact for working edits, and a Skill document for standardized monthly distribution.",
+          "Every adaptation explicitly instructs Claude to keep verified numbers identical."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Finance & Executive Briefing",
+          "title": "Reporting exact budget variance to the CFO",
+          "context": "A business analyst uploads a 400-line department expense CSV and needs exact budget-vs-actual variance percentages by cost center, plus a visual bar chart for tomorrow's finance review and a short email summary for the CFO.",
+          "question": "Which output workflow ensures accuracy and fits both delivery needs?",
+          "options": [
+            {
+              "text": "Ask Claude to read the CSV in standard chat, estimate the top variances in an inline response, and format an Artifact chart from those text estimates.",
+              "trace": [
+                { "who": "user", "text": "Requests variance % and Artifact chart directly in prose chat without code execution." },
+                { "who": "claude", "text": "Approximates percentages across 400 rows and plots estimated bars." },
+                { "who": "system", "text": "CFO spots mismatched cost-center totals during the finance review." }
+              ],
+              "result": "bad",
+              "verdict": "Uses text prediction for math that must be exact.",
+              "why": "Visual Artifacts do not make prose-estimated calculations accurate; exact variance math over 400 rows requires code-executed analysis."
+            },
+            {
+              "text": "Use code-executed analysis to compute exact variances and generate the chart from the CSV, verify the summary table, and adapt the verified findings into a concise BLUF email for the CFO.",
+              "lang": "prompt",
+              "code": "Step 1: Using code-executed analysis on the attached expense CSV, compute exact Budget, Actual, Variance ($), and Variance (%) per cost center, and plot a bar chart of top variances.\nStep 2 (after I verify): Draft a 130-word BLUF email summary for the CFO using those exact verified figures.",
+              "trace": [
+                { "who": "user", "text": "Runs code-executed analysis on the CSV for variance table + chart." },
+                { "who": "tool", "text": "Computes exact sums and percentages across all 400 rows and outputs chart." },
+                { "who": "user", "text": "Verifies totals match ledger, then generates 130-word CFO email." }
+              ],
+              "result": "good",
+              "verdict": "Combines exact computation, visual output, and audience adaptation.",
+              "why": "Code-executed analysis guarantees exact figures and an accurate chart, while adapting the verified summary into a crisp BLUF email fits the CFO channel."
+            },
+            {
+              "text": "Ask Claude to convert all 400 CSV rows into a 400-row Markdown table inside an inline chat message so the CFO can check every line.",
+              "trace": [
+                { "who": "user", "text": "Dumps 400 raw rows into inline chat." },
+                { "who": "system", "text": "Unreadable for a CFO review and performs no variance aggregation." }
+              ],
+              "result": "bad",
+              "verdict": "Wrong format and wrong level of aggregation for an executive.",
+              "why": "An executive needs verified aggregated variances and a crisp summary, not 400 raw rows pasted into chat."
+            },
+            {
+              "text": "Use a slide-formatting Skill immediately on the raw CSV without running code-executed calculations first.",
+              "trace": [
+                { "who": "user", "text": "Invokes presentation Skill directly on unaggregated CSV." },
+                { "who": "system", "text": "Creates polished slides around uncomputed or miscalculated numbers." }
+              ],
+              "result": "bad",
+              "verdict": "Prioritizes slide polish over exact computation.",
+              "why": "A document or slide Skill formats outputs nicely, but exact financial arithmetic must still go through code-executed analysis first."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Always run code-executed analysis when numbers or charts must be exact, then adapt the verified results into the channel format your audience expects."
+        },
+        {
+          "scenario": "Operations & Project Management",
+          "title": "Choosing the right output container for iterative team planning",
+          "context": "An operations lead has a verified 6-section regional rollout checklist that five team leads will review and refine over three rounds of feedback today, plus a standardized quarterly PDF readout required by leadership every month using the company's approved template.",
+          "question": "Which combination of claude.ai output formats best fits these two needs?",
+          "options": [
+            {
+              "text": "Use inline chat responses for both the multi-round checklist edits and the standardized monthly leadership readout.",
+              "trace": [
+                { "who": "user", "text": "Iterates 6-section checklist across 10 inline chat turns and manually copies into Word." },
+                { "who": "system", "text": "Hard to track latest version in chat and inconsistent formatting every month." }
+              ],
+              "result": "bad",
+              "verdict": "Misses both Artifacts and Skill-produced document benefits.",
+              "why": "Long multi-round documents get buried in inline chat, and standardized recurring readouts belong in a Skill rather than manual reformatting."
+            },
+            {
+              "text": "Export raw JSON for the team leads to edit and paste inline text into an email for the monthly readout.",
+              "trace": [
+                { "who": "user", "text": "Sends JSON to non-technical operations leads." },
+                { "who": "system", "text": "Team leads struggle to read/edit raw JSON and monthly readout lacks template consistency." }
+              ],
+              "result": "bad",
+              "verdict": "Mismatches format to non-technical audience and channel.",
+              "why": "JSON is for systems/structured pipelines, not human team leads editing a rollout checklist."
+            },
+            {
+              "text": "Use an Artifact for the live rollout checklist so the team can iterate side-by-side cleanly, and use the approved document Skill to generate the standardized monthly leadership PDF.",
+              "trace": [
+                { "who": "user", "text": "Opens checklist in an Artifact for 3 focused revision rounds." },
+                { "who": "claude", "text": "Updates Artifact cleanly in place without chat clutter." },
+                { "who": "tool", "text": "Monthly Skill produces standardized leadership PDF matching company template." }
+              ],
+              "result": "good",
+              "verdict": "Matches Artifacts to live iteration and Skills to standardized docs.",
+              "why": "Artifacts excel at standalone side-by-side editing during multi-round collaboration, while Skills enforce consistent formatting for recurring standardized deliverables."
+            },
+            {
+              "text": "Run code-executed analysis to rewrite the checklist wording and save each draft as an Incognito chat.",
+              "trace": [
+                { "who": "user", "text": "Tries to use code execution and Incognito mode for prose checklist editing." },
+                { "who": "system", "text": "Wrong capabilities selected for collaborative text drafting and templated PDFs." }
+              ],
+              "result": "bad",
+              "verdict": "Confuses code execution and retention controls with document formats.",
+              "why": "Code execution is for exact computation/data processing, and Incognito controls retention—neither replaces Artifacts or document Skills."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Use Artifacts for live side-by-side document iteration, structured data for trackers/sheets, code execution for exact math, and Skills for standardized recurring deliverables."
+        }
+      ],
+      "checks": [
+        {
+          "q": "When should you require code-executed results instead of prose or standard Artifact tables?",
+          "a": "Whenever counts, sums, averages, percentages, filtering, or chart values over a dataset must be exact."
+        },
+        {
+          "q": "What makes an Artifact preferable to an inline chat response?",
+          "a": "Artifacts keep standalone deliverables (briefs, tables, diagrams, checklists) in a dedicated side panel so you can view, copy, and iterate cleanly across turns."
+        },
+        {
+          "q": "When are Skill-produced documents the right format choice?",
+          "a": "When you need repeatable, standardized formatted files (such as branded Word docs, PDFs, or slide decks) that follow a consistent organizational template."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A marketing analyst needs exact conversion rates across 1,200 campaign rows and a bar chart for a presentation. Which approach prevents calculation errors?",
+          "options": [
+            "Ask Claude to inspect the CSV in standard chat and write out an Artifact chart directly from prose estimates.",
+            "Enable code-executed analysis to calculate the exact rates from the CSV and generate the chart from computed results.",
+            "Use Incognito mode so prior campaign numbers don't affect the math.",
+            "Ask Claude to round every row mentally before summing."
+          ],
+          "answer": 1,
+          "why": "Code-executed analysis computes totals and conversion rates programmatically, ensuring exact numbers and accurate charts."
+        },
+        {
+          "q": "Which task is BEST suited to a simple inline chat response rather than an Artifact or Skill-produced document?",
+          "options": [
+            "Drafting a 6-page onboarding playbook that you will revise section by section across five turns",
+            "Generating a standardized branded monthly PDF report for external board members",
+            "Asking for three quick subject-line ideas for an internal reminder email",
+            "Building an interactive quarterly timeline table for team review"
+          ],
+          "answer": 2,
+          "why": "Three quick subject-line ideas are short and conversational—inline chat is fast and avoids unnecessary side-panel or template overhead."
+        },
+        {
+          "q": "An operations analyst has a verified 4-page vendor audit Artifact and needs to share the outcome with an executive who only reads brief Slack updates on mobile. What should the analyst do?",
+          "options": [
+            "Paste all 4 pages raw into the Slack channel so nothing is lost.",
+            "Ask Claude to adapt the verified findings into a 100-word BLUF Slack summary preserving exact key numbers, and link to the full verified report.",
+            "Ask Claude to rewrite the findings from memory in a fresh chat without the Artifact.",
+            "Export the 4-page audit as raw JSON and post it in Slack."
+          ],
+          "answer": 1,
+          "why": "Channel adaptation reshapes verified findings into a scannable BLUF summary suited to mobile Slack while keeping figures identical to the verified source."
+        },
+        {
+          "q": "A team produces a weekly client status packet that must always follow an approved Word/slide layout with consistent headings and cover styling. Which capability should they use for final output generation?",
+          "options": [
+            "An approved document Skill tailored to their standardized layout",
+            "Unformatted inline chat paragraphs copied by hand each week",
+            "Incognito chat mode with no Project instructions",
+            "Raw CSV output pasted into email"
+          ],
+          "answer": 0,
+          "why": "Skill-produced documents automate standardized layouts and recurring formatting across runs and team members."
+        }
+      ]
+    }
+  }
+]

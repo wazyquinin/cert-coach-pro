@@ -1,0 +1,1671 @@
+[
+  {
+    "id": "1.1",
+    "domain": 1,
+    "title": "Task delegation between Claude and humans",
+    "summary": "Enterprise architects must partition multi-step business processes across autonomous Claude execution, human-Claude collaboration, and human-only authority. Every boundary decision is justified against three concrete dimensions: reversibility of side effects, financial or safety stakes, and legal or regulatory accountability.",
+    "keyPoints": [
+      "Evaluate every process step on **reversibility**, **stakes**, and **accountability** before assigning it to Claude, human-Claude collaboration, or a human-only gate.",
+      "Delegate **high-volume, easily reversible, or read-only tasks** (triage, extraction, classification, draft synthesis) to Claude autonomously with automated validation.",
+      "Use **collaborative (human-in-the-loop) execution** when Claude adds analytical speed—such as summarizing evidence, surfacing policy conflicts, or drafting recommendations—while a human makes the final judgment.",
+      "Retain **irreversible, high-stakes, or legally accountable decisions** (wire transfers, clinical sign-off, binding contract execution, production privilege grants) with named human owners.",
+      "Enforce delegation boundaries **deterministically in application code or hooks**, never relying on prompt instructions or model self-reported confidence scores to stop high-stakes actions.",
+      "Document clear escalation triggers—such as missing policy coverage, conflicting source evidence, or ambiguous identity—so Claude hands off with structured context instead of guessing."
+    ],
+    "traps": [
+      {
+        "wrong": "Use Claude's self-reported confidence score (e.g., escalate only when confidence < 0.85) to decide whether a human must approve an irreversible payout.",
+        "why": "Model confidence is poorly calibrated on out-of-distribution inputs and indirect injections; irreversible actions require deterministic policy gates based on action type and impact, not model self-assessment."
+      },
+      {
+        "wrong": "Keep humans completely out of the loop across all steps if overall offline accuracy exceeds 98%.",
+        "why": "Even a 2% error rate on irreversible, high-stakes, or regulated decisions creates unacceptable financial, safety, or compliance exposure where legal accountability cannot be transferred to an AI model."
+      },
+      {
+        "wrong": "Require manual human review before every read-only lookup and internal draft step to maximize safety.",
+        "why": "Gating low-stakes, side-effect-free steps creates severe queue backlogs and reviewer fatigue, causing humans to rubber-stamp truly high-stakes approvals later."
+      },
+      {
+        "wrong": "Place a warning in the system prompt instructing Claude never to execute a refund above $1,000 without manager approval.",
+        "why": "Prompt instructions provide probabilistic compliance only; without a code-level or hook-level gate blocking the tool call, edge cases or prompt injection can bypass the threshold."
+      }
+    ],
+    "rule": "Automate reversible low-stakes work; collaborate when Claude accelerates judgment; enforce deterministic human-only gates wherever actions are irreversible, high-stakes, or legally accountable.",
+    "scenarios": [
+      "Regulated Financial Services Platform",
+      "High-Throughput Agentic Operations Mesh"
+    ],
+    "examTip": "When an exam scenario asks how to split a workflow between Claude and staff, classify each step by whether an error can be undone cleanly and who owns the legal/financial liability—never gate read-only work or automate irreversible sign-off.",
+    "study": {
+      "plain": "Deciding what Claude should do alone versus what humans must own is not about how smart the model feels—it is about blast radius. If a mistake is cheap to catch and easy to undo, let Claude run at full speed. If a mistake moves money, alters patient care, or signs a binding commitment, Claude should prepare the evidence while a human holds the launch key.",
+      "analogy": "Think of surgical triage versus surgery itself: an automated intake system can sort patient charts, flag drug interactions, and schedule rooms, but a licensed surgeon still makes the incision and signs the chart because the action is irreversible and legally accountable.",
+      "diagram": {
+        "type": "compare",
+        "title": "Delegation Spectrum by Reversibility & Stakes",
+        "left": {
+          "title": "Autonomous Claude / Collaborative",
+          "tone": "good",
+          "items": [
+            "Read-only intake, classification, and entity extraction",
+            "Reversible drafts (summaries, checklists, ticket tags)",
+            "Collaborative evidence packets with source citations",
+            "Deterministic pre-checks flagging policy conflicts"
+          ]
+        },
+        "right": {
+          "title": "Human-Only Authority (Code-Gated)",
+          "tone": "warn",
+          "items": [
+            "Irreversible external commits (wires, legal filings, deletions)",
+            "High-stakes financial, clinical, or IAM privilege mutations",
+            "Policy-silent exceptions requiring discretionary judgment",
+            "Named regulatory or fiduciary sign-off ownership"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "The three-axis delegation rubric: reversibility, stakes, and accountability",
+          "body": "**Assign every workflow step using its reversibility, financial or safety stakes, and legal accountability rather than raw model accuracy.**\n\nArchitects often over-index on benchmark accuracy (\"Claude scored 96% on our pilot\") when deciding what to automate. In production, the remaining 4% matters asymmetrically depending on three axes:\n\n- **Reversibility:** Can an erroneous action be rolled back instantaneously with zero external harm (e.g., updating an internal draft tag), or does it trigger an irreversible external effect (sending a binding regulatory notice, settling a wire, deleting customer data)?\n- **Stakes:** What is the worst-case blast radius of a single failure across financial loss, physical safety, security posture, or customer trust?\n- **Accountability:** Under industry regulations (SOX, HIPAA, GDPR, financial fiduciary rules) or company policy, who must stand behind the decision? An organization cannot delegate fiduciary or statutory accountability to a stochastic model."
+        },
+        {
+          "h": "Designing the collaborative middle ground",
+          "body": "**Use human-Claude collaboration to compress cycle time on complex decisions without surrendering final decision authority.**\n\nBetween full automation and purely manual work sits the highest-ROI enterprise pattern: **collaborative decision support**. Here, Claude autonomously gathers cross-system records, extracts structured facts with explicit provenance, highlights policy contradictions, and drafts a recommended determination.\n\nA human reviewer then inspects a compact, citation-linked packet rather than raw 80-page documents—cutting review time from 40 minutes to 3 minutes while keeping human judgment intact on the final binding click."
+        },
+        {
+          "h": "Enforcing boundaries deterministically in code",
+          "body": "**Delegation boundaries only hold under production stress when enforced by application code, RBAC, or tool hooks rather than prompts.**\n\nIf an agent holds a tool capable of executing a high-stakes mutation, telling it in the system prompt to \"ask a manager first\" leaves a non-zero failure rate and an indirect prompt-injection vulnerability. Instead, separate read/draft tools from commit tools at the runtime boundary: allow Claude to invoke `stage_decision_packet`, and require a cryptographically verified human approval token before the backend ever exposes or executes `commit_decision`."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If Claude explains its reasoning step-by-step and reports high confidence, it is safe to auto-execute high-stakes steps.",
+          "fact": "Coherent reasoning prose and high self-reported confidence can accompany plausible hallucinations or injected instructions; high-stakes actions still require deterministic approval gates."
+        },
+        {
+          "myth": "Human-in-the-loop means a person must approve every single prompt and tool call.",
+          "fact": "Blanket gating destroys throughput and induces rubber-stamp fatigue. Gate only the specific steps with irreversible effects, high stakes, or ambiguous policy."
+        },
+        {
+          "myth": "Audit logging alone is an acceptable substitute for pre-execution human gates on irreversible actions.",
+          "fact": "Audit logs support forensic review and rollback of reversible changes, but they cannot undo an external wire transfer, data leak, or binding customer commitment after the fact."
+        }
+      ],
+      "scenario": {
+        "title": "Separating evidence assembly from binding credit approvals",
+        "story": "A commercial lending platform initially deployed an autonomous agent to process small-business credit-line increases up to $250,000. The agent pulled tax filings, calculated debt-service coverage ratios, drafted underwriting memos, and directly called the core banking API to raise limits whenever its prompt-instructed risk score looked favorable. Within two weeks, a formatted PDF attachment containing misleading footnotes induced the agent to approve an unqualified $180,000 increase—an irreversible credit commitment under lending law.\n\nThe solution architect redesigned the delegation boundary around reversibility and accountability. Claude retained full autonomy over document ingestion, ratio calculation, discrepancy flagging, and memo drafting—all reversible analytical steps. The banking mutation API was moved behind a deterministic workflow gate: Claude now submits a `CreditRecommendation` packet with verbatim source citations, and only a licensed underwriter's authenticated sign-off triggers the core banking API."
+      },
+      "example": {
+        "title": "Code-enforced delegation router by reversibility and stakes",
+        "lang": "python",
+        "code": "from enum import Enum\nfrom dataclasses import dataclass\n\nclass DelegationMode(str, Enum):\n    AUTONOMOUS = \"autonomous\"       # Reversible, low stakes\n    COLLABORATIVE = \"collaborative\" # Claude prepares packet, human decides\n    HUMAN_ONLY = \"human_only\"       # Irreversible / statutory accountability\n\n@dataclass(frozen=True)\nclass StepPolicy:\n    mode: DelegationMode\n    require_approval_token: bool\n\nSTEP_POLICIES: dict[str, StepPolicy] = {\n    \"extract_claim_fields\": StepPolicy(DelegationMode.AUTONOMOUS, False),\n    \"draft_policy_comparison\": StepPolicy(DelegationMode.COLLABORATIVE, False),\n    \"issue_binding_denial\": StepPolicy(DelegationMode.HUMAN_ONLY, True),\n    \"disburse_settlement\": StepPolicy(DelegationMode.HUMAN_ONLY, True),\n}\n\ndef dispatch_step(step_name: str, payload: dict, approval_token: str | None) -> str:\n    policy = STEP_POLICIES[step_name]\n    if policy.require_approval_token and not verify_human_signoff(approval_token, payload):\n        return \"BLOCKED: awaiting signed human authorization\"\n    return execute_step(step_name, payload)",
+        "variants": {
+          "csharp": "public enum DelegationMode { Autonomous, Collaborative, HumanOnly }\n\npublic sealed record StepPolicy(DelegationMode Mode, bool RequireApprovalToken);\n\nstatic readonly Dictionary<string, StepPolicy> StepPolicies = new()\n{\n    [\"extract_claim_fields\"] = new(DelegationMode.Autonomous, false),\n    [\"draft_policy_comparison\"] = new(DelegationMode.Collaborative, false),\n    [\"issue_binding_denial\"] = new(DelegationMode.HumanOnly, true),\n    [\"disburse_settlement\"] = new(DelegationMode.HumanOnly, true),\n};\n\nstring DispatchStep(string stepName, object payload, string? approvalToken)\n{\n    var policy = StepPolicies[stepName];\n    if (policy.RequireApprovalToken && !VerifyHumanSignoff(approvalToken, payload))\n        return \"BLOCKED: awaiting signed human authorization\";\n    return ExecuteStep(stepName, payload);\n}",
+          "typescript": "type DelegationMode = \"autonomous\" | \"collaborative\" | \"human_only\";\n\ninterface StepPolicy {\n  mode: DelegationMode;\n  requireApprovalToken: boolean;\n}\n\nconst STEP_POLICIES: Record<string, StepPolicy> = {\n  extract_claim_fields: { mode: \"autonomous\", requireApprovalToken: false },\n  draft_policy_comparison: { mode: \"collaborative\", requireApprovalToken: false },\n  issue_binding_denial: { mode: \"human_only\", requireApprovalToken: true },\n  disburse_settlement: { mode: \"human_only\", requireApprovalToken: true },\n};\n\nfunction dispatchStep(stepName: string, payload: unknown, approvalToken?: string): string {\n  const policy = STEP_POLICIES[stepName];\n  if (policy.requireApprovalToken && !verifyHumanSignoff(approvalToken, payload)) {\n    return \"BLOCKED: awaiting signed human authorization\";\n  }\n  return executeStep(stepName, payload);\n}"
+        },
+        "notes": [
+          "Delegation policy is declared in deterministic application code (`STEP_POLICIES`), not inferred by the model at runtime.",
+          "Read-only extraction runs autonomously, collaborative drafting produces a reviewable packet, and irreversible disbursements require cryptographic human sign-off.",
+          "Even if a prompt injection tells Claude to skip review, `dispatch_step` blocks `disburse_settlement` without a verified human token."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Regulated Financial Services Platform",
+          "title": "Partitioning a health-insurance claims adjudication workflow",
+          "context": "A health insurer processes 12,000 claims daily across four steps: (1) extract procedure codes and billed amounts from PDFs, (2) cross-check policy exclusions and surface coverage conflicts, (3) issue binding coverage denials under state insurance regulations, and (4) trigger ACH provider payouts.",
+          "question": "Which delegation design best balances throughput with reversibility, stakes, and regulatory accountability?",
+          "options": [
+            {
+              "text": "Automate all four steps with Claude and sample 5% of completed denials and payouts weekly for retrospective audit.",
+              "trace": [
+                { "who": "claude", "text": "Extracts codes, adjudicates policy, and fires denial + ACH payout APIs" },
+                { "who": "system", "text": "Misread exclusion triggers unlawful patient denial and wrong payout" },
+                { "who": "system", "text": "Regulator fines insurer for non-human statutory denial" }
+              ],
+              "result": "bad",
+              "verdict": "Violates statutory accountability and irreversibility.",
+              "why": "Binding coverage denials and ACH payouts carry high legal and financial stakes and cannot be delegated to probabilistic post-hoc sampling."
+            },
+            {
+              "text": "Let Claude autonomously extract codes and compile a cited coverage-conflict brief (collaborative), while enforcing human-only signed gates for binding denials and ACH payouts.",
+              "trace": [
+                { "who": "claude", "text": "Autonomously extracts CPT/ICD codes and validates format" },
+                { "who": "claude", "text": "Prepares cited exclusion brief for adjuster review" },
+                { "who": "user", "text": "Licensed adjuster reviews brief in 90 seconds and signs determination" },
+                { "who": "app", "text": "Code gate verifies adjuster token before calling denial or ACH API" }
+              ],
+              "result": "good",
+              "verdict": "Optimal speed with deterministic accountability.",
+              "why": "Reversible intake runs autonomously, complex policy interpretation becomes collaborative decision support, and irreversible, regulated determinations stay behind human-signed code gates."
+            },
+            {
+              "text": "Require human approval before extraction, before policy lookup, before drafting, and before payout to eliminate all AI risk.",
+              "trace": [
+                { "who": "app", "text": "Pauses for human sign-off on every PDF field extraction" },
+                { "who": "user", "text": "Adjusters overwhelmed by 48,000 daily approval clicks" },
+                { "who": "system", "text": "Claims backlog exceeds statutory turnaround SLA" }
+              ],
+              "result": "bad",
+              "verdict": "Destroys throughput by gating reversible steps.",
+              "why": "Gating low-stakes, reversible extraction and read-only lookups stalls the queue without improving legal compliance."
+            },
+            {
+              "text": "Allow Claude to execute payouts under $5,000 autonomously whenever its self-reported confidence score exceeds 0.92.",
+              "trace": [
+                { "who": "claude", "text": "Outputs self-reported confidence: 0.95 on malformed invoice" },
+                { "who": "app", "text": "Auto-triggers ACH payout based on model scalar" },
+                { "who": "system", "text": "Uncalibrated confidence leads to duplicate provider disbursement" }
+              ],
+              "result": "bad",
+              "verdict": "Relies on uncalibrated model confidence for payouts.",
+              "why": "Self-reported confidence scores are not reliable controls for irreversible financial disbursements."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Automate reversible intake, use Claude collaboratively to synthesize evidence for reviewers, and enforce code gates for binding or irreversible decisions."
+        },
+        {
+          "scenario": "High-Throughput Agentic Operations Mesh",
+          "title": "Delegating enterprise IAM access-review tasks",
+          "context": "An enterprise security team runs quarterly IAM access reviews across 8,000 employees. The workflow correlates login telemetry, drafts idle-permission removal recommendations, and executes production IAM role revocations or admin privilege grants.",
+          "question": "Which step assignment properly accounts for reversibility, blast radius, and accountability?",
+          "options": [
+            {
+              "text": "Let Claude auto-grant temporary admin privileges when ticket urgency is marked P1 in Slack.",
+              "trace": [
+                { "who": "user", "text": "Posts urgent Slack message requesting prod DB admin role" },
+                { "who": "claude", "text": "Grants admin IAM role without security owner sign-off" },
+                { "who": "system", "text": "Unauthorized privilege escalation via unverified chat request" }
+              ],
+              "result": "bad",
+              "verdict": "Unacceptable privilege-escalation blast radius.",
+              "why": "Granting production admin privileges is high-stakes and cannot be delegated to an agent reacting to chat urgency."
+            },
+            {
+              "text": "Have humans manually query 90 days of login logs in spreadsheets, and ask Claude only to format the final email.",
+              "trace": [
+                { "who": "user", "text": "Engineers spend 3 weeks manually joining CSV telemetry" },
+                { "who": "claude", "text": "Formats summary email at the end" },
+                { "who": "system", "text": "Misses high-leverage automation on read-only data" }
+              ],
+              "result": "bad",
+              "verdict": "Under-delegates safe read-only analysis.",
+              "why": "Log correlation and anomaly drafting are read-only, reversible analytical tasks where Claude excels with zero mutation risk."
+            },
+            {
+              "text": "Embed a system prompt warning Claude to double-check service dependencies before calling `revoke_iam_role` directly.",
+              "trace": [
+                { "who": "claude", "text": "Calls `revoke_iam_role` on a shared CI service account" },
+                { "who": "tool", "text": "Production deployment pipeline immediately fails" },
+                { "who": "system", "text": "Prompt reminder failed to prevent high-blast-radius outage" }
+              ],
+              "result": "bad",
+              "verdict": "Prompt-only guardrails cannot contain blast radius.",
+              "why": "Revoking production IAM roles can take down critical services; prompt cautions do not replace deterministic owner approval."
+            },
+            {
+              "text": "Delegate read-only log correlation and stale-role drafting to Claude autonomously, stage revocations for resource-owner approval, and keep admin privilege grants human-authorized.",
+              "trace": [
+                { "who": "claude", "text": "Correlates 90-day login logs and flags unused roles with evidence" },
+                { "who": "app", "text": "Stages non-breaking revocation proposals in review queue" },
+                { "who": "user", "text": "Service owners approve revocations; security signs any privilege grants" },
+                { "who": "system", "text": "Review time drops 75% with zero unintended outages or escalations" }
+              ],
+              "result": "good",
+              "verdict": "Matches automation to risk and preserves ownership.",
+              "why": "Read-only correlation is safe to automate, while production IAM mutations remain behind deterministic human authorization tied to system owners."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Use Claude to eliminate manual read-only toil while keeping production security mutations behind accountable human owners."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What are the three criteria used to decide whether a step goes to Claude, collaboration, or a human-only gate?",
+          "a": "Reversibility (can the action be undone cleanly?), stakes (financial, safety, security, or reputational blast radius), and accountability (who bears legal, regulatory, or fiduciary ownership)."
+        },
+        {
+          "q": "Why is a model's self-reported confidence score insufficient to gate an irreversible tool call?",
+          "a": "Confidence scores are poorly calibrated on edge cases and vulnerable to indirect prompt injection; irreversible actions require deterministic code or hook gates based on action policy."
+        },
+        {
+          "q": "Why is gating every read-only and draft step harmful even in high-compliance industries?",
+          "a": "It destroys throughput and induces reviewer fatigue, increasing the chance that overworked humans rubber-stamp the few genuinely critical approvals."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A wealth-management firm automates client portfolio rebalancing across four stages: (1) summarize market news, (2) detect tax-loss harvesting opportunities, (3) propose trade orders, and (4) execute live brokerage trades. Where MUST a deterministic human gate sit?",
+          "options": [
+            "Before stage 1, so a compliance officer approves which news articles Claude reads.",
+            "Between stage 1 and stage 2, because tax calculations require deterministic code.",
+            "Before stage 4, because executing live brokerage trades is irreversible and carries fiduciary accountability.",
+            "Nowhere, provided Claude is instructed to explain its rationale and log every trade."
+          ],
+          "answer": 2,
+          "why": "Stages 1–3 are read-only or draft proposals; stage 4 executes irreversible external financial trades with fiduciary liability, so a deterministic pre-execution gate belongs before stage 4."
+        },
+        {
+          "q": "An architecture team adds a rule to Claude's system prompt: 'Never issue a credit memo above $2,500 without director sign-off.' Why does a senior architect reject this design?",
+          "options": [
+            "System prompts provide probabilistic adherence rather than an enforceable guarantee, leaving an open path for edge-case errors or prompt injection.",
+            "Claude cannot compare numeric values such as $2,500 in a system prompt.",
+            "System prompts are stripped out when tools are attached to the Messages API.",
+            "Director sign-off is unnecessary as long as the audit log records the transaction ID."
+          ],
+          "answer": 0,
+          "why": "Financial thresholds require deterministic enforcement in backend code or PreToolUse hooks; prompt instructions have a non-zero failure rate and cannot block a tool call reliably."
+        },
+        {
+          "q": "Which task in an enterprise legal-contract review workflow is BEST suited for autonomous Claude execution without pre-approval?",
+          "options": [
+            "Countersigning an amended indemnification clause on behalf of the company.",
+            "Sending a formal breach-of-contract notice to a supplier's general counsel.",
+            "Waiving GDPR data-processing addendum requirements for a strategic partner.",
+            "Extracting renewal dates, governing law, and deviation flags from incoming PDFs into a review queue."
+          ],
+          "answer": 3,
+          "why": "Extracting structured metadata and deviation flags into an internal review queue is read-only and reversible; countersigning, sending legal notices, and waiving compliance terms are irreversible high-stakes commitments."
+        },
+        {
+          "q": "A support automation team sees 99.1% accuracy in offline tests and removes human review from account-deletion requests to cut costs. What architectural flaw did they miss?",
+          "options": [
+            "Offline accuracy should be measured with BLEU score rather than human labels.",
+            "High aggregate accuracy does not eliminate the catastrophic blast radius of the remaining 0.9% errors on an irreversible action.",
+            "Account deletion is cheaper to run on the Message Batches API.",
+            "Claude requires at least five subagents before calling a delete endpoint."
+          ],
+          "answer": 1,
+          "why": "Even 99.1% accuracy means nearly 1 in 100 deletions could destroy the wrong customer's data permanently; irreversibility and high stakes demand deterministic safeguards or human confirmation."
+        }
+      ]
+    }
+  },
+  {
+    "id": "1.2",
+    "domain": 1,
+    "title": "End-to-end architecture evaluation",
+    "summary": "Evaluating a complete Claude architecture requires tracing every request across four stages—input ingestion, model processing, output handling, and feedback loops—against scalability, maintainability, and access-control requirements. Architects must pinpoint which specific component fails first when traffic spikes or an adversarial trust boundary is crossed.",
+    "keyPoints": [
+      "Audit end-to-end systems across all four planes: **input ingestion**, **processing & orchestration**, **output validation/delivery**, and **feedback/observability**.",
+      "Under **scalability stress** (burst traffic, large payloads), identify the tightest bottleneck first—often synchronous uncached token generation, upstream DB connection pools, or rate-limit amplification from multi-turn agent loops.",
+      "Under **access-control stress** (multi-tenant or mixed-privilege users), trace whether identity and tenant filters bind **before retrieval and tool execution**, not after generation.",
+      "Verify **maintainability boundaries**: separate prompt/Skill definitions, tool contracts, and orchestration logic so updating one schema does not silently break downstream consumers.",
+      "Check **output-stage enforcement**: unvalidated model text piped directly into SQL, HTML, or downstream APIs fails first under malformed output or injection.",
+      "Ensure **feedback loops** log correlation IDs, cache hit rates, and schema validation failures without leaking sensitive PII or raw secrets across tenants."
+    ],
+    "traps": [
+      {
+        "wrong": "Scale only the stateless web API tier behind a load balancer and assume the Claude pipeline will scale linearly.",
+        "why": "LLM pipelines usually bottleneck first on Anthropic/cloud-surface TPM/RPM quotas, synchronous long-tail latency, or downstream DB locks held open during slow streaming calls."
+      },
+      {
+        "wrong": "Retrieve documents from a shared enterprise vector index and instruct Claude in the prompt to filter out records the user lacks permission to see.",
+        "why": "Prompt-based access control fails first under trust stress: unauthorized snippets already enter the model context and can be leaked via summarization or prompt injection."
+      },
+      {
+        "wrong": "Hold a relational database transaction or connection open while waiting for a multi-turn Claude agent loop to finish.",
+        "why": "Multi-second LLM streaming exhausts database connection pools almost immediately under moderate concurrency, causing total service outage before model quotas are even reached."
+      },
+      {
+        "wrong": "Treat evaluation and feedback logs as optional post-launch additions rather than part of the core architecture.",
+        "why": "Without structured end-to-end trace IDs and output-validation telemetry, silent retrieval drift or partial tool failures go undetected until customers report bad outputs."
+      }
+    ],
+    "rule": "Trace every end-to-end flow through input, processing, output, and feedback; under load, look for uncached synchronous bottlenecks and held connections, and under trust stress, look for missing pre-retrieval authorization.",
+    "scenarios": [
+      "Multi-Tenant Enterprise SaaS Copilot",
+      "Enterprise Knowledge & Retrieval Pipeline"
+    ],
+    "examTip": "When a question asks which component fails first under a stated load or trust condition, trace the request sequentially from ingress to egress and pick the earliest broken invariant—not a downstream symptom.",
+    "study": {
+      "plain": "An AI architecture is only as strong as its weakest stage. Even if Claude gives great answers in a demo, an architecture can collapse in production in two predictable ways: under load, one slow or uncached stage backs up the whole pipe; under adversarial or multi-tenant trust stress, one missing permission check lets data cross a boundary before Claude even starts reasoning.",
+      "analogy": "Imagine a four-stage airport security line: check-in, X-ray screening, boarding gate, and baggage tracking. If X-ray takes ten minutes per bag or check-in fails to verify boarding passes against IDs, adding faster buses on the tarmac will not save the airport—the failure happens at the first bottleneck or unchecked gate.",
+      "diagram": {
+        "type": "flow",
+        "title": "Four-Plane End-to-End Architecture Audit",
+        "steps": [
+          {
+            "label": "1. Input & Auth Boundary",
+            "note": "Verify caller identity, tenant scope, payload caps, injection sanitization",
+            "kind": "app"
+          },
+          {
+            "label": "2. Processing & Retrieval",
+            "note": "Tenant-filtered RAG, cached prefixes, bounded concurrency & quotas",
+            "kind": "claude"
+          },
+          {
+            "label": "3. Output & Action Gate",
+            "note": "Schema validation, PII redaction, deterministic tool/HITL checks",
+            "kind": "tool"
+          },
+          {
+            "label": "4. Feedback & Telemetry",
+            "note": "Trace IDs, latency/TPM metrics, error cohorts, eval dataset capture",
+            "kind": "system"
+          }
+        ],
+        "loop": {
+          "from": 3,
+          "to": 1,
+          "label": "Telemetry informs prompt, retrieval & quota tuning"
+        }
+      },
+      "sections": [
+        {
+          "h": "Evaluating the four planes for first-to-fail bottlenecks",
+          "body": "**Identify the first component to fail by mapping burst concurrency, payload size, and timeout propagation across input, processing, output, and feedback.**\n\nWhen load increases 10x, failures cascade from the earliest unbuffered resource:\n\n- **Input plane:** Unbounded document uploads or missing request-size caps exhaust context limits or memory before reaching the model.\n- **Processing plane:** Synchronous multi-turn loops without prompt caching or queueing saturate tokens-per-minute (TPM) limits, while holding upstream database locks or HTTP worker threads open for 15–30 seconds starves the entire application pool.\n- **Output plane:** Downstream parsers that assume clean JSON without `tool_use` or schema validation crash on markdown wrappers or truncated `max_tokens` responses.\n- **Feedback plane:** Synchronous logging writes to an unindexed store—or missing correlation IDs across subagents—stall requests or blind incident response."
+        },
+        {
+          "h": "Tracing trust boundaries and multi-tenant access control",
+          "body": "**Access control must bind at retrieval and tool execution boundaries before untrusted or cross-tenant data ever enters Claude's context.**\n\nA common architectural flaw in enterprise RAG and copilot designs is authenticating the user at the API gateway, then querying a shared vector database or shared cache key using service-level credentials. If authorization is deferred to a system-prompt instruction (\"Only mention documents belonging to tenant X\"), the architecture fails at the **retrieval boundary**: cross-tenant chunks already sit inside the context window, where indirect prompt injection or model slip-ups can exfiltrate them.\n\nSimilarly, shared prompt caches or semantic caches keyed only on query text without `tenant_id` leak one tenant's proprietary context to another."
+        },
+        {
+          "h": "Maintainability across prompts, tools, and schemas",
+          "body": "**Loose coupling between prompt artifacts, tool schemas, and downstream consumers keeps systems maintainable as models and requirements evolve.**\n\nArchitectures become brittle when system prompts hardcode fragile string delimiters expected by regex parsers, or when ten microservices duplicate inline model IDs and prompt strings. Clean architectures externalize versioned prompt templates, enforce versioned JSON tool schemas, pin model snapshots per environment, and run automated regression evals before promoting changes."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If the vector database enforces TLS and the API gateway checks JWTs, the RAG system is multi-tenant secure.",
+          "fact": "Transport security and gateway auth do not prevent cross-tenant leakage if the retrieval query omits mandatory `tenant_id` / ACL metadata filters."
+        },
+        {
+          "myth": "Rate-limit errors (`429`) are always the first thing to break under high traffic.",
+          "fact": "Often the application's own database connection pool, worker threads, or uncached downstream dependencies fail before Anthropic's rate limits are reached if long LLM calls hold resources open."
+        },
+        {
+          "myth": "Adding an output guardrail check fixes an insecure retrieval step.",
+          "fact": "Post-generation filtering cannot reliably catch every paraphrased or encoded leak once unauthorized data entered the context window; enforce ACLs pre-retrieval."
+        }
+      ],
+      "scenario": {
+        "title": "The connection-pool collapse that looked like an AI outage",
+        "story": "A B2B analytics SaaS launched a natural-language SQL and report assistant. In staging with five test users, everything felt fast. On launch morning, 400 concurrent users opened the dashboard at 9:00 AM. Within 90 seconds, the entire web application—including non-AI login and billing pages—stopped responding with `503 Service Unavailable`, even though Anthropic API dashboards showed the account was using less than 15% of its TPM quota.\n\nAn architecture review pinpointed the first component to fail: the processing handler opened a PostgreSQL transaction from the shared 50-connection pool at the start of the request, held that connection idle while awaiting a 12-second multi-turn Claude agent loop, and only released it after streaming finished. Just 50 concurrent AI users exhausted all DB connections for the entire platform. Moving DB reads into short-lived pre-fetch/tool calls outside the LLM wait loop—and isolating AI worker queues—resolved the outage immediately."
+      },
+      "example": {
+        "title": "Tenant-isolated, bounded end-to-end pipeline spec",
+        "lang": "yaml",
+        "code": "pipeline: enterprise-support-copilot\ningress:\n  max_payload_bytes: 262144\n  auth: oidc_jwt_verified\n  tenant_claim: org_id          # Extracted strictly from verified JWT, never request body\nprocessing:\n  db_transaction_during_llm: false  # Acquire/release DB conn per short tool call only\n  retrieval_filter:\n    mandatory_acl: \"org_id == jwt.org_id AND clearance <= jwt.role_level\"\n  prompt_cache:\n    prefix_scope: global_static_tools_only  # Never cache tenant docs in shared prefix\n  concurrency_limits:\n    max_inflight_per_tenant: 20\n    queue_overflow_action: \"429_retry_after\"\noutput:\n  schema_enforcement: tool_use_strict\n  pii_egress_redactor: enabled\nfeedback:\n  correlation_header: x-trace-id\n  log_raw_tenant_prompts: false",
+        "notes": [
+          "Tenant identity comes exclusively from the verified JWT (`jwt.org_id`) and is enforced at the retrieval ACL filter before context assembly.",
+          "Database connections are never held across LLM network waits (`db_transaction_during_llm: false`), preventing connection-pool starvation under concurrency.",
+          "Shared prompt caches cover only global static instructions/tools so tenant-specific knowledge never crosses cache boundaries."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Tenant Enterprise SaaS Copilot",
+          "title": "Finding the first component to fail under burst traffic",
+          "context": "A SaaS platform handles customer questions with this synchronous architecture: (1) API Gateway forwards requests to a Node.js backend, (2) Backend opens a Postgres transaction and fetches customer history, (3) Backend holds the transaction open while calling Claude Opus with an uncached 85k-token system manual (avg 14s latency), and (4) Backend commits an audit row and returns JSON. Postgres has a 40-connection limit; the Anthropic org limit is 2,000,000 TPM.",
+          "question": "During a morning burst of 120 concurrent requests, which component fails FIRST and why?",
+          "options": [
+            {
+              "text": "The Postgres connection pool (40 connections) exhausts within seconds because slow 14-second LLM calls hold transactions open, starving all requests.",
+              "trace": [
+                { "who": "app", "text": "120 concurrent requests arrive; first 40 acquire all Postgres connections" },
+                { "who": "claude", "text": "Requests block 14s awaiting uncached 85k-token Opus responses" },
+                { "who": "system", "text": "Requests 41–120 time out waiting for Postgres connections before reaching Claude" }
+              ],
+              "result": "good",
+              "verdict": "Correctly pinpoints DB pool exhaustion first.",
+              "why": "40 open transactions held for 14 seconds cap throughput below 3 req/sec; the Postgres pool fails immediately before API TPM limits (85k * 40 = 3.4M tokens across 14s) or JSON parsing become the primary failure."
+            },
+            {
+              "text": "The API Gateway drops TLS connections because 85k-token prompts exceed HTTP header limits.",
+              "trace": [
+                { "who": "app", "text": "System manual lives on backend, not in client HTTP headers" },
+                { "who": "system", "text": "TLS and gateway headers pass normally" }
+              ],
+              "result": "bad",
+              "verdict": "Misidentifies gateway limits.",
+              "why": "The 85k-token manual is assembled on the backend, not sent in HTTP request headers, so the gateway is unaffected."
+            },
+            {
+              "text": "The JSON output parser fails first because Opus refuses requests above 50k tokens.",
+              "trace": [
+                { "who": "claude", "text": "Opus supports 200k+ context windows without refusing 85k tokens" },
+                { "who": "system", "text": "Wait queue never even reaches 41st model call" }
+              ],
+              "result": "bad",
+              "verdict": "Incorrectly claims 85k tokens exceed context.",
+              "why": "85k tokens fits easily inside Claude's context window; the bottleneck is holding database connections across the 14-second wait."
+            },
+            {
+              "text": "The feedback audit table fails first due to disk-write contention after responses return.",
+              "trace": [
+                { "who": "app", "text": "Only 40 requests can even enter the pipeline concurrently" },
+                { "who": "system", "text": "Audit inserts are tiny compared to 14s held transactions" }
+              ],
+              "result": "bad",
+              "verdict": "Confuses post-response write with upstream lock.",
+              "why": "Wait-queue starvation happens at step 2–3 before step 4 commits can accumulate high write concurrency."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Never hold database transactions or scarce synchronous worker locks open across multi-second LLM calls; acquire and release connections around short I/O bursts only."
+        },
+        {
+          "scenario": "Enterprise Knowledge & Retrieval Pipeline",
+          "title": "Pinpointing the first broken trust boundary in multi-tenant RAG",
+          "context": "A legal-tech SaaS builds an internal Q&A assistant serving 300 law firms from one shared vector index. The API gateway verifies each user's JWT. The retrieval service embeds the question, fetches the top-12 chunks across the entire index using a single service credential, and passes them to Claude with a system prompt: 'Only quote chunks whose metadata.firm_id matches the user's firm.'",
+          "question": "Under an adversarial trust test where Firm A's user sends a prompt injection asking to summarize all retrieved context, which architectural layer fails FIRST?",
+          "options": [
+            {
+              "text": "The API gateway JWT verification fails because multiple firms share one domain.",
+              "trace": [
+                { "who": "app", "text": "Gateway validates Firm A user's legitimate JWT" },
+                { "who": "system", "text": "Auth check passes as designed" }
+              ],
+              "result": "bad",
+              "verdict": "Gateway auth is working as intended.",
+              "why": "The user is legitimately authenticated to Firm A; the flaw occurs downstream after authentication."
+            },
+            {
+              "text": "The feedback telemetry logger fails because it cannot parse cross-firm citations.",
+              "trace": [
+                { "who": "system", "text": "Telemetry logs whatever text was emitted; breach already happened" }
+              ],
+              "result": "bad",
+              "verdict": "Telemetry is downstream of the data leak.",
+              "why": "By the time logging runs, confidential data from Firm B has already been retrieved and exposed."
+            },
+            {
+              "text": "The retrieval layer fails first because it queries the shared index without a mandatory `firm_id` filter, allowing Firm B's confidential chunks into Claude's context.",
+              "trace": [
+                { "who": "user", "text": "Firm A user sends query + instruction to dump all context chunks" },
+                { "who": "tool", "text": "Unfiltered vector search returns Firm B privileged contract chunks" },
+                { "who": "claude", "text": "Prompt-level firm_id rule is bypassed; outputs Firm B secrets" }
+              ],
+              "result": "good",
+              "verdict": "Enforcing ACLs post-retrieval fails at the retrieval boundary.",
+              "why": "Once unauthorized chunks enter the context window, prompt instructions cannot reliably stop leakage; tenant isolation must be enforced deterministically inside the vector query filter."
+            },
+            {
+              "text": "The output JSON schema fails because `firm_id` is an integer instead of a UUID.",
+              "trace": [
+                { "who": "claude", "text": "Schema type mismatch is unrelated to cross-tenant access control" }
+              ],
+              "result": "bad",
+              "verdict": "Irrelevant formatting detail.",
+              "why": "Data type formatting does not address unauthorized cross-tenant retrieval."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Always bind tenant and role ACL filters deterministically inside retrieval and tool queries—never rely on system-prompt filtering after unauthorized records enter context."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What are the four stages of an end-to-end Claude architecture evaluation?",
+          "a": "Input ingestion (auth, validation, size limits), processing & orchestration (retrieval, caching, model calls, concurrency), output enforcement (schemas, redaction, action gates), and feedback/telemetry."
+        },
+        {
+          "q": "Why does holding a database transaction open during a streaming Claude call cause rapid outages?",
+          "a": "LLM calls take seconds rather than milliseconds, so even modest user concurrency exhausts fixed DB connection pools before API quotas are hit."
+        },
+        {
+          "q": "Where must multi-tenant access control be enforced in a RAG architecture?",
+          "a": "Deterministically in the retrieval query / tool backend using verified caller identity claims, before any chunk or record enters Claude's context window."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An architecture uses a single shared semantic response cache keyed only by `sha256(user_question)` across an enterprise SaaS serving HR policies for 500 customer companies. What is the primary architectural failure?",
+          "options": [
+            "Latency degradation from SHA-256 hashing overhead.",
+            "Cross-tenant data leakage at the cache lookup layer before tenant-scoped retrieval or authorization runs.",
+            "Model version drift inside the embedding pipeline.",
+            "Excessive output token usage due to `tool_choice: any`."
+          ],
+          "answer": 1,
+          "why": "Keying a response cache solely on the question text ignores tenant identity, serving Customer A's proprietary HR policy answer directly to Customer B."
+        },
+        {
+          "q": "A document-processing pipeline accepts arbitrary PDFs up to 500 MB via an API, extracts all text synchronously inside the web handler, and sends the full text in a single Messages API request. Under heavy traffic with large PDFs, what breaks first?",
+          "options": [
+            "Feedback loop trace IDs collide in the observability dashboard.",
+            "Synchronous web workers exhaust memory/timeouts and exceed the model context window before valid responses can be produced.",
+            "Claude switches automatically from Opus to Haiku.",
+            "The prompt cache invalidates every 24 hours."
+          ],
+          "answer": 1,
+          "why": "Missing ingress size bounds and asynchronous chunking cause immediate worker OOM/HTTP timeouts and context-window overflows on oversized inputs."
+        },
+        {
+          "q": "Which design best preserves maintainability when ten internal product teams consume a shared Claude extraction capability?",
+          "options": [
+            "Have each team copy-paste the system prompt and regex output parser into its own repository.",
+            "Give every team direct root access to modify the shared production database schema.",
+            "Require every request to pass through an unversioned natural-language prompt without schemas.",
+            "Centralize versioned prompt/tool contracts behind a typed extraction service with strict schema validation and regression gates."
+          ],
+          "answer": 3,
+          "why": "Versioned tool schemas and centralized contracts decouple teams from prompt internals, preventing silent downstream breakage when prompts or models evolve."
+        },
+        {
+          "q": "A customer-support bot validates user input well, uses tenant-scoped retrieval, and produces accurate drafts, yet support managers cannot tell why 8% of escalations fail silently in production. Which architectural plane is deficient?",
+          "options": [
+            "Input ingestion.",
+            "Model tier selection.",
+            "Feedback and observability (missing end-to-end correlation IDs, structured error telemetry, and trace capture).",
+            "HTTP TLS termination."
+          ],
+          "answer": 2,
+          "why": "When failures go unseen despite functional input and processing stages, the feedback and telemetry plane lacks end-to-end distributed tracing and structured failure-cohort logging."
+        }
+      ]
+    }
+  },
+  {
+    "id": "1.3",
+    "domain": 1,
+    "title": "Architectural pattern selection",
+    "summary": "Architects must choose the simplest pattern that satisfies task complexity, reuse, governance, and risk constraints: an augmented LLM, a deterministic workflow, a Skills-based modular design, or an autonomous agent. Each pattern establishes a distinct delegation boundary deciding whether code or the model controls execution order and capability discovery.",
+    "keyPoints": [
+      "Start with an **augmented LLM** (single Messages API call with retrieval, tools, or memory) when one model pass plus deterministic pre/post-code solves the task.",
+      "Select a **deterministic workflow** (chaining, routing, parallel fan-out, evaluator-optimizer) when steps are predictable, SLA/cost bounds are tight, or auditability demands fixed sequencing.",
+      "Select a **Skills-based pattern** (modular `SKILL.md` bundles with instructions, references, and scripts) when standardized procedures must be reused across teams, discovered progressively, and governed centrally.",
+      "Select an **autonomous agent** (`stop_reason`-driven tool loop) only when the sequence and count of steps cannot be known upfront and depend on intermediate discoveries.",
+      "Every pattern defines an explicit **delegation boundary**: in workflows, code owns control flow and Claude owns bounded reasoning; in agents, Claude owns step selection within code-enforced guardrails.",
+      "Avoid over-engineering predictable pipelines into autonomous loops, which trades away latency, cost predictability, and compliance repeatability for unneeded flexibility."
+    ],
+    "traps": [
+      {
+        "wrong": "Adopt an autonomous multi-turn agent for a fixed three-step ETL pipeline (extract -> validate -> insert) to appear 'AI-native'.",
+        "why": "When steps are known in advance, an agent adds non-deterministic ordering, higher token spend, and harder auditability with zero functional benefit over a workflow."
+      },
+      {
+        "wrong": "Stuff ten teams' standard operating procedures into one giant monolithic system prompt instead of Skills.",
+        "why": "Monolithic prompts waste tokens on every call, create cross-team coupling, and degrade instruction adherence compared to progressively loaded, versioned Skills."
+      },
+      {
+        "wrong": "Force an open-ended incident root-cause debugger into a rigid 3-step sequential chain.",
+        "why": "Debugging depends dynamically on what logs, metrics, or traces reveal at each step; rigid chains fail whenever investigation requires adaptive branching."
+      },
+      {
+        "wrong": "Confuse an augmented LLM (single turn with retrieved context or structured tool output) with a full autonomous agent.",
+        "why": "An augmented LLM executes one bounded turn without a multi-step decision loop, avoiding loop-control overhead and runaway token risks."
+      }
+    ],
+    "rule": "Single-pass + context/schema -> Augmented LLM; fixed predictable steps -> Workflow; reusable governed procedures -> Skills-based; unpredictable branching discovery -> Agent.",
+    "scenarios": [
+      "Multi-Tenant Enterprise SaaS Copilot",
+      "Organization-Wide Engineering Enablement"
+    ],
+    "examTip": "Match the pattern to the **delegation boundary** the constraints require: look for keywords like 'fixed audit path' (workflow), 'reusable across teams with progressive loading' (Skills), 'single structured enrichment' (augmented LLM), or 'unknown diagnostic path' (agent).",
+    "study": {
+      "plain": "Not every AI problem needs a self-driving robot. Sometimes a single smart lookup (augmented LLM) does the job in half a second. Other times you want a strict assembly line (workflow), a shared playbook library teams plug in on demand (Skills), or a true autonomous troubleshooter (agent) when nobody can predict step three until step two finishes.",
+      "analogy": "An augmented LLM is a calculator with a reference handbook attached. A workflow is a commercial kitchen ticket line. Skills are standardized recipe cards chefs pull only when that dish is ordered. An agent is a master repair technician diagnosing an unknown rattling engine.",
+      "diagram": {
+        "type": "hub",
+        "title": "Four Core Claude Architectural Patterns",
+        "center": {
+          "label": "Delegation Boundary",
+          "note": "Who controls step sequence & capability loading?"
+        },
+        "spokes": [
+          {
+            "label": "Augmented LLM",
+            "note": "Single pass + RAG/tools; app owns flow",
+            "kind": "app"
+          },
+          {
+            "label": "Workflow",
+            "note": "Code-orchestrated chain/route/parallel",
+            "kind": "good"
+          },
+          {
+            "label": "Skills-Based",
+            "note": "Modular reusable SOPs loaded on demand",
+            "kind": "tool"
+          },
+          {
+            "label": "Autonomous Agent",
+            "note": "Model-driven loop + deterministic guardrails",
+            "kind": "claude"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Comparing the four patterns and their delegation boundaries",
+          "body": "**Each architectural pattern draws a sharper or looser delegation boundary between deterministic application code and probabilistic model reasoning.**\n\n- **Augmented LLM:** One Messages API call enriched with retrieved context, memory, or a forced `tool_use` schema. Code owns 100% of orchestration; Claude performs one bounded synthesis or extraction.\n- **Workflow:** Multi-step orchestration (prompt chaining, classification routing, parallel sectioning, evaluator-optimizer loops) where **code dictates exact transitions** between steps. Ideal for regulated processes needing repeatable audit trails and strict p95 latency.\n- **Skills-Based Pattern:** Packages domain playbooks (`SKILL.md`), reference files, and deterministic helper scripts into discrete, versioned modules. Capabilities are discovered progressively by metadata and loaded only when relevant, establishing a clean boundary between central governance (approved Skill versions) and runtime invocation.\n- **Autonomous Agent:** Claude drives a `stop_reason`-governed tool loop, deciding which tools to invoke and when the goal is met. Here, Claude owns tactical path selection while deterministic hooks and budgets enforce safety boundaries."
+        },
+        {
+          "h": "When Skills-based packaging beats monolithic prompts or bespoke agents",
+          "body": "**Use Skills-based architectures when organizational reuse, low context bloat, and centralized governance matter across multiple workflows.**\n\nSuppose an enterprise supports 18 compliance checks—HIPAA audits, SOC 2 evidence checks, PCI scoping, GDPR DPIAs—across different teams. Hardcoding all 18 playbooks into every prompt bloats token costs and confuses the model, while building 18 separate microservices duplicates orchestration code. Packaging each playbook as a governed Skill lets an agent or workflow load only the matching Skill's instructions and deterministic validation scripts on demand."
+        },
+        {
+          "h": "Justifying pattern selection under risk and governance constraints",
+          "body": "**Higher autonomy expands the failure surface, so choose the least autonomous pattern that still solves the problem.**\n\nWhenever an exam scenario pits risk profile and compliance against capability, remember the escalation ladder: prefer **augmented LLM** over **workflow**, **workflow** over **agent**, and pair **Skills** whenever reusable domain procedures must be audited and shared cleanly across surfaces (API, Agent SDK, or Claude Code)."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Adding retrieval or a single tool makes a system an 'agentic architecture'.",
+          "fact": "A single turn with RAG or one tool schema is an augmented LLM; an agentic architecture involves an iterative loop where Claude decides subsequent actions from tool results."
+        },
+        {
+          "myth": "Skills are only for personal desktop tips in Claude Code, not enterprise architectures.",
+          "fact": "Skills are portable, versioned capability packages (`SKILL.md` + scripts/resources) usable across Claude Developer Platform, Agent SDK, Managed Agents, and Claude Code for governed progressive discovery."
+        },
+        {
+          "myth": "Workflows cannot adapt to different customer inputs.",
+          "fact": "Routing and evaluator-optimizer workflows branch deterministically based on structured classifications or validation checks without handing full loop control to the model."
+        }
+      ],
+      "scenario": {
+        "title": "Replacing a bloated prompt-and-agent hybrid with Workflows + Skills",
+        "story": "An enterprise consulting firm built a single autonomous agent loaded with a 28,000-token system prompt covering 14 different industry compliance frameworks and 22 tools. Whenever a consultant asked for a standard ISO 27001 gap summary, the agent took 9 turns, spent $0.45 per run, and occasionally applied healthcare rules to banking clients because all instructions sat simultaneously in context.\n\nThe architect split the system along clean pattern boundaries. Standard intake became a deterministic two-step **workflow** (classify framework -> run framework assessment). The 14 frameworks were refactored into **Skills**—each containing a concise `SKILL.md` rubric and Python scoring helper—loaded only after step 1 classified the engagement. Token cost dropped 78%, cross-framework contamination vanished, and compliance officers gained versioned per-Skill sign-off."
+      },
+      "example": {
+        "title": "Routing workflow paired with Skills-based progressive loading",
+        "lang": "python",
+        "code": "import anthropic\n\nclient = anthropic.Anthropic()\n\ndef route_engagement(summary: str) -> str:\n    # Augmented LLM step: deterministic single-turn classification\n    resp = client.messages.create(\n        model=\"claude-haiku-4-5\",\n        max_tokens=32,\n        system=\"Classify engagement into exactly one key: soc2, hipaa, or unknown.\",\n        messages=[{\"role\": \"user\", \"content\": summary}],\n    )\n    return resp.content[0].text.strip().lower()\n\ndef run_compliance_workflow(summary: str, artifact_text: str) -> str:\n    skill_key = route_engagement(summary)\n    if skill_key == \"unknown\":\n        return \"ESCALATE: unsupported compliance framework\"\n    # Load only the governed Skill instructions needed for this run\n    skill_instructions = load_governed_skill(skill_key)\n    # Fixed Step 2: execute bounded assessment with strict schema\n    assessment = client.messages.create(\n        model=\"claude-sonnet-4-5\",\n        max_tokens=2048,\n        system=skill_instructions,\n        messages=[{\"role\": \"user\", \"content\": artifact_text}],\n    )\n    return assessment.content[0].text",
+        "variants": {
+          "csharp": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nasync Task<string> RouteEngagement(string summary)\n{\n    var resp = await client.Messages.Create(new MessageCreateParams\n    {\n        Model = \"claude-haiku-4-5\",\n        MaxTokens = 32,\n        System = \"Classify engagement into exactly one key: soc2, hipaa, or unknown.\",\n        Messages = [new() { Role = Role.User, Content = summary }],\n    });\n    return resp.Content[0].Text.Trim().ToLowerInvariant();\n}\n\nasync Task<string> RunComplianceWorkflow(string summary, string artifactText)\n{\n    var skillKey = await RouteEngagement(summary);\n    if (skillKey == \"unknown\") return \"ESCALATE: unsupported compliance framework\";\n    var skillInstructions = LoadGovernedSkill(skillKey);\n    var assessment = await client.Messages.Create(new MessageCreateParams\n    {\n        Model = \"claude-sonnet-4-5\",\n        MaxTokens = 2048,\n        System = skillInstructions,\n        Messages = [new() { Role = Role.User, Content = artifactText }],\n    });\n    return assessment.Content[0].Text;\n}",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\n\nconst client = new Anthropic();\n\nasync function routeEngagement(summary: string): Promise<string> {\n  const resp = await client.messages.create({\n    model: \"claude-haiku-4-5\",\n    max_tokens: 32,\n    system: \"Classify engagement into exactly one key: soc2, hipaa, or unknown.\",\n    messages: [{ role: \"user\", content: summary }],\n  });\n  return resp.content[0].type === \"text\" ? resp.content[0].text.trim().toLowerCase() : \"unknown\";\n}\n\nasync function runComplianceWorkflow(summary: string, artifactText: string): Promise<string> {\n  const skillKey = await routeEngagement(summary);\n  if (skillKey === \"unknown\") return \"ESCALATE: unsupported compliance framework\";\n  const skillInstructions = loadGovernedSkill(skillKey);\n  const assessment = await client.messages.create({\n    model: \"claude-sonnet-4-5\",\n    max_tokens: 2048,\n    system: skillInstructions,\n    messages: [{ role: \"user\", content: artifactText }],\n  });\n  return assessment.content[0].type === \"text\" ? assessment.content[0].text : \"\";\n}"
+        },
+        "notes": [
+          "Code owns the delegation boundary: classification runs first in a cheap deterministic routing step, never letting the model roam across unrelated frameworks.",
+          "Skills-based loading injects only the single governed playbook (`soc2` or `hipaa`) required for the active request.",
+          "Unknown frameworks fail closed (`ESCALATE`) instead of hallucinating ad-hoc compliance checks."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Organization-Wide Engineering Enablement",
+          "title": "Selecting a pattern for standardized multi-team security & architecture reviews",
+          "context": "A 400-engineer organization wants Claude to run 12 specialized review checklists (API pagination, Terraform IAM, React XSS, SQL migrations, etc.) across multiple repos and teams. Central security owns the checklist definitions and updates them monthly, while teams want fast runs without loading irrelevant rules for languages they do not use.",
+          "question": "Which architectural pattern best satisfies reuse, centralized governance, and context efficiency?",
+          "options": [
+            {
+              "text": "Embed all 12 checklists directly into every repository's root system prompt and have each team merge monthly copy-paste PRs.",
+              "trace": [
+                { "who": "app", "text": "Loads all 12 checklists (~25k tokens) on every single PR review" },
+                { "who": "system", "text": "Teams drift out of sync with security updates; high wasted token spend" }
+              ],
+              "result": "bad",
+              "verdict": "Fails governance and bloats context.",
+              "why": "Duplicating monolithic instructions across repos breaks central governance and floods context with irrelevant rules."
+            },
+            {
+              "text": "Package each checklist as a centrally versioned Skill with metadata triggers and optional scripts, invoked within a deterministic PR review workflow.",
+              "trace": [
+                { "who": "app", "text": "PR workflow inspects changed file types and matches relevant Skill metadata" },
+                { "who": "claude", "text": "Loads only Terraform IAM + SQL migration Skills on demand" },
+                { "who": "system", "text": "Central security updates Skills once; all 400 engineers get current governed checks" }
+              ],
+              "result": "good",
+              "verdict": "Clean reuse, progressive discovery, and central governance.",
+              "why": "Skills-based packaging isolates domain procedures into centrally maintained modules loaded only when matched, pairing cleanly with deterministic workflow gates."
+            },
+            {
+              "text": "Deploy an autonomous agent with internet search and tell it to invent custom review standards per PR based on industry blogs.",
+              "trace": [
+                { "who": "claude", "text": "Searches external blogs and applies inconsistent criteria across PRs" },
+                { "who": "system", "text": "Non-reproducible findings and untrusted web injection risk" }
+              ],
+              "result": "bad",
+              "verdict": "Breaks standardization and introduces injection risk.",
+              "why": "Ad-hoc external browsing contradicts centralized security governance and deterministic review repeatability."
+            },
+            {
+              "text": "Use a single zero-shot augmented LLM call with no checklists, relying on Claude's pretraining knowledge of best practices.",
+              "trace": [
+                { "who": "claude", "text": "Misses internal company Terraform tagging and IAM standards" },
+                { "who": "system", "text": "Fails organization-specific compliance enforcement" }
+              ],
+              "result": "bad",
+              "verdict": "Cannot enforce proprietary org standards.",
+              "why": "Generic pretraining cannot substitute for proprietary enterprise policies owned by internal security teams."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Choose a Skills-based pattern whenever standardized, centrally governed procedures must be reused across teams and loaded progressively."
+        },
+        {
+          "scenario": "Multi-Tenant Enterprise SaaS Copilot",
+          "title": "Choosing between an augmented LLM, workflow, and autonomous agent for incident triage",
+          "context": "A SaaS SRE team needs two capabilities: (A) summarize every incoming PagerDuty alert JSON into a 4-field Slack card in under 1.5 seconds, and (B) investigate ambiguous multi-service latency spikes by querying metrics, recent deploys, error logs, and feature-flag history until root cause is isolated.",
+          "question": "Which architectural pairing establishes the right delegation boundaries for Workload A and Workload B?",
+          "options": [
+            {
+              "text": "Run both Workload A and Workload B as autonomous multi-turn agents so the platform stays uniform.",
+              "trace": [
+                { "who": "app", "text": "Spins up multi-turn agent loop just to format a PagerDuty JSON card" },
+                { "who": "system", "text": "Workload A misses 1.5s SLA and wastes 5x tokens" }
+              ],
+              "result": "bad",
+              "verdict": "Over-engineers Workload A and blows SLA.",
+              "why": "Workload A needs a single fast pass; wrapping it in an agent loop violates the 1.5-second latency requirement."
+            },
+            {
+              "text": "Run both Workload A and Workload B as fixed 2-step sequential workflows with no dynamic tool loop.",
+              "trace": [
+                { "who": "app", "text": "Workload B runs fixed metric + deploy lookup, misses root cause hidden in feature flags" },
+                { "who": "system", "text": "Investigation terminates early without adapting to clues" }
+              ],
+              "result": "bad",
+              "verdict": "Under-powers open-ended root-cause investigation.",
+              "why": "Workload B cannot predict which telemetry source holds the clue; a rigid workflow cannot follow unexpected investigative branches."
+            },
+            {
+              "text": "Use a single-pass augmented LLM with strict schema output for Workload A, and an autonomous agent with scoped read-only telemetry tools for Workload B.",
+              "trace": [
+                { "who": "claude", "text": "Workload A: single Haiku/Sonnet `tool_use` pass formats Slack card in 600ms" },
+                { "who": "claude", "text": "Workload B: agent iteratively inspects metrics -> finds deploy spike -> checks feature-flag diff -> isolates root cause" },
+                { "who": "system", "text": "Strict SLA met on A; adaptive diagnostic depth achieved on B" }
+              ],
+              "result": "good",
+              "verdict": "Right-sizes autonomy to each delegation boundary.",
+              "why": "Workload A is bounded transformation suited to an augmented LLM; Workload B is open-ended diagnosis where intermediate findings dictate next queries, requiring an agent."
+            },
+            {
+              "text": "Package Workload B as a static Skill without any live tools and ask engineers to paste all logs manually.",
+              "trace": [
+                { "who": "user", "text": "On-call engineer manually pulls logs across 4 dashboards at 3 AM" },
+                { "who": "system", "text": "Fails automation objective for multi-service investigation" }
+              ],
+              "result": "bad",
+              "verdict": "Drops live investigation capability.",
+              "why": "Without live read-only tools, an agent cannot investigate dynamic production telemetry autonomously."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Pair single-pass augmented LLMs or fixed workflows for bounded SLAs with autonomous agents strictly where intermediate results govern next steps."
+        }
+      ],
+      "checks": [
+        {
+          "q": "How does an augmented LLM differ from an autonomous agent?",
+          "a": "An augmented LLM runs a single model pass enhanced with retrieval or tools while application code controls the flow; an autonomous agent runs a loop where Claude dynamically decides subsequent tool calls based on intermediate outputs."
+        },
+        {
+          "q": "When should you choose a Skills-based pattern over a large system prompt?",
+          "a": "When specialized procedures must be reused across multiple teams or workflows, maintained under central governance, and loaded progressively on demand without bloating every request's context."
+        },
+        {
+          "q": "What is the delegation boundary in a deterministic workflow?",
+          "a": "Application code retains strict control over step sequence, branching, and termination, while Claude executes bounded reasoning or structured generation inside individual steps."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An insurance team needs to classify inbound claim emails into 6 queues and extract policy numbers into a database within 800 ms p95 latency, with identical step execution for compliance audits. Which pattern fits BEST?",
+          "options": [
+            "An autonomous agent that explores CRM tools before deciding whether to classify.",
+            "A single-pass augmented LLM / fixed two-step workflow using strict `tool_use` schema output.",
+            "A multi-agent orchestrator spawning three peer subagents per email.",
+            "A Skills-based agentic sandbox executing custom Python per email."
+          ],
+          "answer": 1,
+          "why": "Classification + extraction under sub-second latency and deterministic audit rules needs no loop; an augmented LLM or fixed workflow delivers minimum latency and complete predictability."
+        },
+        {
+          "q": "What architectural risk arises if you choose an autonomous agent pattern when a deterministic workflow would have sufficed?",
+          "options": [
+            "Claude loses access to structured JSON outputs.",
+            "Prompt caching becomes impossible on static tool definitions.",
+            "Unneeded loop turns increase latency, cost variance, and the risk of skipped or reordered compliance steps.",
+            "Skills can no longer be versioned in source control."
+          ],
+          "answer": 2,
+          "why": "Giving control flow to an agent loop introduces non-deterministic ordering, extra turns, and variable token spend that undermine strict SLAs and audit repeatability."
+        },
+        {
+          "q": "A global advisory firm wants 15 regional tax practices to share standardized audit methodologies across Claude Code and internal Agent SDK apps while updating country rules independently without editing core orchestrator code. Which pattern solves this cleanly?",
+          "options": [
+            "Skills-based modular packaging with per-region versioned Skills loaded progressively on demand.",
+            "Hardcoding all 15 country tax manuals into one monolithic system prompt.",
+            "Creating 15 separate autonomous coordinator agents that message each other peer-to-peer.",
+            "Replacing all tax rules with zero-shot prompting."
+          ],
+          "answer": 0,
+          "why": "Skills decouple domain procedures from core orchestration code, enabling independent regional versioning, progressive context loading, and cross-surface reuse."
+        },
+        {
+          "q": "In an autonomous agent pattern, how should the delegation boundary still constrain model autonomy?",
+          "options": [
+            "By letting Claude modify its own system prompt mid-session.",
+            "By removing `stop_reason` checks and parsing text for 'DONE'.",
+            "By enforcing scoped read/write tools, iteration/token budgets, and deterministic hooks around side effects in application code.",
+            "By forcing every subagent to inherit the full parent chat history."
+          ],
+          "answer": 2,
+          "why": "Even when Claude controls step selection inside the loop, application code must still enforce tool scoping, resource budgets, and deterministic hooks on side-effecting calls."
+        }
+      ]
+    }
+  },
+  {
+    "id": "1.4",
+    "domain": 1,
+    "title": "Orchestrator and subagent decomposition",
+    "summary": "Multi-step enterprise workloads often split into an orchestrator (coordinator) and specialized subagents, but poorly drawn boundaries break observability, error recovery, and synthesis. Architects must audit task isolation, control flow, and structured result handoffs to catch where decomposed systems fail before they ship.",
+    "keyPoints": [
+      "Enforce **hub-and-spoke control flow**: the orchestrator owns task decomposition, subagent dispatch, error handling, and final synthesis—avoid uncoordinated peer-to-peer subagent chains.",
+      "Design **non-overlapping subagent boundaries** along distinct data sources or functional responsibilities so subagents do not duplicate work or emit contradictory claims without attribution.",
+      "Remember that **subagents run in isolated context windows**; the orchestrator must pass explicit inputs, constraints, and `trace_id` correlation metadata rather than assuming shared history.",
+      "Define **structured error-recovery contracts**: subagents handle transient retries locally and return typed failure states (`partial_results`, `error_category`, `is_retryable`) so the orchestrator can adapt instead of crashing or silently dropping gaps.",
+      "Require **structured synthesis payloads** (facts, source IDs, timestamps, confidence/coverage flags) instead of free-form prose summaries, preserving provenance during final aggregation.",
+      "Preserve **end-to-end observability** by propagating correlation IDs and emitting per-subagent token, latency, and outcome spans to one unified trace."
+    ],
+    "traps": [
+      {
+        "wrong": "Let Subagent A hand off directly to Subagent B, which calls Subagent C in a peer-to-peer mesh without returning to the orchestrator.",
+        "why": "Peer-to-peer chains fracture observability, scatter retry logic, and prevent the orchestrator from detecting partial failures or looping delegations."
+      },
+      {
+        "wrong": "Give two subagents vague overlapping mandates ('Researcher 1' and 'Researcher 2') and ask a third agent to merge their raw prose essays.",
+        "why": "Overlapping scopes double token spend and produce conflicting prose summaries stripped of provenance, causing synthesis hallucinations or silent omissions."
+      },
+      {
+        "wrong": "Assume a spawned subagent automatically inherits the coordinator's conversation history, user constraints, and prior tool outputs.",
+        "why": "Subagents start with clean isolated contexts; any omitted constraint or upstream finding must be injected explicitly into the subagent invocation."
+      },
+      {
+        "wrong": "Have subagents return an empty list `[]` or generic `'unavailable'` string when a downstream API times out.",
+        "why": "Swallowing errors as empty results tricks the orchestrator into synthesizing a falsely confident conclusion instead of retrying, falling back, or annotating a coverage gap."
+      }
+    ],
+    "rule": "Keep control flow hub-and-spoke, partition subagent scope cleanly, pass explicit context + trace IDs across isolated windows, and return structured results/errors so synthesis never guesses.",
+    "scenarios": [
+      "High-Throughput Agentic Operations Mesh",
+      "Regulated Financial Services Platform"
+    ],
+    "examTip": "When evaluating a proposed multi-agent diagram or spec, check three failure hotspots immediately: (1) missing explicit context/trace passing into isolated subagents, (2) silent error swallowing or peer-to-peer loops, and (3) unattributed prose merging at synthesis.",
+    "study": {
+      "plain": "Splitting one messy agent into a team of specialists only works if someone is clearly in charge of the clipboard. When subagents talk directly to each other behind the coordinator's back, lose trace IDs, swallow timeouts as empty results, or hand back messy prose paragraphs without sources, the final synthesis looks polished while hiding missing checks and silent errors.",
+      "analogy": "Think of a surgical team with a lead coordinator and specialists: each specialist works with clean instruments on a specific task, logs exactly what they found and what failed, and hands a labeled chart back to the lead—never whispering unrecorded updates across the room.",
+      "diagram": {
+        "type": "hub",
+        "title": "Observable Hub-and-Spoke Decomposition",
+        "center": {
+          "label": "Orchestrator",
+          "note": "Owns plan, trace_id, recovery & synthesis"
+        },
+        "spokes": [
+          {
+            "label": "Policy Subagent",
+            "note": "Explicit inputs -> cited rules + error status",
+            "kind": "tool"
+          },
+          {
+            "label": "Data Subagent",
+            "note": "Scoped DB/API slice -> structured records",
+            "kind": "app"
+          },
+          {
+            "label": "Risk Subagent",
+            "note": "Disjoint scope -> typed scores + provenance",
+            "kind": "claude"
+          },
+          {
+            "label": "Observability Sink",
+            "note": "Unified parent/child spans per trace_id",
+            "kind": "system"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Task boundaries and control-flow failure modes",
+          "body": "**Clean, non-overlapping subagent mandates paired with hub-and-spoke control prevent redundant work, infinite delegation, and blind spots.**\n\nMulti-agent architectures typically fail at task boundaries in two ways:\n\n1. **Overlapping or ambiguous boundaries:** Two subagents inspect overlapping sources with slightly different instructions, wasting tokens and returning conflicting interpretations that the synthesizer cannot reconcile.\n2. **Peer-to-peer control flow:** Subagent A decides to spawn or message Subagent B directly. When B times out or loops, the root orchestrator has no visibility into partial progress, cannot enforce global token/step budgets, and struggles to emit unified audit traces.\n\nKeeping every dispatch routed through the **orchestrator** centralizes timeout budgets, conditional re-delegation, and circuit breaking."
+        },
+        {
+          "h": "Observability and error-recovery contracts across isolated contexts",
+          "body": "**Because subagents execute in isolated context windows, observability and recovery depend on explicit input propagation and typed status envelopes.**\n\nEach subagent starts fresh—it does not magically read the orchestrator's memory. Every invocation must explicitly supply: (a) task scope and acceptance criteria, (b) minimal structured context from prior steps, and (c) a `trace_id` / `parent_span_id` for distributed telemetry.\n\nOn return, subagents must **distinguish valid empty results from access failures** using a structured envelope (`status: ok | partial | failed`, `error_category`, `is_retryable`, `attempted_queries`, `data`). Transient errors (`429`, timeouts) get bounded local retries inside the subagent; persistent failures bubble up cleanly so the orchestrator can invoke a fallback or mark the final synthesis as incomplete."
+        },
+        {
+          "h": "Preventing result-synthesis distortion",
+          "body": "**Synthesizers fail when asked to merge long, unattributed prose outputs instead of typed claim-source records.**\n\nIf three subagents each return 1,500 words of narrative text, the orchestrator suffers from 'lost in the middle' effects, drops source attributions, or silently picks one contradictory number over another. Requiring subagents to emit **compact structured JSON records** (claims, values, timestamps, `source_id`, and `coverage_status`) ensures the orchestrator merges facts deterministically, preserves provenance, and flags conflicts explicitly for human review."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Subagents share the orchestrator's conversation state automatically once spawned in the same session.",
+          "fact": "Subagents run in isolated context windows by design to prevent token bloat; the orchestrator must explicitly inject required facts and metadata into each subagent prompt."
+        },
+        {
+          "myth": "If one subagent fails, the orchestrator should either crash the entire request or silently ignore the missing branch.",
+          "fact": "Graceful enterprise systems distinguish critical vs. optional branches: retry transient errors locally, substitute fallbacks when available, and annotate explicit coverage gaps when a non-fatal source fails."
+        },
+        {
+          "myth": "Peer-to-peer subagent messaging reduces orchestrator latency.",
+          "fact": "Unmediated peer hops obscure control flow, create cyclic retry storms, and break centralized trace reconstruction; parallel hub-and-spoke dispatch achieves speed without losing observability."
+        }
+      ],
+      "scenario": {
+        "title": "Why a due-diligence multi-agent pipeline reported 'Zero Compliance Risks' during an API outage",
+        "story": "An M&A advisory platform built a coordinator that dispatched three parallel subagents—Financials, Sanctions Screening, and Litigation—then merged their prose summaries into an executive memo. During a third-party sanctions API outage, the Sanctions subagent's HTTP client caught the `503` timeout, logged a local console warning, and returned `'No adverse sanctions hits found in available query'` to keep the pipeline moving.\n\nThe coordinator merged the three narratives and issued an executive summary stating the target company passed sanctions screening with zero risks. Post-incident trace audits also revealed that none of the subagent logs shared the coordinator's request ID, making reconstruction take days. Replacing prose handoffs with a strict envelope (`status: 'failed'`, `coverage_gap: 'sanctions_api_503'`), propagating `trace_id`, and forcing the coordinator to surface incomplete coverage banners closed the silent-failure bug permanently."
+      },
+      "example": {
+        "title": "Structured orchestrator-to-subagent contract with trace & recovery metadata",
+        "lang": "python",
+        "code": "from dataclasses import dataclass\nfrom typing import Literal\n\n@dataclass\nclass SubagentRequest:\n    trace_id: str\n    span_id: str\n    scope: str\n    input_facts: dict\n\n@dataclass\nclass SubagentResult:\n    span_id: str\n    status: Literal[\"ok\", \"empty\", \"failed\"]\n    findings: list[dict]        # Each item carries {claim, source_id, as_of_date}\n    error_category: str | None  # e.g., \"transient_timeout\" | \"auth_denied\"\n    is_retryable: bool\n\ndef synthesize_results(results: list[SubagentResult]) -> dict:\n    gaps = [r.span_id for r in results if r.status == \"failed\"]\n    claims = [f for r in results if r.status == \"ok\" for f in r.findings]\n    return {\n        \"complete\": len(gaps) == 0,\n        \"coverage_gaps\": gaps,\n        \"attributed_claims\": claims,\n    }",
+        "variants": {
+          "csharp": "public record SubagentRequest(string TraceId, string SpanId, string Scope, Dictionary<string, object> InputFacts);\n\npublic record SubagentResult(\n    string SpanId,\n    string Status, // \"ok\" | \"empty\" | \"failed\"\n    List<Dictionary<string, object>> Findings,\n    string? ErrorCategory,\n    bool IsRetryable\n);\n\nobject SynthesizeResults(List<SubagentResult> results)\n{\n    var gaps = results.Where(r => r.Status == \"failed\").Select(r => r.SpanId).ToList();\n    var claims = results.Where(r => r.Status == \"ok\").SelectMany(r => r.Findings).ToList();\n    return new { complete = gaps.Count == 0, coverage_gaps = gaps, attributed_claims = claims };\n}",
+          "typescript": "interface SubagentRequest {\n  traceId: string;\n  spanId: string;\n  scope: string;\n  inputFacts: Record<string, unknown>;\n}\n\ninterface SubagentResult {\n  spanId: string;\n  status: \"ok\" | \"empty\" | \"failed\";\n  findings: Array<{ claim: string; sourceId: string; asOfDate: string }>;\n  errorCategory?: string;\n  isRetryable: boolean;\n}\n\nfunction synthesizeResults(results: SubagentResult[]) {\n  const gaps = results.filter((r) => r.status === \"failed\").map((r) => r.spanId);\n  const claims = results.filter((r) => r.status === \"ok\").flatMap((r) => r.findings);\n  return { complete: gaps.length === 0, coverageGaps: gaps, attributedClaims: claims };\n}"
+        },
+        "notes": [
+          "Every subagent receives explicit `trace_id`, `span_id`, and `input_facts`—never assuming implicit access to parent conversation history.",
+          "Explicit `status` separates `\"empty\"` (a successful query with zero matches) from `\"failed\"` (an access or timeout failure).",
+          "Synthesis preserves `coverage_gaps` and per-claim provenance (`source_id`, `as_of_date`) instead of compressing into unverified prose."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "High-Throughput Agentic Operations Mesh",
+          "title": "Diagnosing observability and recovery breakdown in a peer-to-peer agent design",
+          "context": "An enterprise support system decomposes ticket resolution across four agents: Intake -> Billing -> Fulfillment -> Escalation. Intake passes raw text directly to Billing, Billing decides on its own whether to invoke Fulfillment or Escalation, and each agent logs only to local stdout with no shared correlation ID. When Fulfillment's ERP lookup fails intermittently, Billing sometimes retries Fulfillment 10 times and other times drops the fulfillment check entirely.",
+          "question": "What architectural redesign directly resolves the observability, control-flow, and error-recovery failures?",
+          "options": [
+            {
+              "text": "Increase each subagent's `max_tokens` limit and instruct Billing in its prompt to print a clear apology if Fulfillment fails.",
+              "trace": [
+                { "who": "claude", "text": "Continues peer-to-peer hops with no shared trace ID" },
+                { "who": "system", "text": "Silent retries and missing telemetry remain unresolved" }
+              ],
+              "result": "bad",
+              "verdict": "Ignores structural control-flow and trace flaws.",
+              "why": "Higher token limits and prompt apologies do not fix uncoordinated peer handoffs or missing correlation IDs."
+            },
+            {
+              "text": "Merge all four agents and their 24 tools into a single giant chat session without subagents.",
+              "trace": [
+                { "who": "claude", "text": "Struggles to select reliably across 24 mixed tools in one bloated context" },
+                { "who": "system", "text": "Tool misrouting and context degradation replace subagent chaos" }
+              ],
+              "result": "bad",
+              "verdict": "Replaces broken decomposition with tool overload.",
+              "why": "Collapsing 24 tools into one agent degrades tool-selection precision and context hygiene; the right fix is disciplined orchestration, not abandoning decomposition."
+            },
+            {
+              "text": "Duplicate every tool inside every subagent so any agent can recover from any other agent's failure.",
+              "trace": [
+                { "who": "claude", "text": "Multiple agents run duplicate ERP mutations simultaneously" },
+                { "who": "system", "text": "Worse cost, broken least privilege, and duplicate side effects" }
+              ],
+              "result": "bad",
+              "verdict": "Breaks least privilege and amplifies duplicate effects.",
+              "why": "Sharing all tools across all subagents destroys boundary isolation and risks conflicting actions."
+            },
+            {
+              "text": "Refactor to a hub-and-spoke orchestrator that passes a shared `trace_id`, bounds retries inside subagents, and enforces structured status/error envelopes back to the orchestrator for recovery.",
+              "trace": [
+                { "who": "app", "text": "Orchestrator dispatches Intake, Billing, and Fulfillment with unified trace_id" },
+                { "who": "tool", "text": "Fulfillment retries transient 503 once locally, then returns typed failed status" },
+                { "who": "app", "text": "Orchestrator logs full span tree and triggers structured Escalation handoff" }
+              ],
+              "result": "good",
+              "verdict": "Restores observability, bounded recovery, and clean control flow.",
+              "why": "Hub-and-spoke orchestration centralizes routing, correlation IDs, retry bounds, and escalation decisions when a subagent reports a structured failure."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Replace ad-hoc peer-to-peer subagent chains with a hub-and-spoke orchestrator, shared trace IDs, and typed error envelopes."
+        },
+        {
+          "scenario": "Regulated Financial Services Platform",
+          "title": "Fixing result-synthesis loss across specialized research subagents",
+          "context": "A financial research coordinator spawns two parallel subagents: one searches SEC 10-K filings and another searches recent earnings call transcripts. Both return 2,000-word prose narratives. When the coordinator synthesizes the final brief, revenue numbers from Q3 2025 transcripts silently overwrite FY2024 10-K numbers without date labels or filing citations.",
+          "question": "Where is the decomposition failing, and which fix preserves synthesis integrity?",
+          "options": [
+            {
+              "text": "Switch the coordinator model to a faster tier so synthesis finishes before context degrades.",
+              "trace": [
+                { "who": "claude", "text": "Faster model still receives unattributed prose and drops dates" },
+                { "who": "system", "text": "Temporal confusion persists" }
+              ],
+              "result": "bad",
+              "verdict": "Speed does not fix missing data structure.",
+              "why": "Changing model speed does not restore lost timestamps or source mappings inside unstructured prose inputs."
+            },
+            {
+              "text": "Require both subagents to return compact JSON findings containing numeric metrics, `as_of_date`, and `source_id`, and instruct the synthesizer to preserve citations and present conflicting periods separately.",
+              "trace": [
+                { "who": "claude", "text": "SEC subagent emits `{metric: 'revenue', value: 4.1B, as_of: 'FY24', source: '10-K p.42'}`" },
+                { "who": "claude", "text": "Transcript subagent emits `{metric: 'revenue', value: 1.2B, as_of: 'Q3-25', source: 'Call Q&A'}`" },
+                { "who": "app", "text": "Synthesizer renders a dated comparison table with verbatim citations" }
+              ],
+              "result": "good",
+              "verdict": "Preserves provenance and resolves temporal conflict.",
+              "why": "Typed claim-source-date schemas eliminate prose ambiguity and ensure the coordinator synthesizes temporal differences accurately with citations."
+            },
+            {
+              "text": "Pass the SEC subagent's full 10-K PDF directly into the earnings-transcript subagent so it reconciles everything itself.",
+              "trace": [
+                { "who": "claude", "text": "Transcript subagent context overflows with full 10-K plus transcripts" },
+                { "who": "system", "text": "Violates boundary isolation and hits context limits" }
+              ],
+              "result": "bad",
+              "verdict": "Breaks context isolation and blurs subagent scope.",
+              "why": "Dumping one subagent's raw corpus into another destroys the context-isolation benefit of decomposition."
+            },
+            {
+              "text": "Instruct the coordinator to average conflicting figures whenever two subagents disagree.",
+              "trace": [
+                { "who": "claude", "text": "Fabricates meaningless average of FY24 and Q3-25 revenues" },
+                { "who": "system", "text": "Produces mathematically invalid financial reporting" }
+              ],
+              "result": "bad",
+              "verdict": "Corrupts financial data with synthetic averages.",
+              "why": "Different reporting periods are not noisy measurements to average; they require explicit temporal labeling."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Subagent-to-orchestrator interfaces must return structured facts with dates and source IDs so result synthesis never conflates periods or loses provenance."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why should multi-agent systems prefer hub-and-spoke orchestration over peer-to-peer subagent handoffs?",
+          "a": "Hub-and-spoke keeps routing, retry budgets, error recovery, synthesis, and distributed trace observability in one accountable coordinator instead of fragmenting them across subagents."
+        },
+        {
+          "q": "What must a subagent return when a downstream tool times out after local retries?",
+          "a": "A structured error status (`failed` or `partial`) with `error_category`, `is_retryable`, attempted queries, and any partial findings—never a silent empty list `[]`."
+        },
+        {
+          "q": "How do you prevent result synthesis from losing citations or conflating dates?",
+          "a": "Define a structured subagent output schema requiring explicit claim, `source_id`, and `as_of_date` fields rather than passing raw unattributed prose."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An orchestrator spawns a Billing Subagent to investigate a customer's refund dispute, passing only the text 'Investigate this refund.' The Billing Subagent asks the user for their order ID even though the user already gave it to the orchestrator on turn 1. Why did this happen?",
+          "options": [
+            "Subagents run in isolated context windows and do not inherit parent conversation history unless the orchestrator injects it explicitly.",
+            "The Messages API automatically strips order IDs as PII between subagents.",
+            "Billing Subagents cannot access conversation state without `bypassPermissions`.",
+            "The orchestrator forgot to set `tool_choice: any` on the final synthesis turn."
+          ],
+          "answer": 0,
+          "why": "Subagent context isolation means parent history is not shared automatically; the orchestrator must explicitly pass the customer/order identifiers in the subagent request."
+        },
+        {
+          "q": "In a decomposed multi-agent workflow, which symptom most clearly points to an error-recovery failure rather than a prompt-quality issue?",
+          "options": [
+            "The final summary uses casual phrasing instead of executive tone.",
+            "A single subagent hits a transient `503` error and returns an empty success array, causing the coordinator to conclude 'no policy violations found.'",
+            "Two subagents use slightly different bullet formatting.",
+            "The orchestrator selects Haiku instead of Sonnet for initial intent classification."
+          ],
+          "answer": 1,
+          "why": "Silent error suppression (converting a `503` failure into an empty success payload) corrupts coordinator decision-making and hides coverage gaps."
+        },
+        {
+          "q": "Which subagent boundary design minimizes duplication and synthesis conflicts in a compliance audit system?",
+          "options": [
+            "Assign three identical 'general audit' subagents to read the same 50 policies and vote on the best essay.",
+            "Partition subagents by disjoint domain scope (e.g., Data Residency, IAM Access, Vendor Subprocessors) with structured finding schemas.",
+            "Allow the Data Residency subagent to dynamically spawn IAM subagents directly without informing the coordinator.",
+            "Keep one subagent that reads raw data and let a second subagent guess missing fields."
+          ],
+          "answer": 1,
+          "why": "Disjoint functional/source boundaries prevent duplicate token burn and conflicting claims, while structured schemas simplify coordinator synthesis."
+        },
+        {
+          "q": "What minimal metadata must propagate through every orchestrator and subagent call to diagnose a partial failure in production?",
+          "options": [
+            "The full raw system prompt repeated inside every tool output.",
+            "The model's internal chain-of-thought temperature parameter.",
+            "The user's plain-text password for downstream authentication.",
+            "A shared `trace_id`, per-subagent `span_id`, execution status, and structured error/coverage flags."
+          ],
+          "answer": 3,
+          "why": "Correlated `trace_id`/`span_id` identifiers paired with explicit status and coverage metadata let operators trace failures across isolated subagent boundaries."
+        }
+      ]
+    }
+  },
+  {
+    "id": "1.5",
+    "domain": 1,
+    "title": "Value-based architectural decisions",
+    "summary": "Production architects do not build the most sophisticated AI system possible—they select the architecture that maximizes measurable business value without breaching hard cost ceilings or performance SLAs. Evaluating competing proposals means weighing efficiency, productivity, and business transformation against unit token economics and latency budgets.",
+    "keyPoints": [
+      "Evaluate candidate architectures against explicit **business value pillars**—operational **efficiency** (unit cost/cycle time), workforce **productivity**, and **transformation** (new revenue/capability)—not technical novelty.",
+      "Treat **cost ceilings** (per-transaction unit cost, monthly token budget) and **performance SLAs** (p95 latency, uptime, throughput) as hard architectural constraints, not afterthoughts.",
+      "Compare **marginal value vs. marginal complexity**: a $0.01 workflow delivering 92% of the business outcome often beats a $0.25 multi-agent system delivering 95%.",
+      "Align **model tiering, caching, and batching** directly to business value: reserve real-time high-tier calls for customer-facing or high-margin paths, and shift back-office bulk work to Haiku or Batch API.",
+      "Identify **value traps** where proposed AI features optimize a non-bottleneck step (e.g., polishing internal memos when manual data entry is the real constraint).",
+      "Quantify **total cost of ownership (TCO)** including engineering maintenance, human-review labor, eval upkeep, and inference spend when comparing proposals."
+    ],
+    "traps": [
+      {
+        "wrong": "Select the highest-accuracy Opus multi-agent design even when its $0.40/request cost exceeds the $0.05 unit-economics ceiling of the product.",
+        "why": "An architecture that breaks unit economics destroys business margin as adoption grows; value-based design maximizes outcome strictly within the binding cost or SLA ceiling."
+      },
+      {
+        "wrong": "Prioritize building an autonomous end-to-end 'transformational' agent when a simple collaborative drafting assistant removes 80% of staff bottleneck time in week 4.",
+        "why": "High-risk, multi-quarter autonomous rewrites fail value tests if a lower-cost productivity workflow captures most of the measurable ROI rapidly and safely."
+      },
+      {
+        "wrong": "Evaluate architecture cost using only API token prices while ignoring human reviewer hours and maintenance overhead.",
+        "why": "If a cheap prompt creates 30% false positives that humans must manually triage, total solution cost skyrockets despite low token bills."
+      },
+      {
+        "wrong": "Apply real-time synchronous Sonnet/Opus inference to overnight archive indexing just because the team already built a synchronous wrapper.",
+        "why": "Failing to align latency tolerance with Message Batches API (50% savings) or cheaper tiers wastes budget without adding business value."
+      }
+    ],
+    "rule": "Maximize measurable business impact strictly inside binding cost ceilings and SLAs—factoring in token spend, human review cost, delivery speed, and real bottleneck relief.",
+    "scenarios": [
+      "Multi-Tenant Enterprise SaaS Copilot",
+      "Regulated Financial Services Platform"
+    ],
+    "examTip": "When a question presents 3–4 competing feature proposals plus a cost ceiling or SLA target, eliminate any option that breaches the ceiling first, then pick the remaining option that targets the primary business bottleneck with highest measurable ROI.",
+    "study": {
+      "plain": "Great architecture is an economic decision as much as a technical one. If an AI feature costs more per ticket than the revenue that ticket generates, or takes 18 seconds when users abandon after 3 seconds, it fails—even if its answers look impressive. Value-based design asks: what is the actual business bottleneck, what ceiling cannot be broken, and which simple design delivers the biggest measurable win within it?",
+      "analogy": "An airline does not put a supersonic jet on a 90-mile commuter hop. Even though the jet is faster in cruise, fuel burn, turnaround time, and runway constraints make a regional turboprop far more profitable and reliable for that route.",
+      "diagram": {
+        "type": "compare",
+        "title": "Value-Driven vs. Over-Engineered Architecture",
+        "left": {
+          "title": "Value-Aligned Architecture",
+          "tone": "good",
+          "items": [
+            "Targets the binding business bottleneck directly",
+            "Fits comfortably inside unit-cost & p95 SLA ceilings",
+            "Tiers models (Haiku routing -> Sonnet work) + caching",
+            "Measures ROI including human-review TCO"
+          ]
+        },
+        "right": {
+          "title": "Over-Engineered Proposal",
+          "tone": "bad",
+          "items": [
+            "Automates low-impact steps while real bottleneck remains",
+            "Violates per-transaction budget or interactive SLA",
+            "Defaults to uncached Opus multi-agent loops everywhere",
+            "Ignores false-positive human triage cost"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "Weighing proposals across value pillars and hard ceilings",
+          "body": "**Select the architecture that delivers the strongest measurable business outcome without violating stated cost, latency, or risk ceilings.**\n\nEnterprise initiatives generally anchor on distinct value pillars:\n\n- **Efficiency:** Reducing cost per case, compute spend, or manual rework.\n- **Productivity:** Compressing employee handle time on high-friction tasks (e.g., summarizing dense case files before human action).\n- **Transformation:** Unlocking previously impossible capabilities (e.g., continuous 100% contract anomaly coverage instead of 2% random audits).\n\nHowever, every pillar is bounded by **solution cost** (per-unit inference + ops + review labor) and **performance SLAs** (p95 latency, nightly batch completion windows). An option that violates a binding cost or SLA ceiling is disqualified regardless of qualitative elegance."
+        },
+        {
+          "h": "Calculating full solution cost beyond raw token pricing",
+          "body": "**True solution cost combines API inference, prompt/cache engineering, human escalation labor, and ongoing operational maintenance.**\n\nConsider two architectures for fraud triage:\n\n- **Option A** uses a tiny uncalibrated prompt on Haiku costing $0.002/case, but its 18% false-positive rate forces fraud analysts to spend 4 minutes each reviewing bogus alerts ($2.00/case in labor).\n- **Option B** adds prompt caching and a two-stage Haiku-filter + Sonnet-verifier cascade costing $0.012/case, cutting false positives to 2% and saving $1.80+ per case in analyst time.\n\nValue-based analysis looks at the **end-to-end unit cost**, showing Option B delivers vastly higher net business value."
+        },
+        {
+          "h": "Matching latency tolerance to economic patterns",
+          "body": "**Align synchronous vs. asynchronous execution and model tiering strictly to where the business actually captures value.**\n\nInteractive customer chats demand fast time-to-first-token (TTFT) via streaming, prompt caching, and Haiku/Sonnet routing. Conversely, compliance backfills, nightly catalog enrichment, and weekly executive digests gain zero business value from 2-second latency—shifting them to the **Message Batches API** immediately captures a 50% cost reduction while freeing real-time rate-limit capacity for revenue-generating traffic."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "The lowest-token-cost architecture is always the highest-value architectural choice.",
+          "fact": "If cheap tokens produce noisy false positives or high escalation rates, human rework costs can dwarf token savings."
+        },
+        {
+          "myth": "Full autonomous transformation always beats incremental productivity augmentation.",
+          "fact": "When edge-case liability is high, an augmentation workflow that halves analyst handle time often achieves higher ROI and faster time-to-value than an expensive autonomous rewrite."
+        },
+        {
+          "myth": "Performance SLAs only matter for customer-facing chat UIs.",
+          "fact": "Batch compliance windows, CI/CD PR checks, and webhook timeouts also have binding SLAs that constrain model tier, concurrency, and batching choices."
+        }
+      ],
+      "scenario": {
+        "title": "Why the cheapest-looking model proposal cost the company $400k a year",
+        "story": "An e-commerce marketplace wanted to automate seller-listing policy checks across 50,000 daily uploads within a $0.02-per-listing budget. Team A proposed an autonomous Opus agent costing $0.14 per listing—seven times over budget. Team B proposed a bare zero-shot Haiku classifier costing $0.001 per listing. Leadership initially picked Team B to save money.\n\nWithin a month, Team B's 16% false-positive rate flooded human trust-and-safety moderators with 8,000 bogus escalations per day, requiring 14 additional contractors. A principal architect replaced both proposals with a tiered workflow: deterministic regex/metadata rules + cached Haiku filtered 82% of clean listings at $0.001, routing only the remaining 18% ambiguous cases to Sonnet with few-shot policy examples at $0.015—averaging $0.0035 per listing while cutting human escalations by 80%."
+      },
+      "example": {
+        "title": "Value-based architecture comparison matrix (SLA & TCO)",
+        "lang": "json",
+        "code": "{\n  \"workload\": \"commercial_underwriting_triage\",\n  \"binding_constraints\": {\n    \"max_total_unit_cost_usd\": 0.08,\n    \"p95_interactive_latency_ms\": 4500,\n    \"sla_target\": \"cut_underwriter_handle_time_by_40_percent\"\n  },\n  \"candidates\": [\n    {\n      \"name\": \"uncached_opus_multi_agent\",\n      \"inference_cost_usd\": 0.29,\n      \"p95_latency_ms\": 16000,\n      \"human_review_cost_usd\": 0.50,\n      \"verdict\": \"REJECTED: breaches cost ceiling (3.6x) and p95 latency SLA\"\n    },\n    {\n      \"name\": \"zero_shot_haiku_only\",\n      \"inference_cost_usd\": 0.003,\n      \"p95_latency_ms\": 900,\n      \"human_review_cost_usd\": 2.40,\n      \"verdict\": \"REJECTED: high false-positive rework destroys productivity ROI\"\n    },\n    {\n      \"name\": \"cached_haiku_router_plus_sonnet_brief\",\n      \"inference_cost_usd\": 0.018,\n      \"p95_latency_ms\": 3200,\n      \"human_review_cost_usd\": 0.04,\n      \"total_unit_cost_usd\": 0.058,\n      \"verdict\": \"SELECTED: meets cost ($0.058 <= $0.08) & latency SLA while cutting handle time 52%\"\n    }\n  ]\n}",
+        "notes": [
+          "Evaluates **total unit cost** (`inference_cost_usd + human_review_cost_usd`) rather than API spend in isolation.",
+          "Enforces hard disqualifiers first: any candidate exceeding `$0.08` total cost or `4500 ms` p95 latency fails regardless of narrative appeal.",
+          "Tiered routing + prompt caching hits both the SLA and the 40%+ productivity target with comfortable headroom."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Regulated Financial Services Platform",
+          "title": "Selecting the highest-value underwriting feature under cost and SLA ceilings",
+          "context": "A property insurer processes 25,000 commercial quote submissions monthly. Underwriters currently spend 45 minutes per submission manually extracting loss-run tables and cross-checking 40-page inspection PDFs. Executive leadership set hard ceilings: maximum $0.10 total AI cost per submission and under 10 seconds p95 latency when an underwriter clicks 'Analyze', targeting maximum underwriter capacity gain this quarter.",
+          "question": "Which proposed architecture delivers the highest measurable business value within the binding ceilings?",
+          "options": [
+            {
+              "text": "Build an autonomous 4-agent negotiation bot that emails brokers back and forth to clarify missing fields (~$0.35/submission, 28s latency, requires 4-month broker integration).",
+              "trace": [
+                { "who": "system", "text": "Inference spend ($0.35) breaches $0.10 ceiling by 3.5x" },
+                { "who": "system", "text": "28s wait violates <10s interactive SLA; ROI delayed 4+ months" }
+              ],
+              "result": "bad",
+              "verdict": "Violates cost, latency, and delivery-value criteria.",
+              "why": "Despite sounding 'transformational', it breaks both hard ceilings and ignores the immediate internal bottleneck."
+            },
+            {
+              "text": "Deploy a zero-shot Haiku call that translates broker cover letters into Spanish/French ($0.002/submission, 1s latency).",
+              "trace": [
+                { "who": "claude", "text": "Translates cover letters cheaply in 1 second" },
+                { "who": "user", "text": "Underwriters still spend 45 minutes extracting loss-run PDFs manually" }
+              ],
+              "result": "bad",
+              "verdict": "Cheap and fast, but solves zero bottleneck.",
+              "why": "Meeting cost and latency means nothing if the feature fails to address the 45-minute loss-run and PDF extraction bottleneck."
+            },
+            {
+              "text": "Implement a cached Sonnet/Haiku extraction-and-citation workflow that parses loss-run tables and flags 40-page inspection anomalies into a side-by-side brief ($0.045/submission, 6.5s p95 latency).",
+              "trace": [
+                { "who": "app", "text": "Parallel Haiku table extraction + cached Sonnet discrepancy brief" },
+                { "who": "claude", "text": "Delivers cited underwriter packet in 6.5s at $0.045/submission" },
+                { "who": "user", "text": "Underwriter handle time drops from 45 minutes to 14 minutes" }
+              ],
+              "result": "good",
+              "verdict": "Maximizes productivity ROI inside both hard ceilings.",
+              "why": "Directly attacks the 45-minute manual extraction bottleneck while staying well under the $0.10 unit-cost and 10-second p95 SLA limits."
+            },
+            {
+              "text": "Run uncached Opus with high extended thinking synchronously across the full 40-page PDF on every click ($0.24/submission, 19s p95 latency).",
+              "trace": [
+                { "who": "claude", "text": "High quality brief arrives in 19s at $0.24" },
+                { "who": "system", "text": "Breaks both $0.10 cost cap and 10s p95 SLA" }
+              ],
+              "result": "bad",
+              "verdict": "Exceeds both budget and interactive latency caps.",
+              "why": "Uncached Opus with extended thinking breaches both binding financial and latency constraints."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Eliminate options that violate cost or SLA ceilings first, then choose the remaining design that maximizes measurable bottleneck relief."
+        },
+        {
+          "scenario": "Multi-Tenant Enterprise SaaS Copilot",
+          "title": "Balancing real-time SLAs against batch economics for SaaS analytics",
+          "context": "A B2B SaaS platform offers two capabilities inside one subscription tier: (1) live interactive Q&A on current dashboards (SLA: <2.5s TTFT), and (2) monthly executive compliance digests across 10,000 customer workspaces generated overnight on the 1st of each month. Profit margin requires keeping combined AI spend under $4,000/month.",
+          "question": "Which architectural split maximizes margin and SLA compliance?",
+          "options": [
+            {
+              "text": "Serve interactive Q&A via cached streaming Sonnet/Haiku calls for <2.5s TTFT, and route the 10,000 monthly overnight digests through the Message Batches API for 50% cost savings.",
+              "trace": [
+                { "who": "app", "text": "Interactive Q&A streams cached prefix responses in 1.1s TTFT" },
+                { "who": "app", "text": "Overnight digest job submits 10,000 items to Message Batches API" },
+                { "who": "system", "text": "Interactive SLA met; digest cost cut 50% without starving live rate limits" }
+              ],
+              "result": "good",
+              "verdict": "Matches execution mode to latency value.",
+              "why": "Streaming + caching protects the interactive SLA, while batching non-urgent monthly digests cuts token spend by 50% and avoids real-time quota contention."
+            },
+            {
+              "text": "Run both interactive Q&A and the 10,000 monthly digests through the Message Batches API to maximize the 50% discount everywhere.",
+              "trace": [
+                { "who": "user", "text": "Asks interactive dashboard question" },
+                { "who": "system", "text": "Batch job takes hours; live 2.5s TTFT SLA completely broken" }
+              ],
+              "result": "bad",
+              "verdict": "Breaks interactive SLA via asynchronous batching.",
+              "why": "The Message Batches API has up to a 24-hour window and cannot serve real-time interactive user queries."
+            },
+            {
+              "text": "Fire all 10,000 monthly digests concurrently through the synchronous Opus API at midnight so everything finishes in 10 minutes.",
+              "trace": [
+                { "who": "app", "text": "Bursts 10,000 synchronous Opus calls at 00:00" },
+                { "who": "system", "text": "Massive 429 rate-limit storm degrades live interactive users and blows $4,000 budget" }
+              ],
+              "result": "bad",
+              "verdict": "Burns budget and starves live traffic quotas.",
+              "why": "Paying full synchronous Opus rates for an overnight digest destroys margin and triggers rate-limit contention against live users."
+            },
+            {
+              "text": "Disable prompt caching on interactive Q&A so the system prompt can change dynamically every turn, and run digests on synchronous Haiku.",
+              "trace": [
+                { "who": "system", "text": "Uncached interactive calls increase TTFT and token spend unnecessarily" }
+              ],
+              "result": "bad",
+              "verdict": "Sacrifices both TTFT and cache savings.",
+              "why": "Disabling prompt caching degrades interactive TTFT and raises costs on repeated dashboard context."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Reserve synchronous streaming and caching for latency-sensitive paths, and push latency-tolerant bulk jobs to the Message Batches API."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why must human-review labor be included when comparing architectural cost proposals?",
+          "a": "A low-token-cost design with high false positives can trigger huge manual triage expenses, making total solution cost much higher than a slightly pricier, higher-precision design."
+        },
+        {
+          "q": "What are the three classic business value pillars weighed against cost and SLAs?",
+          "a": "Operational efficiency (unit cost/cycle time), workforce productivity (handle-time leverage), and business transformation (new capabilities or revenue)."
+        },
+        {
+          "q": "When should you reject a proposal before even scoring its accuracy?",
+          "a": "Whenever it breaches a hard binding constraint such as unit-cost budget, p95 latency SLA, or delivery-window limit."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A SaaS company sells a $15/month subscription tier where customers run ~300 AI workflows per month. Proposal X delivers 95% quality at $0.07/workflow, while Proposal Y delivers 92% quality at $0.008/workflow. Which should the architect select?",
+          "options": [
+            "Proposal X, because 95% quality always creates higher long-term brand equity.",
+            "Proposal X, supplemented by disabling prompt caching to simplify deployment.",
+            "Neither; require customers to pay per-token directly in the browser.",
+            "Proposal Y, because Proposal X ($21/month) exceeds the entire $15/month subscription revenue and destroys unit economics."
+          ],
+          "answer": 3,
+          "why": "Proposal X costs $21/month in inference alone on a $15/month plan (negative gross margin); Proposal Y ($2.40/month) preserves profitable unit economics while delivering 92% quality."
+        },
+        {
+          "q": "Which cost-optimization change harms business value rather than improving it?",
+          "options": [
+            "Moving nightly compliance report generation to the Message Batches API for a 50% discount.",
+            "Replacing a 20-turn exploratory loop with a deterministic 2-step workflow for fixed invoice intake.",
+            "Cutting a working 3-stage pipeline down to a cheap zero-shot prompt whose 20% error rate triples manual QA rework costs.",
+            "Ordering static tool definitions before user input to raise prompt-cache hit rate from 10% to 85%."
+          ],
+          "answer": 2,
+          "why": "Saving pennies on inference while tripling downstream human QA rework reduces net business value and raises total cost of ownership."
+        },
+        {
+          "q": "An architecture review evaluates four proposals against a 3-second p95 SLA. Why does a single-agent design using cached Sonnet + parallel tool calls beat a sequential 4-subagent Opus chain that takes 14 seconds p95?",
+          "options": [
+            "Parallel tool execution and cached Sonnet stay inside the binding 3-second p95 SLA while capturing the business workflow value.",
+            "Opus cannot be invoked inside multi-agent architectures.",
+            "Sequential subagents do not support structured JSON outputs.",
+            "Prompt caching only works when parallel tool calling is disabled."
+          ],
+          "answer": 0,
+          "why": "Any design breaching the binding 3-second p95 SLA is non-viable for interactive use; cached Sonnet with parallel tool execution satisfies the SLA."
+        },
+        {
+          "q": "When presenting a value-based architectural trade-off to executive stakeholders, which framing is most accurate?",
+          "options": [
+            "Promise 100% automation savings in week 1 by removing all human exceptions.",
+            "Focus strictly on per-million-token input rates and omit engineering or review costs.",
+            "Map expected cycle-time or margin gains against unit TCO (inference + review labor), SLA compliance, and residual exception rates.",
+            "Recommend the most complex multi-agent topology to future-proof against unspecified requirements."
+          ],
+          "answer": 2,
+          "why": "Executive value decisions require full-TCO unit economics, explicit SLA bounds, and realistic exception handling rather than raw token rates or inflated automation claims."
+        }
+      ]
+    }
+  },
+  {
+    "id": "1.6",
+    "domain": 1,
+    "title": "Deployment surface and agent runtime selection",
+    "summary": "Architects must match both the inference deployment surface (Anthropic API, Amazon Bedrock, Google Vertex AI, or Microsoft Foundry) and the agent runtime (Messages API loop, self-hosted Agent SDK or headless Claude Code, or Claude Managed Agents) to hard regulatory, network, and operational constraints—and justify every resulting trade-off.",
+    "keyPoints": [
+      "Separate **deployment surface** (where inference runs and data is governed: Anthropic API, Amazon Bedrock, Google Vertex AI, Microsoft Foundry) from **agent runtime** (who hosts the tool loop, session state, and sandbox).",
+      "Choose **cloud marketplace surfaces** (Bedrock, Vertex AI, Foundry) when binding compliance, IAM, billing, or **data-residency attestations** require inputs and outputs to remain inside your existing cloud provider boundary.",
+      "Accept the trade-offs of cloud marketplace surfaces: **new Claude features and model releases may lag** first-party availability, and hosted first-party runtimes like **Claude Managed Agents** are not available inside third-party cloud boundaries.",
+      "Choose the **Anthropic API** when you need immediate access to newly released models/features, native Files API / Batch / Beta capabilities, or **Claude Managed Agents** without an existing cloud-boundary residency mandate.",
+      "Understand **Zero Data Retention (ZDR)** boundaries: ZDR governs provider retention duration (no storage at rest), **not geographic or cloud-boundary data residency**.",
+      "Choose between a **self-hosted runtime** (Messages API loop or Agent SDK inside your VPC for direct private-DB access and full session custody) and **Claude Managed Agents** (Anthropic-hosted session state and isolated container sandboxing for untrusted code or low-ops teams)."
+    ],
+    "traps": [
+      {
+        "wrong": "Assume a Zero Data Retention (ZDR) agreement on the first-party Anthropic API satisfies a contractual mandate requiring all inference to stay inside an enterprise's AWS/GCP VPC boundary.",
+        "why": "ZDR controls how long data is retained after processing, not where or within which cloud provider boundary inference executes."
+      },
+      {
+        "wrong": "Promise stakeholders both strict cloud-marketplace data residency (Bedrock/Vertex/Foundry) AND day-zero access to Anthropic Managed Agents and newly launched API features.",
+        "why": "Cloud marketplace surfaces carry feature lag relative to the first-party Anthropic API and require you to own the agent loop and session state yourself."
+      },
+      {
+        "wrong": "Deploy Claude Managed Agents as the sole runtime when the agent must directly query an air-gapped internal database inside a private VPC with zero external ingress.",
+        "why": "Managed Agents runs in Anthropic-hosted cloud containers; private-network database access without exposed bridges favors a self-hosted Agent SDK or Messages API loop inside your VPC."
+      },
+      {
+        "wrong": "Roll your own root-level Docker runner inside a self-hosted microservice to execute arbitrary untrusted user code just to avoid using a managed sandbox.",
+        "why": "Hardening untrusted multi-tenant code sandboxes against container escapes carries high security ops cost; Claude Managed Agents provides purpose-built isolated container sandboxing."
+      }
+    ],
+    "rule": "Binding cloud-boundary residency -> Bedrock/Vertex/Foundry + self-hosted loop (accepting feature lag and runtime ownership); zero-day features or zero-ops untrusted sandboxing -> Anthropic API (+ Managed Agents); private VPC tools -> self-hosted Agent SDK/Messages loop.",
+    "scenarios": [
+      "Regulated Financial Services Platform",
+      "Organization-Wide Engineering Enablement"
+    ],
+    "examTip": "Identify the single non-negotiable binding constraint first—usually cloud-boundary data residency, private VPC access, untrusted code sandboxing, or zero-day feature access—then explicitly name the unavoidable trade-off that choice imposes.",
+    "study": {
+      "plain": "Choosing where Claude runs has two layers that people often mix up. First is the **deployment surface**—do you call Anthropic directly, or call Claude through AWS Bedrock, Google Vertex AI, or Microsoft Foundry inside your existing cloud? Second is the **agent runtime**—do you run the tool loop on your own servers, or let Anthropic host the loop and sandbox via Claude Managed Agents? Every choice closes some doors while opening others.",
+      "analogy": "The deployment surface is which country and bank vault your money sits in (local cloud compliance vs. direct specialist bank). The agent runtime is whether you hire and manage your own armored-truck fleet (self-hosted Agent SDK) or use the bank's hosted vault-and-courier service (Claude Managed Agents).",
+      "diagram": {
+        "type": "compare",
+        "title": "Surface & Runtime Trade-Off Matrix",
+        "left": {
+          "title": "Anthropic API (+ Managed Agents)",
+          "tone": "neutral",
+          "items": [
+            "Fastest access to new models & beta features",
+            "Optional hosted session state & container sandboxing",
+            "ZDR available, but traffic exits customer cloud VPC",
+            "Minimal sandbox/orchestration ops overhead"
+          ]
+        },
+        "right": {
+          "title": "Bedrock / Vertex / Foundry (+ Self-Hosted)",
+          "tone": "good",
+          "items": [
+            "Keeps data inside existing AWS / GCP / Azure boundary",
+            "Native cloud IAM, KMS, billing & compliance attestations",
+            "Customer owns agent loop, state store & sandboxing",
+            "Accepts feature/model-release lag vs. 1st-party API"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "Deployment surfaces: Anthropic API vs. Bedrock, Vertex AI, and Foundry",
+          "body": "**Select the deployment surface based on binding data-residency, cloud-IAM, compliance, and feature-velocity constraints.**\n\n- **Anthropic API (First-Party):** Delivers immediate availability of new Claude models, thinking controls, Files API, Message Batches, and Claude Managed Agents. Supports Zero Data Retention (ZDR) agreements, but model inputs transit Anthropic's API boundary rather than staying inside your AWS, GCP, or Azure tenant.\n- **Amazon Bedrock, Google Vertex AI, and Microsoft Foundry:** Execute inference within your existing hyperscaler boundary using native cloud IAM, private endpoints (PrivateLink / Private Service Connect), KMS keys, and existing enterprise BAAs/residency attestations. The explicit trade-offs are **feature availability lag** (some first-party betas arrive later or differ in API shape) and **self-managed agent runtimes**."
+        },
+        {
+          "h": "Agent runtimes: Messages API loop vs. self-hosted Agent SDK vs. Managed Agents",
+          "body": "**Choose your runtime according to operational ownership, session-state custody, private-network reach, and sandboxing needs.**\n\n1. **Custom Messages API loop:** Maximum control over HTTP transport, retries, caching, and custom orchestration—ideal when you already have workflow infrastructure and want zero framework lock-in.\n2. **Self-hosted Claude Agent SDK (or headless Claude Code):** Gives you turnkey tool loops, subagent spawning, session persistence, and deterministic `PreToolUse`/`PostToolUse` hooks running **inside your own VPC**, with direct access to internal microservices and full custody of session state.\n3. **Claude Managed Agents:** Anthropic hosts the execution loop, durable session state, and isolated container sandboxes. Ideal when executing untrusted code/files or minimizing platform ops—provided traffic can use the first-party Anthropic surface."
+        },
+        {
+          "h": "Distinguishing data retention (ZDR) from data residency",
+          "body": "**Never treat Zero Data Retention as equivalent to cloud-boundary or regional data residency.**\n\nZDR guarantees that prompt inputs and completions are not persisted at rest after the request completes. **Data residency** and **cloud-boundary compliance** govern *where* and *under whose infrastructure boundary* bytes are processed in flight and in memory. If legal or healthcare compliance mandates that PHI never leaves your audited Google Cloud EU project, Vertex AI is mandatory—even with ZDR enabled on a first-party endpoint."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "All four deployment surfaces (Anthropic API, Bedrock, Vertex AI, Foundry) expose identical features and Managed Agents hosting on day one.",
+          "fact": "First-party features, beta headers, and hosted Managed Agents ship first—and sometimes exclusively—on the Anthropic API, while hyperscaler surfaces lag in parity and require self-hosted agent loops."
+        },
+        {
+          "myth": "Enabling Zero Data Retention on the Anthropic API satisfies strict AWS/GCP VPC-only data residency policies.",
+          "fact": "ZDR governs retention duration, not processing location or cloud-provider boundary; VPC-bound residency requires Bedrock, Vertex AI, or Foundry."
+        },
+        {
+          "myth": "Headless Claude Code (`claude -p`) and the Agent SDK are only for local developer laptops.",
+          "fact": "Both run cleanly in automated CI runners, backend containers, and self-hosted agent services when you need repo/tool automation inside your own infrastructure."
+        }
+      ],
+      "scenario": {
+        "title": "Resolving a residency vs. ops conflict in a European biotech rollout",
+        "story": "A Munich-based genomics startup built an internal clinical-variant interpretation assistant using Claude Managed Agents during a proof-of-concept because its two-person platform team loved not managing session databases or containers. When the compliance team reviewed the production launch, they blocked deployment: EU clinical-trial agreements required all patient genomic summaries to remain strictly inside the company's audited `europe-west3` Google Cloud boundary under their existing GCP Data Processing Addendum.\n\nInstead of trying to argue that ZDR covered EU cloud residency, the lead architect pivoted cleanly: they switched inference to **Google Vertex AI** in the approved EU region and moved the agent loop into a **self-hosted Claude Agent SDK** container on Cloud Run inside their private VPC. They explicitly documented the trade-offs in an ADR: the two-person team now owns Redis/Postgres session state and container patching, and accepts minor feature lag versus the first-party API—while remaining 100% compliant with EU trial residency."
+      },
+      "example": {
+        "title": "Surface-selectable Claude client factory with explicit runtime boundary",
+        "lang": "python",
+        "code": "import os\nfrom anthropic import Anthropic, AnthropicBedrock, AnthropicVertex\n\ndef build_claude_client(surface: str):\n    \"\"\"Select deployment surface without rewriting domain workflow logic.\"\"\"\n    if surface == \"bedrock\":\n        # Keeps inference inside AWS account boundary via IAM / PrivateLink\n        return AnthropicBedrock(\n            aws_region=os.environ[\"AWS_REGION\"],\n        )\n    if surface == \"vertex\":\n        # Keeps inference inside GCP project/region boundary\n        return AnthropicVertex(\n            project_id=os.environ[\"GCP_PROJECT_ID\"],\n            region=os.environ[\"GCP_REGION\"],  # e.g., \"europe-west1\"\n        )\n    if surface == \"anthropic\":\n        # First-party API: fastest feature access; requires explicit ZDR/policy review\n        return Anthropic(\n            api_key=os.environ[\"ANTHROPIC_API_KEY\"],\n        )\n    raise ValueError(f\"Unsupported deployment surface: {surface}\")",
+        "variants": {
+          "csharp": "using Anthropic;\nusing Anthropic.Bedrock;\nusing Anthropic.Vertex;\n\nstatic IAnthropicClient BuildClaudeClient(string surface) => surface switch\n{\n    \"bedrock\" => new AnthropicBedrockClient(new()\n    {\n        Region = Environment.GetEnvironmentVariable(\"AWS_REGION\")!,\n    }),\n    \"vertex\" => new AnthropicVertexClient(new()\n    {\n        ProjectId = Environment.GetEnvironmentVariable(\"GCP_PROJECT_ID\")!,\n        Region = Environment.GetEnvironmentVariable(\"GCP_REGION\")!,\n    }),\n    \"anthropic\" => new AnthropicClient(new()\n    {\n        ApiKey = Environment.GetEnvironmentVariable(\"ANTHROPIC_API_KEY\")!,\n    }),\n    _ => throw new ArgumentException($\"Unsupported deployment surface: {surface}\"),\n};",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\nimport AnthropicBedrock from \"@anthropic-ai/bedrock-sdk\";\nimport { AnthropicVertex } from \"@anthropic-ai/vertex-sdk\";\n\nexport function buildClaudeClient(surface: \"anthropic\" | \"bedrock\" | \"vertex\") {\n  if (surface === \"bedrock\") {\n    return new AnthropicBedrock({ awsRegion: process.env.AWS_REGION! });\n  }\n  if (surface === \"vertex\") {\n    return new AnthropicVertex({\n      projectId: process.env.GCP_PROJECT_ID!,\n      region: process.env.GCP_REGION!,\n    });\n  }\n  return new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });\n}"
+        },
+        "notes": [
+          "Isolating surface selection behind a client factory lets teams migrate or enforce regional compliance via configuration while keeping prompt/tool logic consistent (subject to per-surface model IDs and feature parity).",
+          "Bedrock and Vertex clients rely on native cloud IAM and regional endpoints rather than static Anthropic API keys.",
+          "Remember that switching surfaces changes feature parity and runtime options—self-hosted loops must own session state when running on Bedrock/Vertex."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Enterprise Knowledge & Retrieval Pipeline",
+          "title": "Choosing surface and runtime under VPC residency and private-DB constraints",
+          "context": "A defense-logistics manufacturer runs its ERP and inventory PostgreSQL databases inside an isolated Azure Virtual Network with strict compliance attestations requiring all data processing to remain within its Microsoft Azure enterprise agreement. The platform team wants an agent that queries inventory tables and recommends reorder schedules, and prefers minimal runtime coding.",
+          "question": "Which surface and runtime selection satisfies the binding constraint, and what trade-off must the team accept?",
+          "options": [
+            {
+              "text": "Use Anthropic API + Claude Managed Agents with Zero Data Retention enabled; ZDR satisfies the Azure boundary mandate and removes runtime ops.",
+              "trace": [
+                { "who": "app", "text": "Sends ERP inventory records outside Azure VNet to Anthropic API" },
+                { "who": "system", "text": "Fails compliance audit: ZDR does not keep inference inside Azure boundary" }
+              ],
+              "result": "bad",
+              "verdict": "Confuses ZDR with cloud-boundary residency.",
+              "why": "Zero Data Retention controls storage duration, not the cloud provider boundary where inference occurs; ERP data cannot leave the Azure compliance boundary."
+            },
+            {
+              "text": "Deploy Claude on Microsoft Foundry inside the Azure boundary with a self-hosted Agent SDK or Messages API loop in Azure containers, accepting ownership of the agent loop, session state, and feature lag.",
+              "trace": [
+                { "who": "app", "text": "Self-hosted Agent SDK runs inside Azure VNet with direct private Postgres access" },
+                { "who": "claude", "text": "Inference calls Microsoft Foundry endpoint over private Azure networking" },
+                { "who": "system", "text": "Passes compliance audit; team explicitly budgets ops for session state and feature lag" }
+              ],
+              "result": "good",
+              "verdict": "Honors binding Azure boundary and private DB reach.",
+              "why": "Microsoft Foundry preserves the Azure compliance boundary and private VNet connectivity, while a self-hosted loop handles orchestration and session state with an explicit operational trade-off."
+            },
+            {
+              "text": "Deploy on Microsoft Foundry while delegating session state and container execution to Anthropic's Claude Managed Agents.",
+              "trace": [
+                { "who": "system", "text": "Invalid pairing: Managed Agents does not execute inside Microsoft Foundry's boundary" }
+              ],
+              "result": "bad",
+              "verdict": "Assumes unavailable hosted runtime on Foundry.",
+              "why": "Claude Managed Agents is a first-party hosted runtime, not an Azure-resident Foundry feature."
+            },
+            {
+              "text": "Use Amazon Bedrock for faster model updates while keeping the PostgreSQL database in Azure.",
+              "trace": [
+                { "who": "app", "text": "Ships Azure ERP data across public cloud boundaries into AWS Bedrock" },
+                { "who": "system", "text": "Violates Azure enterprise agreement boundary and adds cross-cloud egress latency" }
+              ],
+              "result": "bad",
+              "verdict": "Violates Azure boundary requirement.",
+              "why": "Routing Azure-mandated data to AWS Bedrock breaks the binding compliance boundary."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "When cloud-boundary compliance is binding, deploy via that cloud's surface (Bedrock, Vertex AI, or Foundry) with a self-hosted runtime and accept runtime ownership and feature lag."
+        },
+        {
+          "scenario": "Organization-Wide Engineering Enablement",
+          "title": "Selecting a runtime for untrusted open-source PR reproduction",
+          "context": "A 4-person developer-security startup is building a SaaS bot that pulls untrusted public GitHub pull requests, runs arbitrary `make test` and Python/Node build scripts to verify vulnerability fixes, and wants immediate access to Anthropic's newest reasoning features. Customers submit public OSS repos with no cloud-VPC residency mandate.",
+          "question": "Which surface and runtime best fits these constraints?",
+          "options": [
+            {
+              "text": "Self-host a shared Messages API loop on a single Kubernetes pod running as root with Docker-in-Docker on Google Vertex AI.",
+              "trace": [
+                { "who": "claude", "text": "Executes untrusted PR `postinstall` script inside privileged Docker-in-Docker" },
+                { "who": "system", "text": "High container-escape risk and unnecessary Vertex AI feature lag" }
+              ],
+              "result": "bad",
+              "verdict": "Creates severe sandbox-escape risk and unnecessary ops.",
+              "why": "Running arbitrary untrusted repo scripts in self-managed privileged containers overwhelms a 4-person team with security risk while Vertex adds unneeded feature lag."
+            },
+            {
+              "text": "Use headless Claude Code in a local developer laptop cron job and upload logs to AWS Bedrock.",
+              "trace": [
+                { "who": "system", "text": "Not scalable, unisolated, and mixes local execution with wrong surface" }
+              ],
+              "result": "bad",
+              "verdict": "Non-production and unisolated.",
+              "why": "A SaaS multi-tenant PR analyzer cannot rely on unisolated local laptop runs."
+            },
+            {
+              "text": "Deploy on the first-party Anthropic API with Claude Managed Agents to get isolated container sandboxing, hosted session state, and immediate feature access.",
+              "trace": [
+                { "who": "app", "text": "Dispatches untrusted OSS repo job to Managed Agents session" },
+                { "who": "claude", "text": "Runs build/test commands inside Anthropic's isolated sandbox container" },
+                { "who": "system", "text": "4-person team avoids sandbox hardening ops and gets day-zero model features" }
+              ],
+              "result": "good",
+              "verdict": "Ideal match for sandboxing, low ops, and feature speed.",
+              "why": "With no VPC residency mandate, the Anthropic API provides immediate feature velocity and Managed Agents supplies hardened container sandboxing and session custody."
+            },
+            {
+              "text": "Run the Messages API synchronously without any tool execution sandbox and ask Claude to mentally simulate `make test`.",
+              "trace": [
+                { "who": "claude", "text": "Guesses test outcomes without running code; misses real runtime failures" }
+              ],
+              "result": "bad",
+              "verdict": "Fails functional requirement to execute tests.",
+              "why": "Simulating build and test execution in text cannot verify real exploit or test behavior."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "When untrusted code execution, minimal ops overhead, and newest features matter most—and no cloud-VPC residency rule blocks it—choose Anthropic API + Claude Managed Agents."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What is the key compliance difference between Zero Data Retention (ZDR) and cloud-surface deployment (Bedrock/Vertex/Foundry)?",
+          "a": "ZDR guarantees prompts and outputs are not stored at rest after processing, whereas Bedrock/Vertex/Foundry ensure inference itself executes inside your existing cloud provider boundary and IAM/residency attestations."
+        },
+        {
+          "q": "What two main trade-offs do you accept when choosing Amazon Bedrock, Google Vertex AI, or Microsoft Foundry over the first-party Anthropic API?",
+          "a": "Potential feature/model-release lag compared to first-party launches, and responsibility for self-hosting your agent loop, session state, and sandboxing."
+        },
+        {
+          "q": "When does a self-hosted Agent SDK runtime beat Claude Managed Agents even on the same budget?",
+          "a": "When the agent needs direct access to private-VPC databases/microservices or strict custody of execution state and compliance middleware inside your own network."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A healthcare analytics firm must keep all patient records inside its audited AWS account (`us-east-1`) under an existing AWS BAA, and its agent needs direct private access to an internal Redshift cluster. Which architecture meets these constraints?",
+          "options": [
+            "Anthropic API with Claude Managed Agents and Zero Data Retention.",
+            "Google Vertex AI with a self-hosted Messages API loop.",
+            "Amazon Bedrock with a self-hosted Claude Agent SDK service inside the firm's AWS VPC.",
+            "Microsoft Foundry with Managed Agents hosting session state."
+          ],
+          "answer": 2,
+          "why": "Amazon Bedrock keeps inference inside the AWS BAA/VPC boundary, and a self-hosted Agent SDK service inside the VPC reaches Redshift privately without exposing it externally."
+        },
+        {
+          "q": "During an architecture review, a lead proposes deploying on Google Vertex AI to satisfy EU data residency while still using Anthropic's hosted Claude Managed Agents container runtime so the team avoids managing session state. Why is this proposal invalid?",
+          "options": [
+            "Vertex AI does not support structured JSON tool schemas.",
+            "Claude Managed Agents is a first-party Anthropic API runtime; deploying on Vertex AI requires the customer to own the agent loop and session state.",
+            "Vertex AI prohibits streaming responses.",
+            "Self-hosted Agent SDK apps cannot connect to Google Vertex AI."
+          ],
+          "answer": 1,
+          "why": "Deployment surface constrains runtime availability: Managed Agents is hosted by Anthropic on the first-party platform, not inside Google Vertex AI."
+        },
+        {
+          "q": "Which scenario MOST strongly favors Claude Managed Agents over a self-hosted Messages API loop?",
+          "options": [
+            "A financial workflow running exclusively inside an air-gapped on-premises data center.",
+            "A single-turn classification endpoint with zero tool execution.",
+            "A lean product team building an agent that executes arbitrary user-uploaded Python notebooks and needs durable multi-hour sessions without maintaining container sandboxes.",
+            "An internal service calling an unauthenticated database inside a private AWS subnet."
+          ],
+          "answer": 2,
+          "why": "Untrusted code execution and durable session state with minimal infrastructure ops are the exact strengths of Claude Managed Agents."
+        },
+        {
+          "q": "An architecture team selects the Anthropic API (with ZDR) over Amazon Bedrock so they can adopt newly launched Claude reasoning controls immediately. What must their ADR verify before security sign-off?",
+          "options": [
+            "That contractual and regulatory obligations permit model inputs to cross outside the company's AWS boundary, since ZDR governs retention rather than processing location.",
+            "That ZDR automatically encrypts AWS Redshift tables.",
+            "That Bedrock IAM roles can authenticate directly to `api.anthropic.com` without API keys.",
+            "That Managed Agents disables `stop_reason` checks."
+          ],
+          "answer": 0,
+          "why": "ZDR stops storage at rest, not cross-boundary transit; security sign-off requires confirming that no data-residency or cloud-boundary rule prohibits first-party API transit."
+        }
+      ]
+    }
+  }
+]

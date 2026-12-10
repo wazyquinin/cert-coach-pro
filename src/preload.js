@@ -37,6 +37,8 @@ contextBridge.exposeInMainWorld('api', {
   syncFiles: () => ipcRenderer.invoke('sync:files'),
   syncApply: (files) => ipcRenderer.invoke('sync:apply', files),
   syncFetch: (req) => ipcRenderer.invoke('sync:fetch', req),
+  exportBackup: (payload) => ipcRenderer.invoke('backup:export', payload),
+  importBackup: () => ipcRenderer.invoke('backup:import'),
   send: (payload) => ipcRenderer.invoke('chat:send', payload),
   abort: (requestId) => ipcRenderer.invoke('chat:abort', requestId),
   onMessage: (cb) => {

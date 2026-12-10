@@ -1,0 +1,725 @@
+[
+  {
+    "id": "6.1",
+    "domain": 6,
+    "title": "Cost Architecture at Scale",
+    "summary": "Controlling Claude spend across a production fleet requires separating cost drivers—input volume, output tokens, cache hit rate, model tier, and synchronous vs. batch execution—rather than guessing from monthly invoices. You must design cost models, route or cascade requests across Haiku, Sonnet, and Opus, diagnose broken prompt caches, and enforce per-tenant budgets before runaway loops exhaust quotas.",
+    "keyPoints": [
+      "Model fleet cost by decomposing **input tokens**, **output tokens** (typically 3–5x more expensive per token), **cache write vs. cache read tokens**, and **average loop turns per request**.",
+      "Apply **model routing** (classify complexity up front and dispatch to `claude-haiku-4-5`, `claude-sonnet-4-6`, or `claude-opus-4-6`) and **model cascades** (try Haiku first, escalate to Sonnet/Opus only when deterministic checks or confidence thresholds fail).",
+      "Inspect `usage.cache_creation_input_tokens` vs. `usage.cache_read_input_tokens` in telemetry: high cache writes with near-zero cache reads indicate prefix invalidation (e.g., dynamic timestamps, randomized tool order, or changing system prompts before `cache_control`).",
+      "Use the **Message Batches API** for non-blocking, latency-tolerant workloads (nightly evals, bulk classification, backfill) to capture a **50% cost reduction** within a 24-hour window; keep interactive or multi-turn tool loops on real-time Messages.",
+      "Enforce **per-tenant budgets** at the gateway or harness layer using token/dollar rate caps, per-request `max_tokens` + turn limits, and degraded fallback modes (e.g., routing over-budget tenants to Haiku or queueing) rather than letting one noisy tenant drain shared org limits."
+    ],
+    "traps": [
+      {
+        "wrong": "Enable `cache_control` on every message turn while injecting `current_timestamp` at line 1 of the system prompt.",
+        "why": "Prompt caching uses exact prefix matching; placing volatile values before the cache breakpoint invalidates the prefix on every request and actually increases cost via 1.25x cache-write premiums."
+      },
+      {
+        "wrong": "Route every production request to Opus to maximize accuracy, then try to trim costs only by shortening `max_tokens`.",
+        "why": "Truncating `max_tokens` causes `stop_reason: \"max_tokens\"` failures without fixing tier mismatch; routing 70–80% of straightforward classification/extraction traffic to Haiku or Sonnet slashes spend without harming quality."
+      },
+      {
+        "wrong": "Move an interactive multi-turn support agent onto the Message Batches API to save 50%.",
+        "why": "The Batches API has up to a 24-hour asynchronous SLA and does not support interactive multi-turn tool execution within a single request."
+      },
+      {
+        "wrong": "Enforce multi-tenant cost control solely with a global monthly billing alert on the Anthropic organization account.",
+        "why": "A global alert triggers after spend has already spiked and cannot isolate a runaway tenant loop from healthy tenants sharing the same org quota."
+      }
+    ],
+    "rule": "Stabilize static prefixes before cache breakpoints, route or cascade easy traffic to smaller tiers, batch non-blocking bulk work, and enforce per-tenant token/turn caps at the gateway.",
+    "scenarios": [
+      "Multi-Tenant Enterprise SaaS Copilot",
+      "Nightly Compliance Document Classification Fleet",
+      "High-Volume Customer Triage Router"
+    ],
+    "examTip": "When a cost-spike scenario mentions `cache_creation_input_tokens` staying high while `cache_read_input_tokens` stays near zero, look immediately for a volatile token (timestamp, UUID, user ID, reordered tools) placed ahead of the cache breakpoint.",
+    "study": {
+      "plain": "At fleet scale, LLM bills rarely explode because of one slow prompt—they explode because of multipliers: an agent loop running 12 turns instead of 3, a broken cache paying write surcharges on every call, or Opus handling classification work Haiku could finish for a fraction of the price. Cost architecture treats tokens like cloud capacity: measure every unit, keep static context cached, send each task to the smallest model that clears your eval bar, and cap what any single tenant can spend.",
+      "analogy": "Running every request through Opus with an uncached prompt is like hiring a principal surgeon to take temperatures and throwing away the hospital chart after every visit. Smart fleets triage with nurses, escalate only complex cases, keep the static binder on the desk, and mail non-urgent lab paperwork in overnight batches.",
+      "diagram": {
+        "type": "flow",
+        "title": "Cost-Optimized Fleet Request Pipeline",
+        "steps": [
+          {
+            "label": "Tenant Gateway",
+            "note": "Checks per-tenant token budget & rate quota",
+            "kind": "app"
+          },
+          {
+            "label": "Tier Router / Cascade",
+            "note": "Simple -> Haiku, Standard -> Sonnet, Hard -> Opus",
+            "kind": "app"
+          },
+          {
+            "label": "Static Cache Prefix",
+            "note": "Stable tools + system + docs before cache_control",
+            "kind": "system"
+          },
+          {
+            "label": "Execution Mode",
+            "note": "Real-time Messages (interactive) or Batches API (-50% bulk)",
+            "kind": "claude"
+          },
+          {
+            "label": "Cost Telemetry",
+            "note": "Log input, output, cache_read, cache_write per tenant",
+            "kind": "system"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Cost modeling and fleet unit economics",
+          "body": "**Decompose fleet spend into per-request drivers—model tier, input/output token ratio, loop turn count, and cache efficiency—before optimizing.**\n\nMonthly invoice totals hide which workload is actually burning budget. A reliable cost model computes expected cost per completed task as `(avg_turns * (uncached_input + cache_write * write_mult + cache_read * read_mult) * input_rate) + (avg_output * output_rate)` across each route and tenant.\n\nWatch for **turn multiplication**: in an uncached multi-turn agent, turn 10 re-sends all prior 9 turns of tool outputs as input tokens. Trimming verbose tool payloads and bounding loop turns often yields larger savings than compressing the initial system prompt."
+        },
+        {
+          "h": "Model routing and cascades across the Claude family",
+          "body": "**Use upfront routers when task complexity is observable from metadata, and cascades when difficulty only becomes clear after attempting the task.**\n\n**Model routing** inspects lightweight features—intent class, document length, tenant SLA tier, or a tiny Haiku classifier—and dispatches directly to `claude-haiku-4-5`, `claude-sonnet-4-6`, or `claude-opus-4-6`. It adds minimal latency because only one primary model runs.\n\n**Model cascades** run the cheapest tier (`claude-haiku-4-5`) first and inspect deterministic post-conditions (schema validation, arithmetic invariants, unit tests, or calibrated confidence/uncertainty markers). Only the minority of requests that fail verification escalate to Sonnet or Opus. Never cascade blindly on vague model self-confidence alone; validate against objective signals."
+        },
+        {
+          "h": "Prompt caching strategy and cache diagnostics",
+          "body": "**Place immutable content—tool definitions, system instructions, and shared reference corpus—at the start of the prefix before dynamic per-request variables.**\n\nAnthropic prompt caching matches an exact byte-for-byte prefix up to each `cache_control: {\"type\": \"ephemeral\"}` breakpoint (and supports automatic/explicit breakpoints up to the platform limit). Cache writes cost slightly more than standard input tokens, while cache reads deliver major savings (~90% reduction on cached input tokens) and lower latency.\n\nDiagnose caching with two usage fields:\n- **Healthy cache**: high `cache_read_input_tokens`, low `cache_creation_input_tokens` after warm-up.\n- **Broken cache**: `cache_creation_input_tokens` fires on nearly every call while `cache_read_input_tokens` stays near zero. Common culprits include injecting `datetime.now()`, user IDs, or non-deterministically sorted tool/JSON keys ahead of the breakpoint, or letting cache TTL (default 5 minutes, with 1-hour options where needed) expire between sparse calls."
+        },
+        {
+          "h": "Batch economics and per-tenant budget enforcement",
+          "body": "**Offload latency-tolerant bulk jobs to the Message Batches API for 50% savings, and enforce per-tenant quotas synchronously at the API gateway.**\n\nBatch processing fits nightly document scoring, offline evaluation sweeps, and catalog enrichment where a 24-hour completion window is acceptable. Keep synchronous SLAs and interactive tool-use loops on real-time endpoints.\n\nFor multi-tenant SaaS fleets, prevent noisy-neighbor spend spikes with three controls:\n1. **Hard per-request caps**: `max_tokens` and max agent turns per session.\n2. **Sliding-window tenant budgets**: track token/dollar spend per `tenant_id` in Redis or your gateway; throttle, downgrade tier, or return a clear quota error when a tenant breaches soft/hard thresholds.\n3. **Separate API keys or workspaces / gateway attribution tags** so chargeback and anomaly detection map cleanly to each customer."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Enabling prompt caching always reduces input token spend regardless of prompt structure.",
+          "fact": "If dynamic data sits before the cache breakpoint or traffic arrives slower than the cache TTL, every request pays a cache-write surcharge with zero cache reads, increasing total cost."
+        },
+        {
+          "myth": "A model cascade always doubles latency for users.",
+          "fact": "Only the escalated fraction (often 10–25%) incurs a second call, and Haiku's fast first-tier execution keeps median latency low while saving substantial budget overall."
+        },
+        {
+          "myth": "Setting `max_tokens` low is the safest way to enforce per-tenant cost limits.",
+          "fact": "Artificially small `max_tokens` causes mid-JSON or mid-answer truncation; tenant cost enforcement belongs in gateway spend quotas, loop turn caps, and model tier selection."
+        }
+      ],
+      "scenario": {
+        "title": "The $48,000 cache-miss weekend",
+        "story": "A legal-tech SaaS platform rolled out a contract-review assistant using `claude-sonnet-4-6` with a 14,000-token playbook and 12 MCP tool schemas marked for prompt caching. Leadership expected a 75% input-cost reduction. Instead, Monday's cost dashboard showed input spend had risen 22% over the uncached baseline.\n\nWhen the platform engineer inspected `usage` telemetry in OpenTelemetry, `cache_creation_input_tokens` averaged 14,200 on every single request while `cache_read_input_tokens` was zero. Tracing the prompt builder revealed two bugs: the system prompt started with `\"Current UTC date: {iso_timestamp}\"` at line 2, and the MCP registry serialized tools from an unsorted Python `set`, scrambling tool order on every worker restart. Moving the timestamp into the final user message and sorting tool schemas deterministically restored a 91% cache-hit ratio within an hour—and adding a Haiku pre-router for simple clause lookups cut weekly fleet spend by another 38%."
+      },
+      "example": {
+        "title": "Cache-safe prefix ordering, cascade routing, and cache telemetry logging",
+        "lang": "python",
+        "code": "import json\nimport anthropic\n\nclient = anthropic.Anthropic()\n\nSTATIC_PLAYBOOK = \"You are a contract triage engine. Classify clauses strictly by policy...\"\n\ndef call_with_cascade(tenant_id: str, doc_text: str, timestamp: str, budget_ok: bool) -> dict:\n    if not budget_ok:\n        raise RuntimeError(f\"Tenant {tenant_id} exceeded hourly token budget\")\n\n    # Static prefix first with cache_control; volatile timestamp goes in user turn\n    system_blocks = [\n        {\"type\": \"text\", \"text\": STATIC_PLAYBOOK, \"cache_control\": {\"type\": \"ephemeral\"}}\n    ]\n    user_msg = f\"Request time: {timestamp}\\nDocument:\\n{doc_text}\"\n\n    # Tier 1: fast/cheap Haiku attempt\n    resp = client.messages.create(\n        model=\"claude-haiku-4-5\",\n        max_tokens=512,\n        system=system_blocks,\n        messages=[{\"role\": \"user\", \"content\": user_msg}],\n    )\n    u = resp.usage\n    hit_ratio = u.cache_read_input_tokens / max(1, u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens)\n    print(f\"tenant={tenant_id} tier=haiku cache_read={u.cache_read_input_tokens} cache_write={u.cache_creation_input_tokens} hit={hit_ratio:.2f}\")\n\n    raw = resp.content[0].text\n    try:\n        parsed = json.loads(raw)\n        if parsed.get(\"needs_deep_review\") is False:\n            return parsed\n    except json.JSONDecodeError:\n        pass\n\n    # Escalate only complex or invalid cases to Sonnet\n    esc = client.messages.create(\n        model=\"claude-sonnet-4-6\",\n        max_tokens=1024,\n        system=system_blocks,\n        messages=[{\"role\": \"user\", \"content\": user_msg}],\n    )\n    return json.loads(esc.content[0].text)",
+        "variants": {
+          "csharp": "using System.Text.Json;\nusing Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\nconst string StaticPlaybook = \"You are a contract triage engine. Classify clauses strictly by policy...\";\n\nasync Task<JsonDocument> CallWithCascade(string tenantId, string docText, string timestamp, bool budgetOk)\n{\n    if (!budgetOk)\n        throw new InvalidOperationException($\"Tenant {tenantId} exceeded hourly token budget\");\n\n    var systemBlocks = new List<TextBlockParam>\n    {\n        new() { Text = StaticPlaybook, CacheControl = new CacheControlEphemeral() }\n    };\n    string userMsg = $\"Request time: {timestamp}\\nDocument:\\n{docText}\";\n\n    var resp = await client.Messages.Create(new MessageCreateParams\n    {\n        Model = \"claude-haiku-4-5\",\n        MaxTokens = 512,\n        System = systemBlocks,\n        Messages = [new() { Role = Role.User, Content = userMsg }],\n    });\n\n    long totalIn = resp.Usage.InputTokens + (resp.Usage.CacheReadInputTokens ?? 0) + (resp.Usage.CacheCreationInputTokens ?? 0);\n    double hitRatio = (double)(resp.Usage.CacheReadInputTokens ?? 0) / Math.Max(1, totalIn);\n    Console.WriteLine($\"tenant={tenantId} tier=haiku cache_read={resp.Usage.CacheReadInputTokens} cache_write={resp.Usage.CacheCreationInputTokens} hit={hitRatio:F2}\");\n\n    try\n    {\n        var parsed = JsonDocument.Parse(resp.Content[0].Text);\n        if (parsed.RootElement.TryGetProperty(\"needs_deep_review\", out var flag) && !flag.GetBoolean())\n            return parsed;\n    }\n    catch (JsonException) { }\n\n    var esc = await client.Messages.Create(new MessageCreateParams\n    {\n        Model = \"claude-sonnet-4-6\",\n        MaxTokens = 1024,\n        System = systemBlocks,\n        Messages = [new() { Role = Role.User, Content = userMsg }],\n    });\n    return JsonDocument.Parse(esc.Content[0].Text);\n}",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\n\nconst client = new Anthropic();\nconst STATIC_PLAYBOOK = \"You are a contract triage engine. Classify clauses strictly by policy...\";\n\nasync function callWithCascade(tenantId: string, docText: string, timestamp: string, budgetOk: boolean) {\n  if (!budgetOk) {\n    throw new Error(`Tenant ${tenantId} exceeded hourly token budget`);\n  }\n\n  const systemBlocks: Anthropic.TextBlockParam[] = [\n    { type: \"text\", text: STATIC_PLAYBOOK, cache_control: { type: \"ephemeral\" } },\n  ];\n  const userMsg = `Request time: ${timestamp}\\nDocument:\\n${docText}`;\n\n  const resp = await client.messages.create({\n    model: \"claude-haiku-4-5\",\n    max_tokens: 512,\n    system: systemBlocks,\n    messages: [{ role: \"user\", content: userMsg }],\n  });\n\n  const u = resp.usage;\n  const totalIn = u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);\n  const hitRatio = (u.cache_read_input_tokens ?? 0) / Math.max(1, totalIn);\n  console.log(`tenant=${tenantId} tier=haiku cache_read=${u.cache_read_input_tokens} cache_write=${u.cache_creation_input_tokens} hit=${hitRatio.toFixed(2)}`);\n\n  if (resp.content[0].type === \"text\") {\n    try {\n      const parsed = JSON.parse(resp.content[0].text);\n      if (parsed.needs_deep_review === false) return parsed;\n    } catch {\n      // Fall through to Sonnet escalation\n    }\n  }\n\n  const esc = await client.messages.create({\n    model: \"claude-sonnet-4-6\",\n    max_tokens: 1024,\n    system: systemBlocks,\n    messages: [{ role: \"user\", content: userMsg }],\n  });\n  return JSON.parse(esc.content[0].type === \"text\" ? esc.content[0].text : \"{}\");\n}"
+        },
+        "notes": [
+          "The static policy text sits in `system` with `cache_control: ephemeral` while the volatile `timestamp` stays in the trailing user message.",
+          "Logging `cache_read_input_tokens` vs. `cache_creation_input_tokens` immediately exposes prefix-invalidation bugs.",
+          "Only requests that fail JSON validation or signal `needs_deep_review` escalate from Haiku to Sonnet."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Tenant Enterprise SaaS Copilot",
+          "title": "Diagnosing a sudden cache-write cost surge",
+          "context": "An enterprise analytics agent sends a 16,000-token prompt (tools + schema glossary + system instructions) with `cache_control: {\"type\": \"ephemeral\"}` on the last system block. Traffic is steady at 40 requests/minute, yet telemetry shows `cache_creation_input_tokens = 16,100` and `cache_read_input_tokens = 0` on 95% of requests.",
+          "question": "Which change is most likely to restore cache hits?",
+          "options": [
+            {
+              "text": "Switch the traffic from real-time Messages to the Message Batches API while keeping the exact same prompt builder.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Submits prompts with same dynamic prefix to Batches API"
+                },
+                {
+                  "who": "system",
+                  "text": "Batch jobs experience asynchronous scheduling and prefix still misses cache"
+                },
+                {
+                  "who": "system",
+                  "text": "Interactive copilot SLA breaks and cache hit ratio stays 0%"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Breaks interactive SLA without fixing prefix.",
+              "why": "The Batches API does not cure prefix invalidation and violates real-time latency for an interactive copilot."
+            },
+            {
+              "text": "Inspect the prefix ahead of `cache_control` for per-request values (session IDs, timestamps, unsorted tool keys) and move them after the breakpoint.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Finds `session_id` and `now()` at top of system block; moves them to user turn"
+                },
+                {
+                  "who": "app",
+                  "text": "Sorts tool definitions deterministically before serialization"
+                },
+                {
+                  "who": "claude",
+                  "text": "Request 1 writes cache; requests 2..N report 16,000 `cache_read_input_tokens`"
+                },
+                {
+                  "who": "system",
+                  "text": "Input token cost drops ~85% across the steady 40 req/min fleet"
+                }
+              ],
+              "result": "good",
+              "verdict": "Fixes exact-prefix matching for prompt caching.",
+              "why": "Steady 40 req/min traffic keeps a 5-minute TTL warm, so 0% cache reads proves the prefix bytes are changing before the breakpoint."
+            },
+            {
+              "text": "Add `cache_control` to every individual user turn and tool result without inspecting the system block.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Attaches extra cache breakpoints to trailing user messages"
+                },
+                {
+                  "who": "claude",
+                  "text": "Leading system prefix still changes per request, invalidating all downstream breakpoints"
+                },
+                {
+                  "who": "system",
+                  "text": "Cache writes remain near 100%"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Trailing breakpoints cannot rescue a changing prefix.",
+              "why": "Prompt caching validates prefixes sequentially from the start; any mutation early in the prompt invalidates everything after it."
+            },
+            {
+              "text": "Downgrade the entire fleet from Sonnet to Haiku and remove `cache_control` permanently.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Removes caching and forces complex analytics queries onto Haiku"
+                },
+                {
+                  "who": "claude",
+                  "text": "Complex SQL synthesis accuracy drops on multi-join queries"
+                },
+                {
+                  "who": "system",
+                  "text": "Quality regression forces rollback"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Sacrifices quality instead of fixing caching.",
+              "why": "Fixing the broken cache prefix preserves Sonnet quality while cutting ~90% off cached input token cost."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "High cache writes paired with zero cache reads under steady traffic always points to a volatile byte mutation ahead of the cache breakpoint."
+        },
+        {
+          "scenario": "Nightly Compliance Document Classification Fleet",
+          "title": "Balancing SLA, model tiering, and batch economics",
+          "context": "A compliance team must classify 400,000 archival PDFs every night between 22:00 and 06:00 (8-hour window). Currently, all 400k documents run sequentially against `claude-opus-4-6` on real-time Messages, costing $18,000/month and occasionally missing the 06:00 cutoff. Evaluation data shows Haiku matches Opus on 84% of clean documents, while scanned/handwritten 16% need Sonnet.",
+          "question": "Which cost architecture best meets the 06:00 deadline at minimal cost without losing accuracy?",
+          "options": [
+            {
+              "text": "Keep all 400k documents on real-time Opus and double concurrency until rate limits are hit.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Doubles real-time Opus concurrency"
+                },
+                {
+                  "who": "system",
+                  "text": "Hits org TPM rate limits with 429 retries; monthly bill remains ~$18,000+"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Expensive and collides with real-time TPM limits.",
+              "why": "Real-time Opus ignores both the 50% batch discount and the fact that 84% of items need only Haiku."
+            },
+            {
+              "text": "Run all 400k documents on real-time Haiku and accept the 16% error rate on scanned documents.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Routes 100% of PDFs to Haiku"
+                },
+                {
+                  "who": "claude",
+                  "text": "Scanned/handwritten docs misclassify at high rate"
+                },
+                {
+                  "who": "system",
+                  "text": "Compliance accuracy SLO fails"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Breaks compliance quality on hard documents.",
+              "why": "Skipping escalation on the 16% hard cohort violates accuracy requirements when metadata or first-pass checks can route them to Sonnet."
+            },
+            {
+              "text": "Route clean text-layer PDFs (84%) to Haiku and OCR/low-quality scans (16%) to Sonnet via the Message Batches API submitted in early-evening chunks.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Pre-screens PDF text layer quality deterministically; submits Haiku and Sonnet batch jobs at 22:00"
+                },
+                {
+                  "who": "system",
+                  "text": "Batches API processes workloads asynchronously at 50% discount"
+                },
+                {
+                  "who": "app",
+                  "text": "Monitors batch status; falls back to real-time only for stragglers near 05:00"
+                },
+                {
+                  "who": "system",
+                  "text": "All 400k docs complete before 06:00 at >85% lower cost with full accuracy"
+                }
+              ],
+              "result": "good",
+              "verdict": "Combines model routing, batch discount, and SLA guard.",
+              "why": "Deterministic routing avoids Opus overkill, Batches API cuts token prices by 50% for an overnight window, and a pre-deadline real-time fallback protects the 06:00 cutoff."
+            },
+            {
+              "text": "Wait until 04:00 to submit a single Batches API job for all 400k Opus requests.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Submits 400k Opus batch at 04:00"
+                },
+                {
+                  "who": "system",
+                  "text": "Batches API has up to 24-hour SLA; job is still running at 06:00"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Violates batch SLA window math.",
+              "why": "Submitting 2 hours before a hard deadline ignores the Batches API's up-to-24-hour processing window."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Combine deterministic tier routing with the Message Batches API for overnight workloads—and submit early enough (with a real-time straggler plan) to respect batch completion variance."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Which telemetry pattern proves your prompt cache prefix is being invalidated on every call?",
+          "a": "`cache_creation_input_tokens` stays roughly equal to your full prefix size on every request while `cache_read_input_tokens` remains near zero."
+        },
+        {
+          "q": "When should you choose a model cascade over static upfront routing?",
+          "a": "Choose a cascade when request difficulty cannot be reliably predicted from metadata alone, so a cheap model attempts the task first and deterministic verification triggers escalation only on failures."
+        },
+        {
+          "q": "What are the two key constraints before moving a workload to the Message Batches API for the 50% discount?",
+          "a": "The workload must tolerate an asynchronous up-to-24-hour turnaround window, and each item must not require interactive multi-turn tool execution mid-request."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A SaaS platform notices one enterprise customer triggered an infinite agent retry loop overnight, consuming 60% of the organization's shared Anthropic monthly spend cap and throttling other tenants. Which control best prevents recurrence?",
+          "options": [
+            "Enforce per-tenant token/dollar quotas and max-turn limits in the application gateway, plus isolated per-tenant rate buckets.",
+            "Lower `max_tokens` from 4096 to 512 across all tenants.",
+            "Enable an email billing alert at 90% of the monthly org budget.",
+            "Move the interactive customer chat agent to the Message Batches API."
+          ],
+          "answer": 0,
+          "why": "Gateway-level per-tenant budgets and per-session turn caps isolate noisy neighbors immediately; low `max_tokens` breaks valid answers, billing alerts react too late, and Batches breaks interactive chat."
+        },
+        {
+          "q": "Your cost model shows output tokens represent 65% of monthly spend on a summarization service using `claude-opus-4-6`. Evaluation proves `claude-sonnet-4-6` matches Opus quality on 92% of documents, while 8% of complex multi-table filings still need Opus. Which strategy cuts cost most effectively without degrading quality?",
+          "options": [
+            "Cache the output tokens from Opus so future summaries are free.",
+            "Increase the cache TTL from 5 minutes to 1 hour.",
+            "Route standard documents to Sonnet (or Haiku/Sonnet cascade) and reserve Opus for filings flagged by structural complexity or verification failure.",
+            "Disable streaming on Opus responses."
+          ],
+          "answer": 2,
+          "why": "Output tokens are not cached across distinct documents; routing 92% of traffic off Opus directly slashes output token rates while preserving Opus for the hard 8%."
+        },
+        {
+          "q": "An engineering team optimizes a system prompt by injecting `user_tier` and `request_uuid` at the top of the `system` string, followed by 10,000 tokens of API docs marked with `cache_control: ephemeral`. What happens in production?",
+          "options": [
+            "Anthropic caches the 10,000-token API docs automatically because they are tagged.",
+            "Every unique `request_uuid` mutates the prefix byte-stream before the cache breakpoint, causing 100% cache misses and higher cost from write premiums.",
+            "Only the first 100 tokens fail to cache; the remaining 9,900 tokens still hit.",
+            "Cache hits succeed as long as `temperature` is set to 0."
+          ],
+          "answer": 1,
+          "why": "Prompt caching performs exact prefix matching from byte 0; any dynamic value placed ahead of `cache_control` invalidates the entire prefix."
+        },
+        {
+          "q": "Which workload is the strongest candidate for the Message Batches API?",
+          "options": [
+            "An IDE autocomplete assistant with a 400ms p95 latency target.",
+            "A live coding agent running 15 turns of Bash and file edits interactively.",
+            "A synchronous pre-checkout fraud check blocking payment authorization.",
+            "A nightly regression sweep scoring 50,000 historical support transcripts against a rubric."
+          ],
+          "answer": 3,
+          "why": "Nightly offline evaluation sweeps tolerate a 24-hour window and execute single-request scoring, capturing the 50% batch discount without harming any interactive SLA."
+        }
+      ]
+    }
+  },
+  {
+    "id": "6.2",
+    "domain": 6,
+    "title": "Latency Engineering",
+    "summary": "Meeting strict production latency SLOs requires separating perceived responsiveness (Time-to-First-Token, TTFT) from end-to-end completion time (total latency). You must diagnose which stage dominates your latency budget—prefix processing, thinking/effort budget, sequential tool round-trips, or output generation—and apply streaming, parallel tool execution, cache checkpointing, and effort-level tuning.",
+    "keyPoints": [
+      "Distinguish **TTFT (Time-to-First-Token)**—driven by queue wait, input token prefill, cache hits, and thinking pre-output—from **total latency**—driven by output token count, model throughput, and sequential network/tool round-trips.",
+      "Use **streaming (`stream=True`)** to slash perceived user latency on UIs and voice/chat interfaces, recognizing that streaming improves TTFT/perceived speed rather than total server-side compute time.",
+      "Enable **parallel tool execution**: prompt and design independent read-only tools so Claude emits multiple `tool_use` blocks in one assistant turn, and execute them concurrently with `asyncio.gather` / `Promise.all` / `Task.WhenAll`.",
+      "Use **prompt cache checkpointing** in long multi-turn agent loops so each subsequent turn re-reads prior conversation/tool history from cache instead of re-prefilling tens of thousands of tokens.",
+      "Tune **effort level / adaptive or extended thinking budgets**: lowering effort or disabling unnecessary extended thinking on straightforward tasks dramatically reduces both TTFT (no hidden thinking delay before first visible text) and total latency."
+    ],
+    "traps": [
+      {
+        "wrong": "Turn on `stream=True` to fix a strict 2.0-second backend JSON-pipeline timeout.",
+        "why": "Streaming reduces TTFT for progressive display, but a downstream parser waiting for the complete JSON payload still waits for total completion latency."
+      },
+      {
+        "wrong": "Execute five independent `tool_use` blocks returned in a single assistant message inside a sequential `for` loop.",
+        "why": "Running independent tools sequentially turns parallel model output into a serial waterfall of tool I/O latency."
+      },
+      {
+        "wrong": "Keep `effort=\"high\"` (or large thinking budgets) enabled on a real-time autocomplete or simple routing endpoint.",
+        "why": "Extended internal reasoning runs before visible output tokens appear, inflating both TTFT and total generation latency for trivial decisions."
+      },
+      {
+        "wrong": "Leave prompt caching off in a 15-turn coding agent because system prompt is only 1,500 tokens.",
+        "why": "By turn 12, the growing conversation and tool-result history reaches 30k–60k tokens; incremental cache checkpointing on conversation turns cuts prefill latency on every step."
+      }
+    ],
+    "rule": "Optimize TTFT with streaming, cache hits, and low effort on simple paths; optimize total latency with parallel tool execution, concise output schemas, and right-sized model tiers.",
+    "scenarios": [
+      "Real-Time Customer Voice & Chat Assistant",
+      "Multi-Source Research & Enrichment Pipeline",
+      "Interactive IDE Code-Assist Service"
+    ],
+    "examTip": "Read the latency metric carefully: if users complain the UI freezes before text starts, fix TTFT (streaming, cache hits, lower thinking/effort); if total workflow duration misses a backend SLA, eliminate sequential round-trips (parallel tool calls, fewer turns, smaller model/output).",
+    "study": {
+      "plain": "Users experience latency in two very different ways: how long they stare at a blank spinner before the first word arrives (TTFT), and how long the entire job takes to finish (total latency). You can make a UI feel snappy with streaming while still taking 10 seconds to finish—or fail a 3-second API SLA because an agent ran six database lookups one turn at a time instead of all at once.",
+      "analogy": "TTFT is how fast a waiter acknowledges your table and brings water; total latency is when the full meal lands. Streaming brings the water immediately, cache checkpointing keeps the kitchen from re-reading the whole menu on every course, and parallel tool calls cook all four side dishes on separate burners instead of one skillet.",
+      "diagram": {
+        "type": "flow",
+        "title": "Anatomy of End-to-End Agent Turn Latency",
+        "steps": [
+          {
+            "label": "1. Queue + Prefill",
+            "note": "Cut via cache hits & compact context",
+            "kind": "system"
+          },
+          {
+            "label": "2. Reasoning / Effort",
+            "note": "Cut via effort tuning on simple tasks",
+            "kind": "claude"
+          },
+          {
+            "label": "3. First Token (TTFT)",
+            "note": "Streamed immediately to UI",
+            "kind": "claude"
+          },
+          {
+            "label": "4. Parallel Tool Batch",
+            "note": "Multiple tool_use blocks run concurrently",
+            "kind": "tool"
+          },
+          {
+            "label": "5. Final Synthesis",
+            "note": "Concise structured output finishes total latency",
+            "kind": "app"
+          }
+        ],
+        "loop": {
+          "from": 3,
+          "to": 0,
+          "label": "Cache checkpoint conversation history each turn"
+        }
+      },
+      "sections": [
+        {
+          "h": "TTFT vs. total latency profiling",
+          "body": "**Instrument TTFT, inter-token output duration, and tool execution duration separately so you optimize the actual bottleneck.**\n\nTotal end-to-end latency equals `TTFT + token_generation_time + sum(tool_round_trip_times)`. A slow **TTFT** (high p95 time to first byte) points to large uncached input prefills, high thinking/effort budgets delaying visible tokens, or upstream queueing.\n\nA fast TTFT paired with slow **total latency** points to excessive output verbosity, a heavy model tier generating long prose, or multiple sequential agent turns. Never optimize blindly—profile spans per turn in your distributed trace first."
+        },
+        {
+          "h": "Streaming and cache checkpointing",
+          "body": "**Pair SSE streaming with moving cache checkpoints across multi-turn agent loops to cut both perceived wait and prefill time.**\n\nEnabling `stream=True` delivers text deltas to the client as soon as the first visible token is generated, turning a 5-second blank wait into a sub-second response start. Keep in mind that streaming does not speed up backend batch steps that must wait for complete JSON.\n\nIn multi-turn agents, place a `cache_control` breakpoint on the latest stable turn (cache checkpointing) as history grows. Because turn `N` shares 95%+ of its prefix with turn `N-1`, reading from cache avoids re-prefilling tens of thousands of prior tool outputs, slashing per-turn TTFT."
+        },
+        {
+          "h": "Parallel tool execution and turn reduction",
+          "body": "**Eliminate unnecessary agent turns by batching independent `tool_use` calls concurrently in a single turn.**\n\nWhen an agent needs account profile, recent orders, and shipping status, executing three sequential turns pays 3x full LLM prefill + decode latency plus 3x network round-trips. Instead:\n- **Prompt and allow parallel tool calls** (`disable_parallel_tool_use` left off) so Claude emits all three `tool_use` blocks in one assistant message.\n- **Dispatch concurrently in the harness** (`asyncio.gather` in Python, `Promise.all` in TypeScript, `Task.WhenAll` in C#), then append all three `tool_result` blocks in one user message.\n\nCutting a 5-turn waterfall down to 2 turns routinely reduces total latency by 50–65%."
+        },
+        {
+          "h": "Effort-level tuning and model tier trade-offs",
+          "body": "**Dial down effort levels and thinking budgets on latency-sensitive or routine paths while reserving deep reasoning for hard analytical steps.**\n\nHigher effort levels and large extended thinking budgets generate internal reasoning tokens before emitting the final answer or tool call—meaning users wait longer for both TTFT and total completion. Measure quality vs. p95 latency across effort tiers (`low`, `medium`, `high` or explicit thinking token caps) on your golden eval set.\n\nFor latency-critical steps like intent routing or short structured extraction, pair `claude-haiku-4-5` with minimal/disabled thinking and concise output schemas; reserve higher effort or Sonnet/Opus only for complex synthesis or debugging."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Streaming reduces total token generation time on the server.",
+          "fact": "Streaming starts delivering bytes earlier (improving TTFT and perceived UX), but total server generation time for the same token count remains essentially identical."
+        },
+        {
+          "myth": "Parallel tool execution only requires prompting Claude to call multiple tools.",
+          "fact": "Even when Claude emits multiple `tool_use` blocks in one turn, your application harness must actually execute them concurrently (`gather` / `Promise.all` / `WhenAll`) instead of looping synchronously."
+        },
+        {
+          "myth": "Turning on maximum effort or extended thinking improves every task with negligible latency impact.",
+          "fact": "Internal reasoning tokens are generated before visible answer tokens and consume real decode time, hurting both TTFT and total latency on simple tasks."
+        }
+      ],
+      "scenario": {
+        "title": "Shaving 6.4 seconds off a customer resolution agent",
+        "story": "A fintech support chat widget had a 3.0-second p95 response SLO, but users waited an average of 8.2 seconds before seeing a single word. The team initially blamed `claude-sonnet-4-6` generation speed and considered abandoning tool use.\n\nDistributed traces told a completely different story. First, `effort` was set to `high` on every turn, adding 2.4 seconds of silent reasoning before the first tool call. Second, Claude called `get_account`, `list_recent_txns`, and `check_kyc_status` across three separate turns because the system prompt instructed it to \"verify step by step,\" and even when parallel calls occurred, the Python handler awaited them in a `for` loop. Third, conversation history grew to 22k tokens without turn-level cache checkpoints.\n\nBy switching simple triage turns to low effort, instructing independent lookups to run in one turn with `asyncio.gather`, adding incremental cache checkpoints on the last user message, and streaming the final answer, p95 TTFT dropped to 680 ms and total resolution latency fell to 1.8 seconds."
+      },
+      "example": {
+        "title": "Streaming + concurrent tool execution + cache checkpointing",
+        "lang": "python",
+        "code": "import asyncio\nimport anthropic\n\nclient = anthropic.AsyncAnthropic()\n\nasync def execute_tool(name: str, tool_input: dict) -> str:\n    await asyncio.sleep(0.05)  # Simulated async I/O\n    return f\"{name} ok for {tool_input}\"\n\nasync def run_fast_turn(messages: list[dict], tools: list[dict]):\n    # Cache checkpoint on the latest historical user turn to speed up multi-turn prefill\n    if len(messages) >= 2 and isinstance(messages[-1][\"content\"], list):\n        messages[-1][\"content\"][-1][\"cache_control\"] = {\"type\": \"ephemeral\"}\n\n    # Stream response for minimal TTFT\n    async with client.messages.stream(\n        model=\"claude-sonnet-4-6\",\n        max_tokens=1024,\n        thinking={\"type\": \"disabled\"},  # Skip reasoning delay on low-latency lookup turn\n        tools=tools,\n        messages=messages,\n    ) as stream:\n        async for text in stream.text_stream:\n            print(text, end=\"\", flush=True)\n        final_msg = await stream.get_final_message()\n\n    tool_blocks = [b for b in final_msg.content if b.type == \"tool_use\"]\n    if tool_blocks:\n        # Execute all requested tools concurrently rather than sequentially\n        results = await asyncio.gather(*[execute_tool(b.name, b.input) for b in tool_blocks])\n        return [\n            {\"type\": \"tool_result\", \"tool_use_id\": b.id, \"content\": res}\n            for b, res in zip(tool_blocks, results)\n        ]\n    return []",
+        "variants": {
+          "csharp": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nasync Task<string> ExecuteTool(string name, object input)\n{\n    await Task.Delay(50);\n    return $\"{name} ok\";\n}\n\nasync Task<List<ToolResultBlockParam>> RunFastTurn(List<MessageParam> messages, List<Tool> tools)\n{\n    var stream = client.Messages.CreateStreaming(new MessageCreateParams\n    {\n        Model = \"claude-sonnet-4-6\",\n        MaxTokens = 1024,\n        Tools = tools,\n        Messages = messages,\n    });\n\n    var toolUses = new List<ToolUseBlock>();\n    await foreach (var ev in stream)\n    {\n        if (ev is ContentBlockDeltaEvent delta && delta.Delta is TextDelta txt)\n            Console.Write(txt.Text);\n        if (ev is ContentBlockStopEvent stop && stop.ContentBlock is ToolUseBlock tb)\n            toolUses.Add(tb);\n    }\n\n    var tasks = toolUses.Select(async b => new ToolResultBlockParam\n    {\n        ToolUseId = b.Id,\n        Content = await ExecuteTool(b.Name, b.Input),\n    });\n    return (await Task.WhenAll(tasks)).ToList();\n}",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\n\nconst client = new Anthropic();\n\nasync function executeTool(name: string, input: unknown): Promise<string> {\n  await new Promise((r) => setTimeout(r, 50));\n  return `${name} ok for ${JSON.stringify(input)}`;\n}\n\nasync function runFastTurn(messages: Anthropic.MessageParam[], tools: Anthropic.Tool[]) {\n  const stream = client.messages.stream({\n    model: \"claude-sonnet-4-6\",\n    max_tokens: 1024,\n    thinking: { type: \"disabled\" },\n    tools,\n    messages,\n  });\n\n  stream.on(\"text\", (delta) => process.stdout.write(delta));\n  const finalMsg = await stream.finalMessage();\n\n  const toolBlocks = finalMsg.content.filter((b): b is Anthropic.ToolUseBlock => b.type === \"tool_use\");\n  if (toolBlocks.length > 0) {\n    const results = await Promise.all(toolBlocks.map((b) => executeTool(b.name, b.input)));\n    return toolBlocks.map((b, i) => ({\n      type: \"tool_result\" as const,\n      tool_use_id: b.id,\n      content: results[i],\n    }));\n  }\n  return [];\n}"
+        },
+        "notes": [
+          "SSE streaming delivers text tokens immediately to reduce TTFT on interactive UIs.",
+          "`asyncio.gather` / `Promise.all` / `Task.WhenAll` runs all `tool_use` blocks from a turn concurrently.",
+          "Disabling or capping thinking on straightforward lookup turns removes hidden pre-output reasoning latency."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Source Research & Enrichment Pipeline",
+          "title": "Breaking a sequential tool-call waterfall",
+          "context": "A B2B lead-enrichment backend takes 7.5 seconds p95 against a 3.0-second SLA. Traces show Claude calls `lookup_company`, waits for the result, then calls `fetch_sec_filing`, waits, then calls `check_sanctions`, and finally synthesizes a JSON object. Each external API takes ~1.2 seconds.",
+          "question": "Which optimization hits the 3.0-second total latency target while preserving all three data sources?",
+          "options": [
+            {
+              "text": "Enable SSE streaming on the final Messages call while keeping the three sequential tool turns.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Turns on `stream=True` for existing 4-turn loop"
+                },
+                {
+                  "who": "claude",
+                  "text": "Still waits 3 x 1.2s + 3 model turns before synthesis begins"
+                },
+                {
+                  "who": "system",
+                  "text": "Total JSON completion remains ~7.2s, breaching 3.0s backend SLA"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Streaming cannot remove serial tool round-trips.",
+              "why": "A backend pipeline waiting for a full JSON response still waits for all sequential turns and API calls to finish."
+            },
+            {
+              "text": "Increase `max_tokens` from 1,024 to 8,192 so the model has more headroom.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Raises `max_tokens` to 8,192"
+                },
+                {
+                  "who": "claude",
+                  "text": "Continues running 4 sequential turns"
+                },
+                {
+                  "who": "system",
+                  "text": "Latency stays unchanged at 7.5s"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Output cap does not govern round-trip latency.",
+              "why": "The bottleneck is sequential tool round-trips, not output token truncation."
+            },
+            {
+              "text": "Instruct Claude to emit all three independent `tool_use` calls in Turn 1, execute them concurrently (`asyncio.gather` / `Promise.all`), and return all three `tool_result` blocks together.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Turn 1 emits `lookup_company`, `fetch_sec_filing`, and `check_sanctions` together"
+                },
+                {
+                  "who": "app",
+                  "text": "Executes all 3 APIs concurrently (~1.2s total instead of 3.6s)"
+                },
+                {
+                  "who": "claude",
+                  "text": "Turn 2 synthesizes final JSON immediately"
+                },
+                {
+                  "who": "system",
+                  "text": "Total latency drops from 7.5s to ~2.4s, meeting the 3.0s SLA"
+                }
+              ],
+              "result": "good",
+              "verdict": "Eliminates 2 extra LLM turns and serial API waits.",
+              "why": "Parallelizing independent tools collapses both external I/O wait (3x -> 1x) and LLM round-trips (4 turns -> 2 turns)."
+            },
+            {
+              "text": "Enable `effort=\"high\"` so Claude plans the lookups more thoroughly before calling tools.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Spends extra seconds thinking on each turn"
+                },
+                {
+                  "who": "system",
+                  "text": "Total latency worsens to >9.5s"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Higher effort adds reasoning delay.",
+              "why": "Adding extra internal thinking tokens increases latency without parallelizing tool execution."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "When independent data lookups run across consecutive turns, emitting and executing tool calls in parallel cuts both tool I/O wait and redundant LLM round-trips."
+        },
+        {
+          "scenario": "Interactive IDE Code-Assist Service",
+          "title": "Fixing slow Time-to-First-Token in an interactive coding sidebar",
+          "context": "Developers using an internal IDE coding sidebar complain that the chat box stays blank for 4.8 seconds before any answer starts appearing, even on quick syntax questions. Telemetry shows the system sends a 28k-token workspace context without cache checkpoints, uses `stream=False`, and sets high thinking budget for every query.",
+          "question": "Which combination directly improves TTFT so text begins streaming under 1 second on routine queries?",
+          "options": [
+            {
+              "text": "Move the workload to the Message Batches API to offload GPU queues.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Submits IDE question to Batches API"
+                },
+                {
+                  "who": "system",
+                  "text": "IDE waits minutes/hours for asynchronous batch completion"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Batches API is not for real-time IDE UIs.",
+              "why": "Asynchronous batch queues trade low latency for 50% cost savings and break interactive IDE responsiveness."
+            },
+            {
+              "text": "Keep `stream=False` and high thinking budget, and just switch to a smaller `max_tokens` limit.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Waits for full thinking + full response before sending HTTP payload"
+                },
+                {
+                  "who": "system",
+                  "text": "Blank UI wait remains >4 seconds"
+                }
+              ],
+              "result": "bad",
+              "verdict": "UI still blocks until entire generation finishes.",
+              "why": "Without streaming, the client receives zero bytes until completion; high thinking also delays first visible output."
+            },
+            {
+              "text": "Add a second independent Claude review pass before returning any tokens to the IDE.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Runs generator + reviewer serially before responding"
+                },
+                {
+                  "who": "system",
+                  "text": "TTFT doubles to >9 seconds"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Doubles wait time before any output appears.",
+              "why": "Adding a blocking second pass destroys interactive TTFT."
+            },
+            {
+              "text": "Enable `stream=True`, place cache checkpoints on the 28k workspace prefix, and lower effort/thinking budget on routine queries.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Cache hit skips 28k-token prefill work"
+                },
+                {
+                  "who": "claude",
+                  "text": "Low effort emits first visible token without multi-second thinking pause"
+                },
+                {
+                  "who": "app",
+                  "text": "SSE stream renders tokens immediately (<700ms TTFT)"
+                }
+              ],
+              "result": "good",
+              "verdict": "Addresses all three TTFT bottlenecks simultaneously.",
+              "why": "Cache checkpointing shrinks prefill time, lower effort removes silent pre-output reasoning on easy queries, and streaming displays the first token immediately."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "To drive TTFT below 1 second on interactive UIs, eliminate uncached prefill (cache checkpoints), remove unnecessary thinking delay (effort tuning), and stream tokens progressively."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why can two configurations have identical total latency but wildly different user-perceived responsiveness?",
+          "a": "A streaming configuration with a low TTFT renders text within hundreds of milliseconds, whereas a non-streaming or high-thinking call leaves the user staring at a blank screen until the full completion finishes."
+        },
+        {
+          "q": "How does prompt cache checkpointing improve latency in a 10-turn agent loop?",
+          "a": "Placing a cache breakpoint on the growing conversation prefix lets Anthropic reuse cached KV state from turn `N-1`, dramatically reducing prefill time on turn `N`."
+        },
+        {
+          "q": "What two conditions are required to capture latency savings from parallel tool calling?",
+          "a": "Claude must emit multiple independent `tool_use` blocks in a single assistant turn, and the application harness must execute those tools concurrently (`asyncio.gather`, `Promise.all`, `Task.WhenAll`)."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A backend enrichment service must return a complete, schema-validated JSON payload to a caller within 2.5 seconds p95. Current total latency is 4.2 seconds, with TTFT at 0.4s and generation taking 3.8s for a verbose explanation field. Which change best reduces total latency below 2.5s?",
+          "options": [
+            "Enable `stream=True` while keeping the same verbose explanation field.",
+            "Increase `effort` to `high` so Claude plans more concisely.",
+            "Remove the unnecessary prose explanation field from the tool schema (or shorten output targets) and evaluate `claude-haiku-4-5` for the structured extraction.",
+            "Add a 1-hour cache TTL."
+          ],
+          "answer": 2,
+          "why": "When TTFT is already 0.4s and a backend waits for full JSON, output generation time dominates total latency; cutting output tokens and using a faster tier directly lowers total duration."
+        },
+        {
+          "q": "During a multi-turn coding agent session, Turn 1 TTFT is 0.9s, but by Turn 14 TTFT climbs to 4.1s. Telemetry shows `input_tokens` growing by 3,000 tokens per turn with zero `cache_read_input_tokens` after Turn 1. What should you implement?",
+          "options": [
+            "Cache checkpointing: move a `cache_control` breakpoint forward onto the latest message/tool-result boundary each turn.",
+            "Switch from `stream=True` to `stream=False`.",
+            "Force `tool_choice: \"any\"` on every turn.",
+            "Run Turn 14 on the Message Batches API."
+          ],
+          "answer": 0,
+          "why": "Progressive cache checkpointing caches the accumulated conversation history so Turn 14 reuses Turn 13's prefill instead of reprocessing 40k+ uncached tokens."
+        },
+        {
+          "q": "An agent invokes `fetch_user_profile`, `fetch_open_invoices`, and `fetch_shipping_events` in a single assistant response. However, traces show total tool span duration equals the sum of all three API durations (900ms + 1,100ms + 800ms = 2,800ms). What is the most likely root cause?",
+          "options": [
+            "Prompt caching is disabled on the tool definitions.",
+            "Streaming is enabled on the Messages API request.",
+            "Claude's `max_tokens` is too low for parallel execution.",
+            "The harness is awaiting each tool call sequentially in a loop instead of executing them concurrently."
+          ],
+          "answer": 3,
+          "why": "When Claude emits all three `tool_use` blocks in one turn but execution time equals their sum, the application harness is executing them serially rather than concurrently."
+        },
+        {
+          "q": "Which statement accurately describes the trade-off of raising Claude's effort level / extended thinking budget in a customer-facing chat application?",
+          "options": [
+            "It always improves TTFT because thinking runs in parallel with output streaming.",
+            "It increases both TTFT and total latency because internal reasoning tokens are generated before visible answer tokens begin.",
+            "It eliminates the need for prompt caching.",
+            "It automatically enables parallel tool execution."
+          ],
+          "answer": 1,
+          "why": "Extended reasoning tokens execute prior to visible output, delaying TTFT and adding decode duration to total latency—so high effort should be reserved for tasks whose quality gain justifies the wait."
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,827 @@
+[
+  {
+    "id": "1.1",
+    "domain": 1,
+    "title": "Architecture and runtime selection",
+    "summary": "Choosing between a deterministic workflow and an autonomous agent determines your system's predictability, cost, and auditability. Once an architecture is chosen, you must also decide whether to run it in a self-hosted harness inside your own infrastructure or on Claude Managed Agents' sandboxed cloud runtime.",
+    "keyPoints": [
+      "Choose a **workflow** (chaining, routing, parallelization) when steps are known in advance, latency/cost bounds are tight, or auditability requires predictable execution paths.",
+      "Choose an **agent** when the path depends on intermediate discoveries, open-ended research, or dynamic recovery across variable tool sequences.",
+      "In multi-agent designs, use **hub-and-spoke** orchestration: a coordinator decomposes work, delegates to specialized subagents with scoped tools, and synthesizes results.",
+      "Choose a **self-hosted harness** (Messages API or Agent SDK on your own compute) when the agent needs direct private-VPC database access, custom OS binaries, or strict data-residency control.",
+      "Choose a **managed, sandboxed runtime** (Claude Managed Agents) when you want hosted session lifecycle, container isolation for untrusted code execution, and minimal orchestration ops.",
+      "Do not force every task into a multi-agent loop; a single structured Messages API call or fixed two-step workflow beats an agent whenever branching is unnecessary."
+    ],
+    "traps": [
+      {
+        "wrong": "Default to an autonomous multi-agent system for all production features to maximize flexibility.",
+        "why": "Open-ended agent loops add latency, non-determinism, and token spend; fixed, well-defined tasks belong in deterministic workflows."
+      },
+      {
+        "wrong": "Use a managed cloud sandbox when the agent must query an air-gapped internal database without an exposed bridge.",
+        "why": "A managed runtime executes outside your private VPC unless you expose secure connectivity; private network and residency constraints favor a self-hosted harness."
+      },
+      {
+        "wrong": "Deploy a self-hosted root-shell container to run arbitrary user-submitted Python scripts without isolation.",
+        "why": "Running untrusted code on shared self-hosted workers risks host compromise; a sandboxed runtime (or tightly isolated container sandbox) is required."
+      },
+      {
+        "wrong": "Let specialized subagents message each other peer-to-peer without a coordinator.",
+        "why": "Peer-to-peer handoffs scatter routing logic and error recovery, breaking centralized audit trails and coverage verification."
+      }
+    ],
+    "rule": "Predictable steps → workflow; open-ended branching → agent; private VPC/custom runtime → self-hosted; untrusted code/zero-ops isolation → managed sandbox.",
+    "scenarios": [
+      "Enterprise SaaS Integration",
+      "Autonomous Support & Operations Agent",
+      "High-Volume Document & Evaluation Pipeline"
+    ],
+    "examTip": "Read the binding constraints first: tight SLA + fixed steps points to a workflow, private internal network/residency points to self-hosted, and untrusted code execution or low ops overhead points to Claude Managed Agents.",
+    "study": {
+      "plain": "Before writing a single tool call, you have two architectural forks. First, decide whether your problem needs a fixed recipe (a workflow) or an adaptive problem-solver (an agent). Second, decide where that loop runs: on your own servers close to private systems, or inside Anthropic's managed, sandboxed runtime.",
+      "analogy": "A workflow is an assembly line where every station runs in order; an agent is a detective who follows clues wherever they lead. Self-hosting is building your own secure lab; a managed sandbox is renting a clean, fireproof test bay with safety gear already installed.",
+      "diagram": {
+        "type": "compare",
+        "title": "Workflow vs. Agentic Architecture",
+        "left": {
+          "title": "Deterministic Workflow",
+          "tone": "good",
+          "items": [
+            "Code controls step order (chain, route, parallel)",
+            "Predictable latency, cost, and audit trail",
+            "Best for invoice parsing, triage routing, fixed ETL",
+            "Lower failure surface; easy unit-level evals"
+          ]
+        },
+        "right": {
+          "title": "Autonomous Agent",
+          "tone": "neutral",
+          "items": [
+            "Model controls next tool and loop exit",
+            "Adapts to unexpected intermediate findings",
+            "Best for codebase debugging, open-ended research",
+            "Needs hooks, budgets, and trace-level monitoring"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "Workflow vs. agentic architecture",
+          "body": "**Use the simplest architecture that satisfies the branching requirements of the task.**\n\nA **workflow** keeps control flow in your application code: prompt chaining runs step A then step B, routing classifies an input and sends it to one of three handlers, and evaluator-optimizer loops check output against a rubric. Because code dictates the sequence, workflows deliver predictable token budgets, tight p95 latency, and straightforward compliance audits.\n\nAn **agentic architecture** hands control-flow decisions to Claude inside a `stop_reason`-driven loop. Claude inspects tool results and chooses which tool to invoke next—or whether to stop. Use an agent only when the number and order of steps cannot be known ahead of time, such as diagnosing a production incident across logs, metrics, and source files."
+        },
+        {
+          "h": "Orchestrator and subagent decomposition",
+          "body": "**Decompose complex agents along distinct responsibilities and context boundaries using a hub-and-spoke coordinator.**\n\nWhen a single agent accumulates dozens of tools and long search transcripts, tool-selection accuracy drops and context fills with noise. Splitting work into a **coordinator** and specialized **subagents** solves both problems:\n\n- **Single-responsibility subagents** receive only the 3–5 tools needed for their slice (e.g., billing lookup vs. codebase search).\n- **Isolated context windows** prevent verbose intermediate tool outputs from polluting the coordinator's reasoning.\n- **Centralized routing** through the coordinator guarantees one place for error handling, coverage checks, and audit logging."
+        },
+        {
+          "h": "Self-hosted harness vs. managed sandboxed runtime",
+          "body": "**Select your runtime based on network proximity, isolation needs, and operational ownership.**\n\nWith a **self-hosted harness** (Messages API loop or Agent SDK running in your own service), your code executes directly inside your VPC. That makes it ideal when tools call internal microservices, enforce custom compliance middleware, or require strict data-residency guarantees.\n\nWith **Claude Managed Agents**, Anthropic hosts the session state, execution loop, and isolated container sandbox. Choose a managed runtime when agents execute untrusted code, manipulate ephemeral workspaces, or need long-lived durable sessions without your team maintaining sandbox security and container fleets."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Agentic architectures always produce higher accuracy than workflows.",
+          "fact": "For structured, repeatable pipelines, a fixed workflow with targeted schemas often beats an agent on both accuracy and consistency because the model cannot wander off-script."
+        },
+        {
+          "myth": "Splitting a task into five subagents makes it faster automatically.",
+          "fact": "Sequential subagent hops add prompt overhead and serialization latency; multi-agent setups improve speed only when independent subagents run in parallel or when context isolation prevents thrashing."
+        },
+        {
+          "myth": "Claude Managed Agents and the Agent SDK are mutually exclusive concepts.",
+          "fact": "Both share agentic primitives (tools, sessions, sandboxing), but a self-hosted Agent SDK app runs on your compute while Managed Agents runs the harness in Anthropic's hosted sandboxed runtime."
+        }
+      ],
+      "scenario": {
+        "title": "Why the compliance team rejected an unbounded claims agent",
+        "story": "A fintech team built a single autonomous agent to process wire-transfer dispute forms. Every dispute always required the same four steps: extract form fields, check transaction ledger status, verify customer KYC tier, and generate a structured audit packet. Because the team wrapped those four fixed steps in an open-ended agent loop, the model occasionally skipped KYC checks on small amounts or re-queried the ledger three times, spiking latency and failing an internal audit.\n\nThe team refactored the pipeline into a deterministic workflow in Python: `extract_form` -> parallel `fetch_ledger` + `fetch_kyc` -> `draft_packet`. Latency dropped by 45%, token spend became predictable, and every audit log showed identical step ordering—reserving an autonomous Agent SDK subagent only for free-form fraud investigations where the path genuinely varies."
+      },
+      "example": {
+        "title": "Workflow routing vs. dynamic agent dispatch",
+        "lang": "python",
+        "code": "import anthropic\n\nclient = anthropic.Anthropic()\n\ndef classify_ticket(text: str) -> str:\n    # Deterministic Step 1: fixed classification call (workflow)\n    resp = client.messages.create(\n        model=\"claude-haiku-4-5\",\n        max_tokens=64,\n        system=\"Return only one word: PASSWORD_RESET or BILLING_DISPUTE.\",\n        messages=[{\"role\": \"user\", \"content\": text}],\n    )\n    return resp.content[0].text.strip()\n\ndef handle_ticket(text: str) -> str:\n    route = classify_ticket(text)\n    if route == \"PASSWORD_RESET\":\n        # Fixed deterministic handler — no agent loop needed\n        return trigger_password_reset_workflow(text)\n    # Open-ended investigation — escalate to self-hosted agent loop\n    return run_billing_agent_loop(text)",
+        "variants": {
+          "csharp": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nasync Task<string> ClassifyTicket(string text)\n{\n    var resp = await client.Messages.Create(new MessageCreateParams\n    {\n        Model = \"claude-haiku-4-5\",\n        MaxTokens = 64,\n        System = \"Return only one word: PASSWORD_RESET or BILLING_DISPUTE.\",\n        Messages = [new() { Role = Role.User, Content = text }],\n    });\n    return resp.Content[0].Text.Trim();\n}\n\nasync Task<string> HandleTicket(string text)\n{\n    var route = await ClassifyTicket(text);\n    if (route == \"PASSWORD_RESET\")\n        return TriggerPasswordResetWorkflow(text);\n    return await RunBillingAgentLoop(text);\n}",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\n\nconst client = new Anthropic();\n\nasync function classifyTicket(text: string): Promise<string> {\n  const resp = await client.messages.create({\n    model: \"claude-haiku-4-5\",\n    max_tokens: 64,\n    system: \"Return only one word: PASSWORD_RESET or BILLING_DISPUTE.\",\n    messages: [{ role: \"user\", content: text }],\n  });\n  return resp.content[0].type === \"text\" ? resp.content[0].text.trim() : \"\";\n}\n\nasync function handleTicket(text: string): Promise<string> {\n  const route = await classifyTicket(text);\n  if (route === \"PASSWORD_RESET\") {\n    return triggerPasswordResetWorkflow(text);\n  }\n  return runBillingAgentLoop(text);\n}"
+        },
+        "notes": [
+          "Routing first keeps simple, predictable requests out of an expensive multi-turn agent loop.",
+          "Fixed workflows (`PASSWORD_RESET`) run deterministically in code with strict auditability.",
+          "Only open-ended cases (`BILLING_DISPUTE`) enter a dynamic agent loop where tool order depends on findings."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Enterprise SaaS Integration",
+          "title": "Choosing the right architecture for tax document intake",
+          "context": "A SaaS accounting platform processes 20,000 uploaded W-2 PDFs each night. Every document goes through OCR/extraction, SSN format validation, employer-ID lookup, and database insertion. Compliance requires identical step ordering and predictable cost per document.",
+          "question": "Which architecture best fits these requirements?",
+          "options": [
+            {
+              "text": "Deploy a coordinator agent that spawns four autonomous subagents per PDF and lets them negotiate which checks to run.",
+              "trace": [
+                { "who": "app", "text": "Coordinator spawns 4 subagents per W-2 PDF" },
+                { "who": "claude", "text": "Subagents take 6–11 variable turns per document" },
+                { "who": "system", "text": "Nightly batch misses SLA and audit logs vary per file" }
+              ],
+              "result": "bad",
+              "verdict": "High cost and unpredictable step order.",
+              "why": "Every W-2 follows the exact same four steps. An autonomous multi-agent loop adds latency, token overhead, and non-deterministic ordering where none is needed."
+            },
+            {
+              "text": "Run an open-ended Claude Managed Agents sandbox for each PDF so the model writes custom Python parsers on the fly.",
+              "trace": [
+                { "who": "app", "text": "Spins up a sandboxed session per W-2" },
+                { "who": "claude", "text": "Writes slightly different parsing script each run" },
+                { "who": "system", "text": "Inconsistent field extraction and unnecessary container startup overhead" }
+              ],
+              "result": "bad",
+              "verdict": "Invents code at runtime for a fixed task.",
+              "why": "Generating ad-hoc parser scripts inside a sandbox violates repeatability and compliance predictability for a standardized pipeline."
+            },
+            {
+              "text": "Implement a deterministic workflow: structured extraction call, code-level SSN validation, deterministic employer lookup, and DB insert.",
+              "trace": [
+                { "who": "app", "text": "Sends W-2 to structured extraction Messages call" },
+                { "who": "claude", "text": "Returns validated JSON W-2 fields" },
+                { "who": "app", "text": "Code validates SSN regex, queries employer table, inserts row" },
+                { "who": "system", "text": "All 20,000 files finish on budget with uniform audit logs" }
+              ],
+              "result": "good",
+              "verdict": "Predictable ordering, lowest cost, and full auditability.",
+              "why": "Because the steps are fixed and known in advance, a code-orchestrated workflow delivers deterministic sequencing, tight cost control, and straightforward audit trails."
+            },
+            {
+              "text": "Put all 20,000 W-2 instructions in a single chat loop with 15 MCP tools and let Claude decide when to batch insert.",
+              "trace": [
+                { "who": "user", "text": "Process nightly W-2 batch" },
+                { "who": "claude", "text": "Context fills quickly; skips validation on later records" },
+                { "who": "system", "text": "Context exhaustion and partial database writes" }
+              ],
+              "result": "bad",
+              "verdict": "Context overload and unverified writes.",
+              "why": "Pushing bulk fixed-step processing into a single long agent session causes context drift and inconsistent validation."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "When every item follows the same known sequence and auditability matters, choose a deterministic workflow over an autonomous agent."
+        },
+        {
+          "scenario": "Autonomous Support & Operations Agent",
+          "title": "Self-hosted harness vs. managed sandboxed runtime",
+          "context": "A developer-platform team is building a coding assistant feature that clones untrusted public GitHub repos, installs arbitrary npm packages, runs test suites, and proposes patches. The team has two engineers and no dedicated Kubernetes security team to harden untrusted container escape boundaries.",
+          "question": "Which runtime environment best fits this workload?",
+          "options": [
+            {
+              "text": "Run the agent in a managed, sandboxed runtime (Claude Managed Agents) so untrusted repo builds execute inside isolated hosted containers.",
+              "trace": [
+                { "who": "app", "text": "Creates managed agent session with workspace repo" },
+                { "who": "claude", "text": "Clones repo, runs npm install and tests inside isolated sandbox" },
+                { "who": "system", "text": "Untrusted postinstall scripts cannot reach internal prod infrastructure" }
+              ],
+              "result": "good",
+              "verdict": "Built-in sandbox isolation with low ops burden.",
+              "why": "Executing untrusted `npm install` scripts and arbitrary test suites carries severe RCE risk; a managed sandboxed runtime provides container isolation and session lifecycle without building custom sandbox infrastructure."
+            },
+            {
+              "text": "Execute bash and npm commands directly on the main application API server inside a self-hosted Python process.",
+              "trace": [
+                { "who": "claude", "text": "Runs npm install on untrusted repo" },
+                { "who": "tool", "text": "Malicious postinstall script reads host env vars and API keys" },
+                { "who": "system", "text": "Production host compromised" }
+              ],
+              "result": "bad",
+              "verdict": "Critical host compromise from untrusted code.",
+              "why": "Running arbitrary package managers and test runners directly on an application host exposes credentials and internal networks."
+            },
+            {
+              "text": "Convert the feature into a single non-tool Messages API call so no commands ever execute.",
+              "trace": [
+                { "who": "app", "text": "Sends raw files without running tests" },
+                { "who": "claude", "text": "Guesses whether proposed patch compiles or passes tests" },
+                { "who": "system", "text": "Broken patches shipped to users" }
+              ],
+              "result": "bad",
+              "verdict": "Removes the verification loop the feature requires.",
+              "why": "The requirement explicitly needs cloning, installing dependencies, and running test suites; disabling execution breaks the core product goal."
+            },
+            {
+              "text": "Self-host the agent inside your production database VPC with shared root access so builds run fast.",
+              "trace": [
+                { "who": "app", "text": "Places untrusted code execution inside production VPC" },
+                { "who": "tool", "text": "Untrusted script probes internal VPC subnet" },
+                { "who": "system", "text": "Lateral movement risk across internal databases" }
+              ],
+              "result": "bad",
+              "verdict": "Places untrusted execution inside sensitive network.",
+              "why": "Self-hosting near private data is right for trusted internal lookups, not untrusted third-party code execution without dedicated sandboxing."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Use a managed, sandboxed runtime when agents run untrusted code or require durable container isolation without building sandbox ops yourself."
+        }
+      ],
+      "checks": [
+        {
+          "q": "When should you pick a deterministic workflow instead of an autonomous agent?",
+          "a": "When the sequence of steps is known upfront, branching is bounded, and strict predictability, cost bounds, or step-order auditability are required."
+        },
+        {
+          "q": "What is the main operational reason to choose a self-hosted harness over a managed runtime?",
+          "a": "When tools require direct access to private VPC services, internal databases, custom host dependencies, or strict data-residency controls."
+        },
+        {
+          "q": "Why does hub-and-spoke orchestration scale better than peer-to-peer subagent calls?",
+          "a": "Routing every delegation and error through a single coordinator centralizes observability, prevents duplicated work, and gives subagents clean, scoped contexts."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A healthcare claims service extracts fields from PDFs, checks three fixed ICD-10 rules, and writes a database record. Auditors require the exact same 3-step sequence on every claim. Which design should you choose?",
+          "options": [
+            "An autonomous Agent SDK loop with 12 tools so Claude can skip steps it deems unnecessary",
+            "A code-orchestrated workflow using structured extraction followed by deterministic validation and DB insertion",
+            "Four peer-to-peer subagents that hand off claims directly to each other",
+            "A managed sandboxed agent that writes a fresh Python script for each PDF"
+          ],
+          "answer": 1,
+          "why": "Fixed-step pipelines with strict audit ordering belong in a deterministic workflow; autonomous agents introduce unnecessary variability and cost."
+        },
+        {
+          "q": "An internal data-engineering assistant must query a private Postgres cluster inside an isolated corporate VPC with zero public ingress. Which runtime choice fits best?",
+          "options": [
+            "A client-side browser script calling Claude directly",
+            "A public cloud sandbox with no VPC connectivity",
+            "Claude Desktop with local personal skills only",
+            "A self-hosted harness running inside the corporate VPC"
+          ],
+          "answer": 3,
+          "why": "A self-hosted harness inside the VPC can reach private internal databases directly while keeping credentials and data inside the network boundary."
+        },
+        {
+          "q": "Why do multi-agent systems typically use a coordinator (hub-and-spoke) rather than letting subagents call each other directly?",
+          "options": [
+            "Subagents have isolated contexts, so centralizing delegation and error handling in the coordinator keeps routing, coverage checks, and observability in one place",
+            "Because subagents cannot execute any tools unless they are inside the coordinator's message history",
+            "Because the Messages API rejects requests that use more than one tool per turn",
+            "Because peer-to-peer calls bypass prompt caching discounts automatically"
+          ],
+          "answer": 0,
+          "why": "Hub-and-spoke orchestration keeps task decomposition, context passing, and error recovery centralized in the coordinator while preserving isolated subagent contexts."
+        },
+        {
+          "q": "When is an autonomous agentic architecture genuinely preferable to a fixed workflow?",
+          "options": [
+            "Whenever you want to reduce latency on simple single-turn classification",
+            "Whenever the output must follow a rigid JSON schema with no external lookups",
+            "When intermediate tool results determine what steps and tools are needed next, such as open-ended debugging or multi-source research",
+            "When compliance prohibits any variation in tool invocation order"
+          ],
+          "answer": 2,
+          "why": "Agents excel when the path cannot be predetermined and the model must adapt its next tool calls based on what earlier lookups reveal."
+        }
+      ]
+    }
+  },
+  {
+    "id": "1.2",
+    "domain": 1,
+    "title": "Agent SDK construction and hooks",
+    "summary": "The Claude Agent SDK lets you define agents, subagents, tool permissions, and custom harnesses without reinventing the core loop. Crucially, SDK hooks such as PreToolUse and PostToolUse enforce compliance rules and normalize data deterministically in code instead of hoping the model remembers a prompt instruction.",
+    "keyPoints": [
+      "Configure agents with explicit `system_prompt`, `allowed_tools` (least privilege), `mcp_servers`, `max_turns` (safety net), and `agents` (`AgentDefinition`) for subagents.",
+      "Subagent definitions (`AgentDefinition`) specify a clear `description` (used by the coordinator to route), a focused `prompt`, and scoped `tools`.",
+      "Use **`PreToolUse` hooks** to deterministically validate arguments, enforce business thresholds, or block unauthorized mutations before a tool executes.",
+      "Use **`PostToolUse` hooks** to normalize heterogeneous tool outputs (dates, status codes, truncated payloads) or redact sensitive fields before Claude sees them.",
+      "Prompt instructions are probabilistic (non-zero failure rate under long context or adversarial text); hooks are deterministic code guarantees.",
+      "In a custom Messages API loop, mirror the same rule: enforce preconditions and schema/policy checks in your tool executor rather than relying solely on system-prompt reminders."
+    ],
+    "traps": [
+      {
+        "wrong": "Enforce a hard financial rule (e.g., block refunds over $500) solely with an all-caps rule in the system prompt.",
+        "why": "Prompt instructions are probabilistic and can be bypassed by edge cases, context drift, or prompt injection; use a `PreToolUse` hook."
+      },
+      {
+        "wrong": "Give every subagent `allowed_tools` with full read/write/bash access for convenience.",
+        "why": "Over-broad tool sets cause cross-role misuse and widen blast radius; scope each `AgentDefinition` to the minimum tools its role requires."
+      },
+      {
+        "wrong": "Omit or write vague `description` strings on `AgentDefinition` entries.",
+        "why": "The coordinator relies on each subagent's `description` to decide when to delegate; vague descriptions cause misrouting or skipped subagents."
+      },
+      {
+        "wrong": "Let raw 50 KB legacy API responses hit the model context and instruct Claude in the prompt to ignore extra fields.",
+        "why": "Raw payloads still consume tokens and risk 'lost in the middle' errors; a `PostToolUse` hook or tool wrapper should trim and normalize data deterministically."
+      }
+    ],
+    "rule": "Must happen every time (compliance gate, format normalization, audit log) → enforce in a hook (`PreToolUse`/`PostToolUse`), never in prose alone.",
+    "scenarios": [
+      "Autonomous Support & Operations Agent",
+      "Enterprise SaaS Integration",
+      "Claude Code Team Engineering"
+    ],
+    "examTip": "Whenever an exam scenario says an agent occasionally violates a mandatory policy, skips a prerequisite check, or struggles with inconsistent tool output formats, look for the option that adds a deterministic `PreToolUse` or `PostToolUse` hook.",
+    "study": {
+      "plain": "The Claude Agent SDK gives you ready-made building blocks for agent options, subagents, and lifecycle hooks. Hooks are plain code functions that run automatically right before or right after a tool runs—giving you 100% enforcement for rules that cannot afford even a 1% slip.",
+      "analogy": "A prompt instruction is a polite sign saying 'Employees must wash hands.' A `PreToolUse` hook is a turnstile that stays locked until the badge scanner confirms you actually washed up.",
+      "diagram": {
+        "type": "flow",
+        "title": "Deterministic Hook Interception in the Agent SDK",
+        "steps": [
+          { "label": "Claude requests tool", "note": "e.g., issue_refund(amount=750)", "kind": "start" },
+          { "label": "PreToolUse hook", "note": "Code checks limit & prerequisite state", "kind": "decision" },
+          { "label": "Execute tool", "note": "Runs only if PreToolUse allows", "kind": "tool" },
+          { "label": "PostToolUse hook", "note": "Normalizes schema & strips PII", "kind": "step" },
+          { "label": "Return to Claude", "note": "Clean result or deterministic block reason", "kind": "end" }
+        ],
+        "loop": { "from": 4, "to": 0, "label": "Next turn continues with clean, policy-checked state" }
+      },
+      "sections": [
+        {
+          "h": "Constructing Agent SDK options and AgentDefinitions",
+          "body": "**An Agent SDK configuration binds model, scoped tools, subagents, and safety limits into one declarative contract.**\n\nWhether you invoke `query()` for single-shot runs or `ClaudeSDKClient` for stateful multi-turn sessions, `ClaudeAgentOptions` defines the agent's boundary: `system_prompt`, `allowed_tools`, `mcp_servers`, `permission_mode`, `max_turns`, and an `agents` dictionary of `AgentDefinition` objects.\n\nEach `AgentDefinition` needs three clean parts:\n- **`description`**: tells the coordinator *when* to spawn this subagent.\n- **`prompt`**: the subagent's focused instructions and output contract.\n- **`tools`**: the exact least-privilege subset of tools it may call (for instance, `[\"Read\", \"Grep\", \"Glob\"]` for a read-only auditor)."
+        },
+        {
+          "h": "PreToolUse hooks for deterministic gates",
+          "body": "**Use `PreToolUse` hooks whenever a precondition or policy threshold must hold 100% of the time.**\n\nPrompt rules fail probabilistically under long contexts or tricky user phrasing. A `PreToolUse` hook intercepts the outgoing `tool_name` and `tool_input` *before* the tool executes. It can inspect verified session state (for example, `verified_customer_id is not None`), reject amounts above a limit (`amount > 500`), or rewrite unsafe arguments.\n\nWhen a hook denies a call, returning a clear structured reason lets Claude adapt—such as calling the verification tool first or escalating to a human—without ever executing the prohibited action."
+        },
+        {
+          "h": "PostToolUse hooks for normalization and hygiene",
+          "body": "**Use `PostToolUse` hooks to transform messy tool outputs before they enter Claude's context.**\n\nEnterprise backends return inconsistent timestamps (Unix epochs vs. MM/DD/YYYY), numeric status codes, or bloated 100-field JSON objects. A `PostToolUse` hook intercepts the raw tool output, normalizes dates to ISO 8601, maps status codes to readable labels, redacts secret tokens, and trims irrelevant fields.\n\nDoing this in a hook guarantees uniform data across every tool without bloating prompts or risking model misinterpretation."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Setting `max_turns` replaces hook enforcement because the agent cannot run forever.",
+          "fact": "`max_turns` only caps loop length; an agent can still execute an unauthorized write on turn 1 if no `PreToolUse` hook blocks it."
+        },
+        {
+          "myth": "Hooks are only for logging; blocking a tool inside a hook crashes the agent.",
+          "fact": "Returning a deny decision with a clear explanation feeds a structured refusal back to Claude so the agent can recover or escalate gracefully."
+        },
+        {
+          "myth": "If a coordinator has `allowed_tools` set, all subagents automatically inherit the coordinator's full toolset.",
+          "fact": "Each `AgentDefinition` can and should restrict `tools` explicitly; giving a synthesis subagent write or search tools invites off-role behavior."
+        }
+      ],
+      "scenario": {
+        "title": "Stopping unverified refunds at the hook boundary",
+        "story": "An e-commerce support agent used the Claude Agent SDK with three MCP tools: `verify_identity`, `lookup_order`, and `process_refund`. The system prompt warned in bold capital letters: 'NEVER call process_refund before verify_identity succeeds, and NEVER refund over $250.' Over the first month, 1.8% of escalated chats still triggered unverified or $300+ refunds when angry customers pushed the model hard.\n\nThe engineers added a `PreToolUse` hook keyed on `process_refund`. The hook checked a server-side `session_state['verified']` flag (set only inside a `PostToolUse` hook when `verify_identity` returned `status == 'verified'`) and rejected any `amount > 250` with a message instructing the agent to escalate. Unverified and over-limit refunds dropped immediately to 0%."
+      },
+      "example": {
+        "title": "Agent SDK options with scoped subagent and PreToolUse gate",
+        "lang": "python",
+        "code": "from claude_agent_sdk import ClaudeAgentOptions, AgentDefinition, HookMatcher\n\nasync def guard_refund(input_data, tool_use_id, context):\n    tool_input = input_data.get(\"tool_input\", {})\n    if tool_input.get(\"amount\", 0) > 250:\n        return {\n            \"hookSpecificOutput\": {\n                \"hookEventName\": \"PreToolUse\",\n                \"permissionDecision\": \"deny\",\n                \"permissionDecisionReason\": \"Refunds over $250 require human escalation.\",\n            }\n        }\n    return {}\n\noptions = ClaudeAgentOptions(\n    system_prompt=\"Coordinate billing checks and escalate policy exceptions.\",\n    allowed_tools=[\"Task\", \"mcp__billing__lookup_order\", \"mcp__billing__process_refund\"],\n    max_turns=12,\n    agents={\n        \"policy_reader\": AgentDefinition(\n            description=\"Read-only specialist for checking company refund policy docs.\",\n            prompt=\"Search policy docs and return exact clause citations only.\",\n            tools=[\"Read\", \"Grep\"],\n        )\n    },\n    hooks={\"PreToolUse\": [HookMatcher(matcher=\"mcp__billing__process_refund\", hooks=[guard_refund])]},\n)",
+        "variants": {
+          "csharp": "// Conceptual C# hook + options structure mirroring the Agent SDK contract\nvar options = new ClaudeAgentOptions\n{\n    SystemPrompt = \"Coordinate billing checks and escalate policy exceptions.\",\n    AllowedTools = [\"Task\", \"mcp__billing__lookup_order\", \"mcp__billing__process_refund\"],\n    MaxTurns = 12,\n    Agents = new Dictionary<string, AgentDefinition>\n    {\n        [\"policy_reader\"] = new AgentDefinition\n        {\n            Description = \"Read-only specialist for checking company refund policy docs.\",\n            Prompt = \"Search policy docs and return exact clause citations only.\",\n            Tools = [\"Read\", \"Grep\"],\n        }\n    },\n    PreToolUseHooks = new()\n    {\n        [\"mcp__billing__process_refund\"] = async (toolInput, ctx) =>\n        {\n            var amount = toolInput.GetProperty(\"amount\").GetDecimal();\n            return amount > 250m\n                ? HookDecision.Deny(\"Refunds over $250 require human escalation.\")\n                : HookDecision.Allow();\n        }\n    }\n};",
+          "typescript": "import { query, type Options } from \"@anthropic-ai/claude-agent-sdk\";\n\nconst options: Options = {\n  systemPrompt: \"Coordinate billing checks and escalate policy exceptions.\",\n  allowedTools: [\"Task\", \"mcp__billing__lookup_order\", \"mcp__billing__process_refund\"],\n  maxTurns: 12,\n  agents: {\n    policy_reader: {\n      description: \"Read-only specialist for checking company refund policy docs.\",\n      prompt: \"Search policy docs and return exact clause citations only.\",\n      tools: [\"Read\", \"Grep\"],\n    },\n  },\n  hooks: {\n    PreToolUse: [\n      {\n        matcher: \"mcp__billing__process_refund\",\n        hooks: [\n          async (input) => {\n            const amount = Number((input.tool_input as { amount?: number })?.amount ?? 0);\n            if (amount > 250) {\n              return {\n                hookSpecificOutput: {\n                  hookEventName: \"PreToolUse\",\n                  permissionDecision: \"deny\",\n                  permissionDecisionReason: \"Refunds over $250 require human escalation.\",\n                },\n              };\n            }\n            return {};\n          },\n        ],\n      },\n    ],\n  },\n};"
+        },
+        "notes": [
+          "`allowed_tools` explicitly lists `\"Task\"` so the coordinator can spawn `policy_reader`, while `policy_reader` only receives read-only `Read` and `Grep`.",
+          "The `PreToolUse` `HookMatcher` targets `mcp__billing__process_refund` and enforces the $250 cap deterministically in code.",
+          "Returning `permissionDecision: \"deny\"` with a clear reason instructs Claude to escalate instead of retrying endlessly or crashing."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Autonomous Support & Operations Agent",
+          "title": "Enforcing identity verification before account updates",
+          "context": "A banking support agent built on the Claude Agent SDK has tools `verify_otp` and `update_shipping_address`. Despite system-prompt instructions to verify OTP first, trace audits show 2% of sessions call `update_shipping_address` immediately when users sound urgent.",
+          "question": "Which change eliminates unverified address updates deterministically?",
+          "options": [
+            {
+              "text": "Repeat the verification rule in both the system prompt and a few-shot example showing a refusal.",
+              "trace": [
+                { "who": "user", "text": "Urgent! Change my address right now, I'm locked out of email." },
+                { "who": "claude", "text": "Calls update_shipping_address anyway under urgency framing" },
+                { "who": "system", "text": "Compliance violation still occurs ~0.5% of the time" }
+              ],
+              "result": "bad",
+              "verdict": "Reduces rate slightly but remains probabilistic.",
+              "why": "Prompt wording and few-shot examples improve average compliance but cannot provide a deterministic security guarantee."
+            },
+            {
+              "text": "Add a PostToolUse hook on `verify_otp` to record verified status in session state and a PreToolUse hook on `update_shipping_address` that denies execution unless verified is true.",
+              "lang": "python",
+              "code": "async def require_otp(input_data, tool_use_id, ctx):\n    if not session_state.get(\"otp_verified\"):\n        return {\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\",\n                \"permissionDecision\": \"deny\",\n                \"permissionDecisionReason\": \"Call verify_otp before updating address.\"}}\n    return {}",
+              "variants": {
+                "csharp": "HookDecision RequireOtp(JsonElement input, SessionState state) =>\n    state.OtpVerified\n        ? HookDecision.Allow()\n        : HookDecision.Deny(\"Call verify_otp before updating address.\");",
+                "typescript": "const requireOtp = async () =>\n  sessionState.otpVerified\n    ? {}\n    : {\n        hookSpecificOutput: {\n          hookEventName: \"PreToolUse\",\n          permissionDecision: \"deny\",\n          permissionDecisionReason: \"Call verify_otp before updating address.\",\n        },\n      };"
+              },
+              "trace": [
+                { "who": "claude", "text": "Attempts tool_use: update_shipping_address" },
+                { "who": "hook", "text": "PreToolUse checks otp_verified == false -> denies with reason" },
+                { "who": "claude", "text": "Calls verify_otp and asks user for code" },
+                { "who": "hook", "text": "PostToolUse records otp_verified = true; retry succeeds" }
+              ],
+              "result": "good",
+              "verdict": "Zero unverified updates, with smooth recovery.",
+              "why": "Combining `PostToolUse` state tracking with a `PreToolUse` gate enforces the prerequisite deterministically in code and guides the model to verify first."
+            },
+            {
+              "text": "Set `max_turns=2` so the agent runs out of turns before making risky changes.",
+              "trace": [
+                { "who": "claude", "text": "Turn 1: calls update_shipping_address directly" },
+                { "who": "tool", "text": "Address updated without OTP" },
+                { "who": "system", "text": "Violation happens on turn 1; valid multi-step tickets also break" }
+              ],
+              "result": "bad",
+              "verdict": "Does not block turn-1 violations and breaks legitimate flows.",
+              "why": "`max_turns` limits total iterations, not tool ordering or prerequisites."
+            },
+            {
+              "text": "Switch the model tier to a larger reasoning model with high effort.",
+              "trace": [
+                { "who": "claude", "text": "Spends 4,000 thinking tokens; still susceptible to adversarial user framing" },
+                { "who": "system", "text": "Higher cost and latency without deterministic enforcement" }
+              ],
+              "result": "bad",
+              "verdict": "Expensive and still non-deterministic.",
+              "why": "Stronger models follow instructions better on average, but deterministic compliance requires code-level enforcement."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Mandatory ordering and authorization rules belong in `PreToolUse` hooks backed by server-side state, never in prompts alone."
+        },
+        {
+          "scenario": "Enterprise SaaS Integration",
+          "title": "Normalizing inconsistent dates across legacy MCP tools",
+          "context": "An operations agent queries three legacy microservices via MCP: Billing returns Unix millisecond timestamps, Shipping returns `MM/DD/YY` strings, and Support returns ISO 8601 UTC timestamps. The agent frequently misorders events when comparing dates across services.",
+          "question": "What is the cleanest fix in the Agent SDK harness?",
+          "options": [
+            {
+              "text": "Add a 400-word date-conversion table to the coordinator's system prompt asking Claude to convert every timestamp mentally.",
+              "trace": [
+                { "who": "tool", "text": "Returns 1765123200000 and 12/07/26" },
+                { "who": "claude", "text": "Misconverts Unix ms vs UTC offset in long conversation" },
+                { "who": "system", "text": "Wrong event timeline reported to user" }
+              ],
+              "result": "bad",
+              "verdict": "Error-prone mental arithmetic by the LLM.",
+              "why": "LLMs should not do epoch-to-calendar math across long traces when deterministic formatting code is trivial."
+            },
+            {
+              "text": "Create a separate DateConversion subagent that the coordinator must call after every single tool result.",
+              "trace": [
+                { "who": "app", "text": "Spawns extra subagent turn after every lookup" },
+                { "who": "system", "text": "Doubles latency and token cost for trivial formatting" }
+              ],
+              "result": "bad",
+              "verdict": "Unnecessary subagent round-trips.",
+              "why": "Spawning an LLM subagent to reformat timestamps wastes tokens and latency on deterministic data transformation."
+            },
+            {
+              "text": "Ask users to verify and convert timestamps manually before the agent summarizes timelines.",
+              "trace": [
+                { "who": "user", "text": "Presented with raw Unix milliseconds" },
+                { "who": "system", "text": "Poor UX; automation value lost" }
+              ],
+              "result": "bad",
+              "verdict": "Pushes integration mess onto end users.",
+              "why": "Data normalization is an integration concern that belongs in code before the model or user sees it."
+            },
+            {
+              "text": "Attach a PostToolUse hook that parses heterogeneous timestamp fields from all three tools and emits uniform ISO 8601 UTC strings before the model reads the result.",
+              "trace": [
+                { "who": "tool", "text": "Billing returns created_at: 1765123200000" },
+                { "who": "hook", "text": "PostToolUse normalizes to 2025-12-07T16:00:00Z" },
+                { "who": "claude", "text": "Compares uniform ISO 8601 strings accurately" }
+              ],
+              "result": "good",
+              "verdict": "Deterministic normalization before model reasoning.",
+              "why": "`PostToolUse` hooks normalize diverse tool outputs in code so Claude receives clean, consistent ISO 8601 data every time."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Use `PostToolUse` hooks to normalize inconsistent tool schemas, dates, and status codes deterministically before they enter model context."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What is the key difference between `PreToolUse` and `PostToolUse` hooks?",
+          "a": "`PreToolUse` runs before a tool executes (ideal for validation, prerequisites, and blocking unsafe calls); `PostToolUse` runs after execution (ideal for state updates, normalization, and redaction)."
+        },
+        {
+          "q": "Which `AgentDefinition` fields control how and what a subagent can run?",
+          "a": "`description` (when to delegate), `prompt` (focused instructions), and `tools` (least-privilege tool allowlist)."
+        },
+        {
+          "q": "Why should a coordinator's `allowed_tools` include `Task`?",
+          "a": "Because subagents are invoked through the `Task` tool; omitting it prevents the coordinator from spawning its defined subagents."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A financial agent must never call `wire_transfer` unless `kyc_status` was verified in the current session. System-prompt instructions still fail on 1% of adversarial requests. What is the correct fix?",
+          "options": [
+            "Implement a `PreToolUse` hook on `wire_transfer` that checks server-side KYC state and denies unverified calls",
+            "Add `\"CRITICAL: ALWAYS CHECK KYC\"` at the very end of every user message",
+            "Increase `max_tokens` so the model has room to reflect before calling tools",
+            "Switch `tool_choice` to `\"any\"` on every turn"
+          ],
+          "answer": 0,
+          "why": "A `PreToolUse` hook enforces the prerequisite deterministically in application code regardless of prompt phrasing."
+        },
+        {
+          "q": "Your coordinator defines a `code_reviewer` subagent in `AgentDefinition`, but traces show the coordinator never delegates to it and instead tries to review files itself. What should you check first?",
+          "options": [
+            "Whether `PostToolUse` is converting responses to Markdown",
+            "Whether `\"Task\"` is included in the coordinator's `allowed_tools` and whether `code_reviewer`'s `description` clearly states when to use it",
+            "Whether `temperature` is set to 1.0",
+            "Whether the subagent's `prompt` contains base64-encoded images"
+          ],
+          "answer": 1,
+          "why": "Coordinators delegate via the `Task` tool and route based on each `AgentDefinition`'s `description`; missing `Task` or a vague description prevents delegation."
+        },
+        {
+          "q": "An external CRM tool returns a 40 KB JSON payload full of internal tracking IDs and legacy numeric codes, bloating the agent's context window. Which hook pattern fixes this cleanly?",
+          "options": [
+            "A `UserPromptSubmit` hook that rejects long user questions",
+            "A `PreToolUse` hook that blocks CRM lookups after turn 2",
+            "A `PostToolUse` hook that maps codes to readable labels and strips unneeded fields before returning to Claude",
+            "A `Stop` hook that truncates the final answer to 100 words"
+          ],
+          "answer": 2,
+          "why": "`PostToolUse` intercepts the raw tool output before it reaches the model, making it the exact place for deterministic response shaping and normalization."
+        },
+        {
+          "q": "What happens when a `PreToolUse` hook denies a tool call and returns a `permissionDecisionReason`?",
+          "options": [
+            "The Agent SDK immediately terminates the process with an unhandled exception",
+            "The tool still runs in the background, and only the log is suppressed",
+            "The denial silently deletes the entire conversation history",
+            "The model receives the denial reason as tool feedback and can pivot to an alternative action or escalate"
+          ],
+          "answer": 3,
+          "why": "Denying with a structured reason prevents the tool from executing while giving Claude actionable feedback to follow the compliant path."
+        }
+      ]
+    }
+  },
+  {
+    "id": "1.3",
+    "domain": 1,
+    "title": "Agent pattern diagnosis",
+    "summary": "When an agent stalls, hallucinates prior steps, loops endlessly, or forgets constraints mid-run, the trace usually points to a missing or misapplied architectural pattern. Diagnosing loop termination, subagent context isolation, external memory, and context-window hygiene lets you fix the root cause instead of endlessly tweaking prompts.",
+    "keyPoints": [
+      "**Tool-use loop termination**: key the loop on `stop_reason` (`\"tool_use\"` continue, `\"end_turn\"` stop; handle `\"max_tokens\"` and `\"refusal\"`), never on assistant text phrases or a tight iteration cap.",
+      "**Full history fidelity**: append Claude's complete assistant message (preserving `tool_use` and `thinking` blocks) and every `tool_result` with matching `tool_use_id` in one `user` message.",
+      "**Subagent isolation**: subagents start with a fresh context window and share no memory automatically—missing facts in subagent output usually trace to omitted parent context or metadata.",
+      "**Memory externalization**: for multi-phase tasks or cross-session continuity, persist key facts, decisions, or manifests to external memory/scratchpads rather than keeping raw history unbounded.",
+      "**Context-window management**: prevent attention dilution and drift by pruning/shaping bulky tool outputs, isolating verbose exploration in subagents, and compacting stale turns.",
+      "Always classify whether a trace defect comes from **harness plumbing** (dropped tool results, premature exit) or **agent pattern gaps** (missing isolation, unpersisted state) before editing system prompts."
+    ],
+    "traps": [
+      {
+        "wrong": "Terminate an agent loop as soon as assistant text contains `'done'` or when `content` includes any text block.",
+        "why": "Claude often emits explanatory text alongside a `tool_use` block; only `stop_reason == \"end_turn\"` means the turn is finished."
+      },
+      {
+        "wrong": "Blame a synthesis subagent's prompt when its report lacks source URLs and earlier findings.",
+        "why": "Subagents have isolated contexts; if the coordinator stripped metadata or omitted upstream outputs from the subagent prompt, prompt tweaks cannot recover invisible facts."
+      },
+      {
+        "wrong": "Debug context drift in a 40-turn coding agent by stuffing stronger reminders at the top of the system prompt.",
+        "why": "Verbose tool logs bury mid-conversation constraints ('lost in the middle') and saturate attention; prune/compact history or offload exploration to subagents."
+      },
+      {
+        "wrong": "Drop older `tool_result` blocks silently while leaving their paired `tool_use` blocks in `messages`.",
+        "why": "Every `tool_use` block must have a corresponding `tool_result` in the immediately following `user` message, or the Messages API returns a `400` invalid request error."
+      }
+    ],
+    "rule": "Trace shows wrong exit → check `stop_reason`; subagent misses parent facts → pass explicit context/metadata; agent drifts late in run → prune/isolate/compact context.",
+    "scenarios": [
+      "Autonomous Support & Operations Agent",
+      "Enterprise SaaS Integration",
+      "Claude Code Team Engineering"
+    ],
+    "examTip": "Read agent trace questions chronologically from the first point of divergence: find the exact turn where context was omitted, a tool result was dropped/bloated, or `stop_reason` was misread.",
+    "study": {
+      "plain": "Agent bugs leave fingerprints in execution traces. Stopping too early points to misread `stop_reason`; subagents answering vaguely points to missing context handoff; smart agents turning forgetful at turn 25 points to context bloat.",
+      "analogy": "Debugging an agent trace is like reading flight-recorder telemetry: if the plane stalled after refuel, you check the fuel-line valve (the dropped `tool_result` or bloated context) rather than repainting the cockpit checklist (the system prompt).",
+      "diagram": {
+        "type": "hub",
+        "title": "Four Agent Failure Signatures and Their Pattern Fixes",
+        "center": { "label": "Misbehaving Agent Trace", "note": "Diagnose root pattern before editing prompts", "kind": "decision" },
+        "spokes": [
+          { "label": "Stops mid-task / loops forever", "note": "Fix: branch on stop_reason + cap safety net", "kind": "step" },
+          { "label": "Subagent ignores prior findings", "note": "Fix: explicit context + metadata in Task prompt", "kind": "tool" },
+          { "label": "Forgets facts across phases", "note": "Fix: persistent state / scratchpad memory", "kind": "step" },
+          { "label": "Drifts after 20+ turns", "note": "Fix: prune tool output, compact, isolate subagents", "kind": "end" }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Diagnosing tool-use loop termination bugs",
+          "body": "**Check `stop_reason` and `tool_use_id` pairing first whenever an agent stops early, hangs, or errors mid-loop.**\n\nCommon loop bugs include exiting as soon as `response.content` has a `text` block (ignoring an accompanying `tool_use` block), matching phrases like `\"complete\"` in prose, or using a tight `for i in range(3)` cap as the main exit. Correct harnesses continue while `stop_reason == \"tool_use\"`, handle `\"max_tokens\"` explicitly instead of presenting truncated text as finished, and treat `max_turns` strictly as a logged safety circuit breaker."
+        },
+        {
+          "h": "Diagnosing subagent isolation and handoff gaps",
+          "body": "**Subagents start blank—if a subagent lacks facts or citations, inspect what the coordinator actually passed.**\n\nBecause subagents do not inherit the coordinator's message history, vague delegation like `\"Synthesize the findings\"` leaves the subagent guessing. Traces showing fabricated URLs or missing subtopics indicate broken context passing. Fix this by passing structured findings + provenance metadata explicitly in the delegation prompt, and keep subagent scope partitioned so parallel subagents do not duplicate queries."
+        },
+        {
+          "h": "Diagnosing memory loss and context-window saturation",
+          "body": "**Long-running agents degrade not because the model got weaker, but because raw logs crowd out working signal.**\n\nWhen traces show an agent re-reading the same files, forgetting early constraints, or hallucinating `'typical'` module names after turn 20, look at token accumulation:\n- **Tool-output bloat**: trim multi-hundred-line logs/JSON payloads down to relevant slices.\n- **Subagent isolation**: push noisy repo exploration or web scraping into a subagent that returns a concise summary.\n- **External memory & compaction**: write key decisions, verified facts, and progress manifests to a structured state block or scratchpad, and compact or reset stale conversation history."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If a subagent forgets a constraint from the coordinator's system prompt, the SDK has a bug.",
+          "fact": "Subagent isolation is intentional by design; each `AgentDefinition` has its own context and prompt, so shared constraints must be included explicitly."
+        },
+        {
+          "myth": "Leaving full 10,000-line test outputs in message history always improves accuracy because the model has more detail.",
+          "fact": "Unpruned noise dilutes attention, triggers 'lost in the middle' omissions, and hits context limits sooner than structured summaries plus targeted lookups."
+        },
+        {
+          "myth": "A `400` error about unmatched `tool_use_id` means Claude hallucinated an invalid ID.",
+          "fact": "It almost always means application code filtered out a `tool_result`, dropped an assistant `tool_use` block, or split parallel results across separate `user` messages."
+        }
+      ],
+      "scenario": {
+        "title": "The refactoring agent that forgot the codebase after 25 turns",
+        "story": "A developer productivity agent ran inside a single 40-turn loop to migrate an authentication module across 18 files. By turn 25, traces showed the agent repeatedly re-reading `auth_config.ts` and inventing a helper function `verifySessionToken()` that did not exist in the repo. Prompting it to 'pay closer attention to files already read' had no effect.\n\nInspecting the trace revealed 145,000 tokens of raw `pytest` tracebacks, `grep` dumps, and entire 800-line files piled into the single message list. The team split discovery into an isolated Read-only Explorer subagent returning a 30-line structured symbol manifest, compacted resolved phase logs into a persistent `migration_state` summary block, and capped raw test outputs to failing assertions only. Token usage dropped 68% and hallucinated helpers disappeared."
+      },
+      "example": {
+        "title": "Diagnosing and fixing an agentic loop trace bug",
+        "lang": "python",
+        "code": "def run_agent_step(client, messages, tools):\n    for turn in range(30):  # Safety net ONLY, behind stop_reason\n        resp = client.messages.create(\n            model=\"claude-sonnet-4-5\",\n            max_tokens=4096,\n            tools=tools,\n            messages=messages,\n        )\n        # Append FULL assistant content (text + tool_use + thinking)\n        messages.append({\"role\": \"assistant\", \"content\": resp.content})\n\n        if resp.stop_reason == \"end_turn\":\n            return extract_text(resp.content)\n        if resp.stop_reason == \"max_tokens\":\n            raise RuntimeError(\"Output truncated before completion; raise max_tokens or chunk task.\")\n        if resp.stop_reason != \"tool_use\":\n            raise RuntimeError(f\"Unexpected stop_reason: {resp.stop_reason}\")\n\n        # Execute every tool_use block and pair every ID in ONE user message\n        tool_results = []\n        for block in resp.content:\n            if block.type == \"tool_use\":\n                result = execute_and_shape(block.name, block.input)\n                tool_results.append({\n                    \"type\": \"tool_result\",\n                    \"tool_use_id\": block.id,\n                    \"content\": result,\n                })\n        messages.append({\"role\": \"user\", \"content\": tool_results})\n    raise RuntimeError(\"Safety cap of 30 turns reached without end_turn.\")",
+        "variants": {
+          "csharp": "async Task<string> RunAgentStep(AnthropicClient client, List<MessageParam> messages, List<ToolUnion> tools)\n{\n    for (int turn = 0; turn < 30; turn++) // Safety net ONLY, behind stop_reason\n    {\n        var resp = await client.Messages.Create(new MessageCreateParams\n        {\n            Model = \"claude-sonnet-4-5\",\n            MaxTokens = 4096,\n            Tools = tools,\n            Messages = messages,\n        });\n        messages.Add(new() { Role = Role.Assistant, Content = ToParams(resp.Content) });\n\n        if (resp.StopReason == \"end_turn\")\n            return ExtractText(resp.Content);\n        if (resp.StopReason == \"max_tokens\")\n            throw new InvalidOperationException(\"Output truncated before completion.\");\n        if (resp.StopReason != \"tool_use\")\n            throw new InvalidOperationException($\"Unexpected stop_reason: {resp.StopReason}\");\n\n        List<ContentBlockParam> toolResults = [];\n        foreach (var block in resp.Content)\n        {\n            if (block.TryPickToolUse(out var toolUse))\n            {\n                var result = ExecuteAndShape(toolUse.Name, toolUse.Input);\n                toolResults.Add(new ToolResultBlockParam { ToolUseID = toolUse.ID, Content = result });\n            }\n        }\n        messages.Add(new() { Role = Role.User, Content = toolResults });\n    }\n    throw new InvalidOperationException(\"Safety cap of 30 turns reached without end_turn.\");\n}",
+          "typescript": "async function runAgentStep(client: Anthropic, messages: Anthropic.MessageParam[], tools: Anthropic.Tool[]) {\n  for (let turn = 0; turn < 30; turn++) { // Safety net ONLY, behind stop_reason\n    const resp = await client.messages.create({\n      model: \"claude-sonnet-4-5\",\n      max_tokens: 4096,\n      tools,\n      messages,\n    });\n    messages.push({ role: \"assistant\", content: resp.content });\n\n    if (resp.stop_reason === \"end_turn\") return extractText(resp.content);\n    if (resp.stop_reason === \"max_tokens\") throw new Error(\"Output truncated before completion.\");\n    if (resp.stop_reason !== \"tool_use\") throw new Error(`Unexpected stop_reason: ${resp.stop_reason}`);\n\n    const toolResults: Anthropic.ToolResultBlockParam[] = [];\n    for (const block of resp.content) {\n      if (block.type === \"tool_use\") {\n        toolResults.push({\n          type: \"tool_result\",\n          tool_use_id: block.id,\n          content: executeAndShape(block.name, block.input),\n        });\n      }\n    }\n    messages.push({ role: \"user\", content: toolResults });\n  }\n  throw new Error(\"Safety cap of 30 turns reached without end_turn.\");\n}"
+        },
+        "notes": [
+          "The loop branches on `stop_reason` (`end_turn`, `max_tokens`, `tool_use`) rather than inspecting reply text.",
+          "All `tool_result` blocks for parallel `tool_use` requests are batched into one `user` message.",
+          "`execute_and_shape` trims oversized payloads so tool logs do not saturate the context window."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Autonomous Support & Operations Agent",
+          "title": "Tracing why the report-writer subagent invents sources",
+          "context": "A research coordinator invokes `web_search` and `doc_analyzer` subagents, then calls a `report_writer` subagent. Traces show `web_search` returned 8 verified URLs and stats, yet `report_writer` produces generic claims with placeholder links like `example.com/report`.",
+          "question": "Inspecting the trace, what is the root cause and fix?",
+          "options": [
+            {
+              "text": "The coordinator delegated to `report_writer` with only a short topic title, omitting the retrieved findings and URL metadata; pass structured findings and source URLs explicitly in the `Task` prompt.",
+              "trace": [
+                { "who": "tool", "text": "web_search returns 8 claims + URLs to coordinator" },
+                { "who": "claude", "text": "Coordinator spawns report_writer with prompt: 'Write report on Q3 cloud spend'" },
+                { "who": "app", "text": "Fix: Coordinator injects structured claim + source_url JSON into report_writer prompt" },
+                { "who": "claude", "text": "report_writer cites exact verified URLs accurately" }
+              ],
+              "result": "good",
+              "verdict": "Fixes the broken context handoff at its source.",
+              "why": "Subagents start with isolated context and have zero automatic access to prior subagent outputs. Explicitly passing structured content and provenance metadata fixes the missing citations."
+            },
+            {
+              "text": "Give `report_writer` access to the `web_search` tool as well so it re-searches everything itself.",
+              "trace": [
+                { "who": "claude", "text": "report_writer repeats 8 web searches already done" },
+                { "who": "system", "text": "Doubles cost/latency and blurs subagent specialization" }
+              ],
+              "result": "bad",
+              "verdict": "Duplicates work and breaks role boundaries.",
+              "why": "Re-running searches wastes tokens and still leaves `doc_analyzer` findings invisible to `report_writer`."
+            },
+            {
+              "text": "Tell `report_writer` in its `AgentDefinition` prompt: 'Never invent placeholder URLs; only use real links.'",
+              "trace": [
+                { "who": "claude", "text": "report_writer has zero URLs in its isolated prompt" },
+                { "who": "claude", "text": "Refuses to include any citations at all" },
+                { "who": "system", "text": "Report still lacks required verified sources" }
+              ],
+              "result": "bad",
+              "verdict": "Cannot cite URLs it was never given.",
+              "why": "Forbidding fabrication does not supply the missing data that was never passed across the subagent boundary."
+            },
+            {
+              "text": "Increase `max_turns` on `report_writer` from 5 to 25.",
+              "trace": [
+                { "who": "claude", "text": "Exits on turn 1 with the same placeholder links" },
+                { "who": "system", "text": "Turn limit was never hit" }
+              ],
+              "result": "bad",
+              "verdict": "Irrelevant parameter; turn 1 already lacked inputs.",
+              "why": "Extra turns do not inject missing upstream findings into an isolated subagent."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Because subagents run in isolated contexts, the coordinator must pass upstream findings and source metadata explicitly in the delegation prompt."
+        },
+        {
+          "scenario": "Claude Code Team Engineering",
+          "title": "Loop exits immediately whenever Claude narrates its plan",
+          "context": "A custom PR-triage agent frequently terminates after turn 1 with an incomplete message like `'I will start by inspecting the modified test files.'` Traces show the API response actually contained both that text block and a `tool_use` block for `read_diff`, and `stop_reason` was `\"tool_use\"`.",
+          "question": "Which harness bug caused the premature exit, and how do you fix it?",
+          "options": [
+            {
+              "text": "Add a prompt rule forbidding Claude from writing introductory text before calling tools.",
+              "trace": [
+                { "who": "claude", "text": "Still occasionally emits brief text alongside tool_use" },
+                { "who": "app", "text": "Loop still exits whenever any text block appears" }
+              ],
+              "result": "bad",
+              "verdict": "Leaves the buggy exit condition in place.",
+              "why": "Relying on the model never to emit preamble text fails probabilistically; the harness exit check itself is broken."
+            },
+            {
+              "text": "Force `tool_choice: {\"type\": \"any\"}` on every single turn so Claude never stops.",
+              "trace": [
+                { "who": "claude", "text": "Cannot return final end_turn summary because tool_choice forces a tool forever" },
+                { "who": "system", "text": "Agent stuck in infinite tool loop until safety cap" }
+              ],
+              "result": "bad",
+              "verdict": "Prevents the agent from ever finishing normally.",
+              "why": "Forcing `any` on every turn blocks `end_turn`, turning a premature exit bug into an infinite loop."
+            },
+            {
+              "text": "The loop exited because it checked for the presence of a `text` block instead of `stop_reason`; change the loop to exit only on `stop_reason == \"end_turn\"` and execute tools whenever `stop_reason == \"tool_use\"`.",
+              "trace": [
+                { "who": "claude", "text": "Returns text + tool_use(read_diff) with stop_reason='tool_use'" },
+                { "who": "app", "text": "Ignores text presence as exit check; runs read_diff and appends tool_result" },
+                { "who": "claude", "text": "Analyzes diff and returns final verdict with stop_reason='end_turn'" }
+              ],
+              "result": "good",
+              "verdict": "Branches cleanly on structured `stop_reason`.",
+              "why": "Assistant messages routinely mix `text` narration with `tool_use` blocks. Only `stop_reason == \"end_turn\"` signals completion."
+            },
+            {
+              "text": "Switch to a loop that runs exactly 4 iterations regardless of API response fields.",
+              "trace": [
+                { "who": "app", "text": "Hardcodes 4 turns" },
+                { "who": "system", "text": "Simple 1-tool PRs waste 3 turns; 7-tool PRs get cut off" }
+              ],
+              "result": "bad",
+              "verdict": "Replaces one wrong exit signal with a rigid cap.",
+              "why": "A fixed iteration count breaks both short and long investigations instead of reading `stop_reason`."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Assistant text is not a completion signal; drive agent loop control strictly from `stop_reason`."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why can a response contain both a `text` block and a `tool_use` block, and what is `stop_reason` in that case?",
+          "a": "Claude often narrates what it is about to check before calling a tool; `stop_reason` is `\"tool_use\"`, so the harness must run the tool and continue."
+        },
+        {
+          "q": "What pattern fixes an agent that forgets early constraints after 20+ turns of noisy tool outputs?",
+          "a": "Context-window management: trim/shape tool outputs, isolate noisy exploration in subagents, compact older turns, and persist critical facts in an explicit state block."
+        },
+        {
+          "q": "If a subagent's report omits findings gathered by an earlier subagent, where is the bug usually located?",
+          "a": "In the coordinator's handoff: subagents are context-isolated, so the coordinator failed to pass the prior subagent's structured findings and metadata in the prompt."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "After 30 turns of codebase exploration, a coding agent begins referencing nonexistent utility functions and ignoring a constraint from turn 1. Which pattern directly addresses the cause?",
+          "options": [
+            "Isolate verbose file discovery in a subagent, prune/compact bloated tool outputs, and persist key discovered symbols in a structured scratchpad",
+            "Raise `temperature` to 0.9 so the model explores more creative file names",
+            "Remove `stop_reason` checks so the agent finishes faster",
+            "Replace all `tool_result` blocks with `\"OK\"` while keeping the `tool_use` blocks"
+          ],
+          "answer": 0,
+          "why": "Context saturation from verbose exploration causes drift; isolating discovery in subagents, pruning outputs, and keeping structured state restores accuracy."
+        },
+        {
+          "q": "A multi-turn agent crashes on turn 3 with a `400 invalid_request_error` stating a `tool_use` block lacks a matching `tool_result`. What happened in the trace?",
+          "options": [
+            "Claude forgot to generate a `tool_use_id`",
+            "Prompt caching expired mid-session",
+            "The harness emitted two `tool_use` calls from Claude but only returned one `tool_result`, or dropped/split them across messages",
+            "The model hit `max_tokens` during tool execution"
+          ],
+          "answer": 2,
+          "why": "Every `tool_use` block in an assistant turn must be answered by a matching `tool_result` with the exact `tool_use_id` in the immediately following `user` message."
+        },
+        {
+          "q": "A researcher subagent times out silently and returns an empty string `\"\"` to the coordinator, causing the coordinator to conclude 'no recent CVEs exist.' Which pattern is missing?",
+          "options": [
+            "Forcing `tool_choice: {\"type\": \"any\"}` on the coordinator",
+            "Setting `max_tokens` to 100 on the subagent",
+            "Disabling subagent isolation so all errors crash the process",
+            "Structured error propagation distinguishing an access failure/timeout from a valid empty search result"
+          ],
+          "answer": 3,
+          "why": "Swallowing failures as empty strings misleads the coordinator; returning structured error context (failure type, attempted query, partial results) enables recovery or gap annotation."
+        },
+        {
+          "q": "During a trace review, you see a coordinator issuing three independent `Task` subagent calls one per turn across three sequential turns instead of together. What pattern fix speeds this up?",
+          "options": [
+            "Lowering `max_tokens` to 256",
+            "Instructing the coordinator to emit all independent `Task` tool calls in a single response turn for parallel execution",
+            "Removing `\"Task\"` from `allowed_tools`",
+            "Switching from `tool_use` to plain text JSON parsing"
+          ],
+          "answer": 1,
+          "why": "Parallel subagent execution happens when the coordinator emits multiple `Task` `tool_use` blocks in one assistant turn."
+        }
+      ]
+    }
+  }
+]

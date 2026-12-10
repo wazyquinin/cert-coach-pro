@@ -25,6 +25,36 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 let settings = null;
 let models = [];
+let histCache = [];
+let usageCache = [];
+let sessionCache = null;
+let appInfoCache = null;
+let examDataReady = false;
+let activeScreen = 'home';
+let switchingExam = false;
+window.__bootInstanceId = Date.now();
+
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function animateEl(el, cls = 'stage-enter') {
+  if (!el || prefersReducedMotion() || document.documentElement.classList.contains('app-booting')) return;
+  el.classList.remove('stage-enter', 'cert-swap', 'cert-switched');
+  void el.offsetWidth;
+  el.classList.add(cls);
+  clearTimeout(el._animTimer);
+  const clean = () => {
+    el.classList.remove(cls);
+    clearTimeout(el._animTimer);
+  };
+  el.addEventListener('animationend', clean, { once: true });
+  el._animTimer = setTimeout(clean, cls === 'cert-switched' ? 380 : 250);
+}
+function pulseThemeTransition() {
+  if (prefersReducedMotion()) return;
+  const root = document.documentElement;
+  root.classList.add('theme-switching');
+  clearTimeout(pulseThemeTransition.t);
+  pulseThemeTransition.t = setTimeout(() => root.classList.remove('theme-switching'), 220);
+}
 
 // ---------- Exam (Settings → Exam) ----------
 // The domain and task tables start as Architect – Foundations; applyCert() refills them in place.
@@ -33,6 +63,7 @@ let CERTS = [];
 let CERT = null;
 const DOMAINS = [1, 2, 3, 4, 5];
 const architect = () => !CERT || CERT.id === 'CCAR-F';
+const canExamSim = () => Math.max(bank.items.length, typeof curriculumItems === 'function' ? curriculumItems().length : 0) >= (CERT ? CERT.items : 60);
 const isTask = (t) => typeof t === 'string' && Object.hasOwn(TASK_NAMES, t);
 
 function applyCert(c) {
@@ -59,29 +90,61 @@ function applyCert(c) {
   $('#heroExam').textContent = `Claude Certified ${c.name}`;
   $('#homeExam').textContent = `Claude Certified ${c.name}`;
   $('#progExam').textContent = `Claude Certified ${c.name}`;
-  if (!SCENARIOS.length) $('#heroSub').textContent = 'Questions harder than the real exam. Every answer is scored and your weak areas are tracked.';
+  if ($('#heroSub')) {
+    $('#heroSub').textContent = SCENARIOS.length
+      ? 'Scenario questions harder than the real exam. Every answer is scored and your weak areas are tracked.'
+      : 'Questions harder than the real exam. Every answer is scored and your weak areas are tracked.';
+  }
   $('#domainSel').innerHTML = DOMAINS.map((d) => `<option value="${d}">Domain ${d} — ${esc(DOMAIN_FULL[d])} (${DOMAIN_WEIGHT[d]}%)</option>`).join('');
   $('#scenarioSel').innerHTML = SCENARIOS.map((s) => `<option>${esc(s)}</option>`).join('');
   $('[data-group="focus"] [data-value="scenario"]').hidden = !SCENARIOS.length;
+  const exSpan = $('#lenExam span');
+  if (exSpan) exSpan.textContent = `${c.items} questions · ${c.minutes} min · real format`;
   fillGenFocus();
+  if ($('#examSelect')) {
+    $('#examSelect').innerHTML = CERTS.map((e) => `<option value="${esc(e.id)}">Tier ${e.tier || ''} · ${esc(e.name)} (${esc(e.id)})${e.id === 'CCAR-F' ? ' — default' : ''}</option>`).join('');
+    $('#examSelect').value = c.id;
+  }
+  if ($('#topExamCode')) $('#topExamCode').textContent = c.id;
+  if ($('#topExamLabel')) $('#topExamLabel').textContent = c.name;
+  if ($('#topExamMenu')) {
+    let lastLvl = '';
+    $('#topExamMenu').innerHTML =
+      `<div class="top-exam-head"><span>Switch certification</span><span class="top-exam-order">Easiest → Toughest</span></div>` +
+      CERTS.map((e) => {
+        const on = e.id === c.id;
+        const lvl = e.level || (e.id.endsWith('-P') ? 'Professional' : 'Foundations');
+        const div = lvl !== lastLvl ? ((lastLvl = lvl), `<div class="top-exam-div">${lvl === 'Foundations' ? 'Foundations · Tiers 1–3' : 'Professional · Tiers 4–5'}</div>`) : '';
+        return `${div}<button type="button" class="top-exam-opt${on ? ' on' : ''}" data-switch-exam="${esc(e.id)}" role="option" aria-selected="${on}">
+          <span class="top-exam-opt-top">
+            <span class="top-exam-opt-code">${esc(e.id)}</span>
+            <b class="top-exam-opt-name">${esc(e.name)}</b>
+            ${e.tier ? `<span class="top-exam-tier${lvl === 'Professional' ? ' pro' : ''}">T${e.tier}</span>` : ''}
+            ${on ? '<span class="top-exam-opt-check" aria-hidden="true">✓</span>' : ''}
+          </span>
+          <span class="top-exam-opt-meta">${e.toughness ? `${esc(e.toughness)} · ` : ''}${e.items} Qs · $${e.fee}</span>
+        </button>`;
+      }).join('');
+  }
 }
 
 function renderGuides() {
-  $('#examSelect').innerHTML = CERTS.map((e) => `<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.id)})${e.id === 'CCAR-F' ? ' — default' : ''}</option>`).join('');
+  $('#examSelect').innerHTML = CERTS.map((e) => `<option value="${esc(e.id)}">Tier ${e.tier || ''} · ${esc(e.name)} (${esc(e.id)})${e.id === 'CCAR-F' ? ' — default' : ''}</option>`).join('');
   $('#examSelect').value = CERT.id;
-  // What the app ships for each exam (kept in step with the Learn tab).
-  const has = { 'CCAR-F': ['Lessons', 'Question bank', 'Exam simulation'], 'CCDV-F': ['Lessons'] };
+  // Ordered easiest (Tier 1) → toughest (Tier 5) matching data/exams.json.
   $('#guideList').innerHTML = CERTS.map((e) => {
     const on = e.id === CERT.id;
-    const tags = (has[e.id] || ['Official outline', 'Lessons on request']).map((t) => `<span class="ex-tag">${t}</span>`).join('');
+    const taskTotal = e.domains.reduce((a, d) => a + d.tasks.length, 0);
+    const pro = e.level === 'Professional';
+    const tags = ['Full 5-step lessons', 'Interactive labs', 'Rule drill'].map((t) => `<span class="ex-tag">${t}</span>`).join('');
     return `<div class="exam-card${on ? ' on' : ''}" data-exam="${esc(e.id)}" role="radio" aria-checked="${on}" tabindex="0">
       <span class="ex-radio" aria-hidden="true"></span>
       <div class="ex-main">
-        <div class="ex-name"><b>${esc(e.name)}</b><span class="ex-id">${esc(e.id)}</span>${on ? '<span class="ex-cur">Current</span>' : ''}</div>
-        <div class="small muted">${e.items} questions · ${e.minutes} min · $${e.fee}</div>
+        <div class="ex-name"><span class="ex-tier${pro ? ' pro' : ''}">${esc(e.toughness || `Tier ${e.tier || ''}`)}</span><b>${esc(e.name)}</b><span class="ex-id">${esc(e.id)}</span>${on ? '<span class="ex-cur">Current</span>' : ''}</div>
+        <div class="small muted">${e.items} questions${e.scoredItems ? ` (${e.scoredItems} scored)` : ''} · ${e.minutes} min · ${e.domains.length} domains (${taskTotal} tasks) · $${e.fee}</div>
         <div class="ex-tags">${tags}</div>
       </div>
-      <button class="ghost ex-pdf" data-pdf="${esc(e.id)}" title="Opens the official PDF in your browser">Exam guide ↗</button>
+      ${e.guideUrl ? `<button class="ghost ex-pdf" data-pdf="${esc(e.id)}" title="Opens the official PDF in your browser">Exam guide ↗</button>` : ''}
     </div>`;
   }).join('');
   renderFit();
@@ -91,46 +154,50 @@ function renderGuides() {
 // Each answer adds points to the exams it fits. Only exams in data/exams.json are shown.
 const FIT_QS = [
   ['Do you write code in your job?', [
-    ['Yes, every day', { 'CCDV-F': 2, 'CCAR-F': 1, 'CCAR-P': 1 }],
+    ['Yes, every day', { 'CCDV-F': 2, 'CCDV-P': 2, 'CCAR-F': 1, 'CCAR-P': 1 }],
     ['Now and then', { 'CCAR-F': 1, 'CCAO-F': 1 }],
-    ['No', { 'CCAO-F': 3 }],
+    ['No', { 'CCAO-F': 4 }],
   ]],
   ['What do you mostly do with Claude?', [
-    ['Chat and Projects for my own work', { 'CCAO-F': 3 }],
-    ['Build apps on the API', { 'CCDV-F': 3 }],
-    ['Design agents, tools and MCP setups', { 'CCAR-F': 3 }],
-    ['Lead AI delivery for a team or client', { 'CCAR-P': 3 }],
+    ['Chat, Projects and Artifacts for my own work', { 'CCAO-F': 4 }],
+    ['Build and ship apps or agents on the API', { 'CCDV-F': 4 }],
+    ['Design agentic architectures, MCP tools and Claude Code workflows', { 'CCAR-F': 4 }],
+    ['Operate live Claude systems, evals, observability and agent fleets at scale', { 'CCDV-P': 4 }],
+    ['Lead enterprise AI architecture, cloud surfaces and governance', { 'CCAR-P': 4 }],
   ]],
   ['How long have you used Claude seriously?', [
-    ['Under 6 months', { 'CCAO-F': 1, 'CCAR-F': 1 }],
-    ['6 months or more', { 'CCDV-F': 1, 'CCAR-F': 1 }],
-    ['Over a year, in production', { 'CCAR-P': 2, 'CCAR-F': 1 }],
+    ['Under 6 months', { 'CCAO-F': 2 }],
+    ['6 months or more', { 'CCDV-F': 2, 'CCAR-F': 2 }],
+    ['Over a year, owning systems in production', { 'CCDV-P': 3, 'CCAR-P': 3 }],
   ]],
   ['Do you use Claude Code?', [
-    ['Daily', { 'CCAR-F': 2, 'CCDV-F': 1 }],
-    ['Sometimes', { 'CCAR-F': 1, 'CCDV-F': 1 }],
-    ['Never', { 'CCAO-F': 1 }],
+    ['Daily, or direct coding agent fleets', { 'CCAR-F': 2, 'CCDV-P': 2, 'CCDV-F': 1 }],
+    ['Sometimes', { 'CCDV-F': 1, 'CCAR-F': 1, 'CCAR-P': 1 }],
+    ['Never', { 'CCAO-F': 2 }],
   ]],
   ['Which best describes your role?', [
-    ['Junior to mid engineer', { 'CCDV-F': 2 }],
-    ['Senior engineer or architect', { 'CCAR-F': 2, 'CCAR-P': 1 }],
-    ['Tech lead who works with stakeholders', { 'CCAR-P': 2, 'CCAR-F': 1 }],
-    ['Non-technical role', { 'CCAO-F': 3 }],
+    ['Software, AI/ML or solutions engineer (1–5 years)', { 'CCDV-F': 3 }],
+    ['Solution architect designing Claude systems', { 'CCAR-F': 3 }],
+    ['Senior/staff engineer or SRE running production AI', { 'CCDV-P': 3 }],
+    ['Lead architect working across cloud, security and stakeholders', { 'CCAR-P': 3 }],
+    ['Business, operations, PM or knowledge worker', { 'CCAO-F': 3 }],
   ]],
   ['Who decides cost, safety and governance in your work?', [
-    ['I do, for the team or company', { 'CCAR-P': 2 }],
-    ['I pick models and watch cost', { 'CCDV-F': 2 }],
-    ['I follow the rules others set', { 'CCAO-F': 1, 'CCAR-F': 1 }],
+    ['I design compliance, risk and SLA guardrails across teams', { 'CCAR-P': 3 }],
+    ['I own uptime, SLIs/SLOs, eval gates and runtime guardrails in prod', { 'CCDV-P': 3 }],
+    ['I pick models, prompt caching and API error handling for my app', { 'CCDV-F': 2, 'CCAR-F': 1 }],
+    ['I follow organizational AI rules in my daily work', { 'CCAO-F': 2 }],
   ]],
 ];
 const fitAns = [];
 
-// Plain-language facts, taken from each exam's official guide (audience + recommended experience).
+// Plain-language facts, ordered easiest (Tier 1) → toughest (Tier 5), from each exam's official guide.
 const FIT_INFO = {
-  'CCAO-F': { level: 'Foundations', pick: 'You use Claude in your own work and don\'t write code.', code: 'Not needed', exp: 'Regular use of Claude at work', test: 'Good prompts, checking Claude\'s answers, choosing the right Claude product, safe and responsible use' },
-  'CCDV-F': { level: 'Foundations', pick: 'You\'re a software engineer building apps with Claude.', code: 'Yes: Python or TypeScript, REST APIs', exp: '1–5 years coding, 6+ months with Claude', test: 'Wiring the API into apps, picking models and controlling cost, prompts, tools and MCP' },
-  'CCAR-F': { level: 'Foundations', pick: 'You design how Claude fits into systems: agents, tools, Claude Code.', code: 'Yes: you build with the API, Agent SDK and MCP', exp: '6+ months building with Claude', test: 'Agent design, tools and MCP, Claude Code setup, reliable output, managing context' },
-  'CCAR-P': { level: 'Professional', pick: 'You\'re a senior engineer or architect who delivers AI systems end to end.', code: 'Yes: solid software engineering', exp: '3+ years in systems architecture, 6+ months with Claude in production', test: 'Solution design, integration, evaluation, governance and safety, working with stakeholders' },
+  'CCAO-F': { level: 'Foundations', pick: 'You use claude.ai, Projects and Skills in business or knowledge work and don\'t write code.', code: 'Not needed', exp: 'Regular hands-on use of Claude at work', test: 'Prompting, output verification & hallucinations, Projects/Artifacts/Skills, workflow delegation, data sensitivity' },
+  'CCDV-F': { level: 'Foundations', pick: 'You\'re a developer building, integrating and shipping Claude apps, agents and MCP tools.', code: 'Yes: Python or TypeScript, REST APIs', exp: '1–5 years coding, 6+ months with Claude', test: 'Agent SDK & workflows, Messages API & resilience, Claude Code, evals, model/cost tuning, prompt injection & MCP' },
+  'CCAR-F': { level: 'Foundations', pick: 'You design how Claude fits into systems: agentic loops, MCP tools and Claude Code workflows.', code: 'Yes: API, Agent SDK, Claude Code and MCP', exp: '6+ months building with Claude', test: 'Multi-agent orchestration, tool & MCP design, Claude Code setup, structured output, context & reliability' },
+  'CCDV-P': { level: 'Professional', pick: 'You\'re a senior/staff engineer or SRE operating production Claude systems and coding-agent fleets at scale.', code: 'Yes: production systems, APIs, CI/CD & SRE', exp: 'Production ownership of tool-using Claude agents at scale', test: 'Durable agents, observability & SLIs/SLOs, incident debugging, LLM-as-judge CI gates, runtime guardrails, agent fleets' },
+  'CCAR-P': { level: 'Professional', pick: 'You\'re a senior architect or tech lead delivering enterprise Claude solutions end to end.', code: 'Yes: systems architecture & engineering', exp: '3+ years in architecture/platform eng., 6+ months with Claude in prod', test: 'Cloud surfaces (Bedrock/Vertex/Foundry), RAG & integration, evals, compliance & HITL, ADRs & SLAs' },
 };
 const fitBest = () => {
   if (fitAns.filter((a) => a != null).length < FIT_QS.length) return null;
@@ -143,18 +210,18 @@ function renderFit() {
   const ranked = fitBest();
   const best = ranked && ranked[0].e.id;
   const cards = CERTS.map((e) => {
-    const f = FIT_INFO[e.id] || { level: '', pick: e.audience || '', code: '–', exp: '–', test: '' };
+    const f = FIT_INFO[e.id] || { level: e.level || '', pick: e.audience || '', code: '–', exp: '–', test: '' };
     const tag = e.id === best ? '<span class="fit-tag best">Best fit for you</span>' : e.id === CERT.id ? '<span class="fit-tag">Your pick</span>' : '';
     return `<div class="fit-col${e.id === best ? ' best' : ''}">
-      <div class="fit-col-h"><span class="fit-lvl ${f.level === 'Professional' ? 'pro' : ''}">${esc(f.level)}</span>${tag}</div>
+      <div class="fit-col-h"><span class="fit-lvl ${f.level === 'Professional' ? 'pro' : ''}">${e.tier ? `Tier ${e.tier} · ` : ''}${esc(f.level)}</span>${tag}</div>
       <b class="fit-name">${esc(e.name)}</b>
       <p class="fit-pick">${esc(f.pick)}</p>
       <dl class="fit-facts"><dt>Coding</dt><dd>${esc(f.code)}</dd><dt>Experience</dt><dd>${esc(f.exp)}</dd><dt>Tested on</dt><dd>${esc(f.test)}</dd></dl>
-      <span class="fit-meta">${e.items} questions · ${e.minutes / 60} hours · $${e.fee}</span>
+      <span class="fit-meta">${e.items} questions${e.scoredItems ? ` (${e.scoredItems} scored)` : ''} · ${e.minutes / 60} hours · $${e.fee}</span>
     </div>`;
   }).join('');
   $('#fitCompare').innerHTML = `<div class="fit-intro">
-      <p><b>Two levels.</b> <b>Foundations</b> has three exams, one for each kind of work. <b>Professional</b> is the advanced one. The Professional guide lists no required exam, so you don't have to take a Foundations one first.</p>
+      <p><b>Ordered easiest to toughest (Tier 1 → Tier 5).</b> <b>Foundations</b> covers Associate, Developer, and Architect. <b>Professional</b> covers production Developer SRE and Enterprise Architect. Neither Professional exam requires a Foundations credential first, though Foundations scope is assumed knowledge.</p>
       <p class="muted">Read the <b>Pick this if</b> line on each card. If more than one fits, answer the questions below.</p>
     </div>
     <div class="fit-cols">${cards}</div>`;
@@ -189,29 +256,302 @@ $('#set-fit').addEventListener('click', (e) => {
     return renderFit();
   }
   const p = e.target.closest('[data-fit-pick]');
-  if (p) pickExam($(`#guideList .exam-card[data-exam="${p.dataset.fitPick}"]`));
+  if (p) switchExam(p.dataset.fitPick);
 });
 
-// Exam cards drive the hidden select, so the switch logic stays in one place.
+function closeExamMenu(restoreFocus = false) {
+  const menu = $('#topExamMenu');
+  const btn = $('#topExamBtn');
+  if (menu) menu.hidden = true;
+  if (btn) {
+    btn.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) btn.focus();
+  }
+}
+
+function toggleExamMenu(focusList = false) {
+  const menu = $('#topExamMenu');
+  const btn = $('#topExamBtn');
+  if (!menu || !btn) return;
+  const open = menu.hidden;
+  if (open) {
+    closeModals();
+    closeScaleMenu();
+  }
+  menu.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+  if (open && focusList) {
+    const active = $('#topExamMenu .top-exam-opt.on') || $('#topExamMenu .top-exam-opt');
+    if (active) active.focus();
+  }
+}
+
+const clampUiScale = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(1.4, Math.max(0.85, Math.round(n * 20) / 20)) : 1;
+};
+
+function applyAppearance(s = settings) {
+  const z = clampUiScale(s && s.uiScale !== undefined ? s.uiScale : 1);
+  const f = s && s.fontStyle === 'serif' ? 'serif' : 'sans';
+  document.documentElement.style.setProperty('--ui-scale', String(z));
+  document.documentElement.dataset.font = f;
+  if (ipc.platform === 'android') document.documentElement.style.zoom = String(z);
+  const pct = `${Math.round(z * 100)}%`;
+  if ($('#topScaleVal')) $('#topScaleVal').textContent = pct;
+  if ($('#setScaleVal')) $('#setScaleVal').textContent = pct;
+  $$('[data-scale-set]').forEach((b) => {
+    const on = Math.abs(Number(b.dataset.scaleSet) - z) < 0.001;
+    b.classList.toggle('on', on);
+    if (!b.classList.contains('linkish')) b.setAttribute('aria-pressed', String(on));
+  });
+  $$('[data-font-pick]').forEach((b) => {
+    const on = b.dataset.fontPick === f;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', String(on));
+  });
+}
+
+async function setUiScale(next) {
+  const z = clampUiScale(next);
+  if (settings) settings.uiScale = z;
+  applyAppearance({ ...settings, uiScale: z });
+  settings = await ipc.saveSettings({ uiScale: z });
+  applyAppearance(settings);
+}
+
+function stepUiScale(delta) {
+  const cur = settings && settings.uiScale !== undefined ? settings.uiScale : 1;
+  return setUiScale(clampUiScale(cur + delta));
+}
+
+async function setFontStyle(style) {
+  const f = style === 'serif' ? 'serif' : 'sans';
+  if (settings) settings.fontStyle = f;
+  applyAppearance({ ...settings, fontStyle: f });
+  settings = await ipc.saveSettings({ fontStyle: f });
+  applyAppearance(settings);
+}
+
+function closeScaleMenu(restoreFocus = false) {
+  const menu = $('#topScaleMenu');
+  const btn = $('#openScale');
+  if (menu) menu.hidden = true;
+  if (btn) {
+    btn.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) btn.focus();
+  }
+}
+
+function toggleScaleMenu() {
+  const menu = $('#topScaleMenu');
+  const btn = $('#openScale');
+  if (!menu || !btn) return;
+  const open = menu.hidden;
+  if (open) {
+    closeModals();
+    closeExamMenu();
+  }
+  menu.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+}
+
+async function preloadExamData() {
+  const [qs, hist, usage, sess, info] = await Promise.all([
+    ipc.listQuestions(),
+    ipc.listHistory(),
+    ipc.listUsage(),
+    ipc.loadSession(),
+    window.api.appInfo(),
+    typeof loadLearn === 'function' ? loadLearn() : Promise.resolve(),
+    typeof refreshBankData === 'function' ? refreshBankData() : Promise.resolve(),
+  ]);
+  qCache = Array.isArray(qs) ? qs : [];
+  histCache = Array.isArray(hist) ? hist : [];
+  usageCache = Array.isArray(usage) ? usage : [];
+  sessionCache = sess || null;
+  appInfoCache = info || null;
+  examDataReady = true;
+  if (typeof syncBankSource === 'function') syncBankSource();
+}
+
+async function switchExam(nextId) {
+  closeExamMenu();
+  if (switchingExam) return;
+  if (!nextId || !CERTS.some((e) => e.id === nextId)) {
+    if ($('#examSelect') && CERT) $('#examSelect').value = CERT.id;
+    return;
+  }
+  if (CERT && nextId === CERT.id) return;
+  if (examActive()) {
+    if ($('#examSelect') && CERT) $('#examSelect').value = CERT.id;
+    toast('Submit or finish the exam simulation before switching exams.');
+    return setMsg('Submit or finish the exam simulation before switching exams.', 'err');
+  }
+  switchingExam = true;
+  try {
+    if (chat.running) await ipc.abort(chat.requestId);
+    settings = await ipc.saveSettings({ exam: nextId });
+    if (chat.mode) {
+      Object.assign(chat, {
+        mode: null,
+        running: false,
+        pending: null,
+        openQ: null,
+        offline: false,
+        bank: null,
+        localNext: null,
+        localNextRow: null,
+      });
+      if ($('#composer')) $('#composer').hidden = false;
+      if ($('#sessionBar')) $('#sessionBar').hidden = true;
+    }
+
+    const nextCert = CERTS.find((e) => e.id === nextId);
+    const [learnRaw, bankRaw, qs, hist, usage, sess, info] = await Promise.all([
+      ipc.getLearn().catch(() => null),
+      ipc.listBank().catch(() => ({ bank: [], jobs: [] })),
+      ipc.listQuestions().catch(() => []),
+      ipc.listHistory().catch(() => []),
+      ipc.listUsage().catch(() => []),
+      ipc.loadSession().catch(() => null),
+      window.api.appInfo().catch(() => null),
+    ]);
+    let r = learnRaw;
+    if (!r || !(r.lessons || []).length) {
+      r = { lessons: await ipc.listLessons().catch(() => []) };
+    }
+
+    // Apply all certificate data atomically in one synchronous frame with zero layout reload jump.
+    applyCert(nextCert);
+    if (typeof learn !== 'undefined') {
+      if (typeof termIndex !== 'undefined') termIndex = null;
+      if (typeof lastLearnView !== 'undefined') lastLearnView = null;
+      Object.assign(learn, {
+        examId: nextId,
+        lessons: r.lessons || [],
+        glossary: r.glossary || [],
+        primer: r.primer || [],
+        path: r.path || [],
+        handsOn: r.handsOn || [],
+        facts: r.facts || null,
+        scenarios: r.scenarios || [],
+        inScope: r.inScope || [],
+        outScope: r.outScope || [],
+        loaded: true,
+        view: 'overview',
+        filter: '',
+        navFilter: '',
+        navMode: 'all',
+        cramDom: '',
+        fc: { deck: 'all', dom: '', dueOnly: false, queue: [], i: 0, shown: false },
+        step: 0,
+        quiz: null,
+        lab: null,
+        drill: null,
+        cal: null,
+        calOpen: false,
+        prevDate: '',
+      });
+    }
+    if (typeof bank !== 'undefined') {
+      bank.items = (bankRaw && bankRaw.bank) || [];
+      bank.jobs = (bankRaw && bankRaw.jobs) || [];
+    }
+    if (typeof browse !== 'undefined') {
+      browse.domain = '';
+      browse.open = null;
+      browse.revealed.clear();
+      browse.limit = 40;
+    }
+    if (typeof exam !== 'undefined') exam = null;
+    qCache = Array.isArray(qs) ? qs : [];
+    histCache = Array.isArray(hist) ? hist : [];
+    usageCache = Array.isArray(usage) ? usage : [];
+    sessionCache = sess || null;
+    if (info) appInfoCache = info;
+    examDataReady = true;
+
+    sourceTouched = false;
+    if (typeof syncBankSource === 'function') syncBankSource();
+    renderGuides();
+
+    if ($('#learnNav')) $('#learnNav').scrollTop = 0;
+    if ($('#learnMain')) $('#learnMain').scrollTop = 0;
+    for (const id of ['home', 'train', 'browse', 'history']) {
+      const sc = $(`#screen-${id}`);
+      if (sc) sc.scrollTop = 0;
+    }
+
+    const target = activeScreen === 'chat' || activeScreen === 'exam' ? 'home' : activeScreen;
+    show(target, { certSwitch: true });
+    if (target !== 'home' && target !== 'train') refreshHomeSync();
+    animateEl($('#topExamBtn'), 'cert-switched');
+    window.dispatchEvent(new CustomEvent('exam:switched', { detail: { exam: nextId } }));
+  } finally {
+    switchingExam = false;
+  }
+}
+
+// Exam cards and the topbar popover both route through switchExam().
 function pickExam(card) {
   if (!card || card.classList.contains('on')) return;
-  if (examActive()) return toast('Submit or finish the exam simulation before switching exams.');
-  $('#examSelect').value = card.dataset.exam;
-  $('#examSelect').dispatchEvent(new Event('change'));
+  switchExam(card.dataset.exam);
 }
 $('#guideList').addEventListener('click', (e) => { if (!e.target.closest('[data-pdf]')) pickExam(e.target.closest('.exam-card')); });
 $('#guideList').addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('exam-card')) { e.preventDefault(); pickExam(e.target); }
 });
 
-$('#examSelect').addEventListener('change', async (e) => {
-  if (examActive()) {
-    e.target.value = CERT.id;
-    return setMsg('Submit or finish the exam simulation before switching exams.', 'err');
+$('#examSelect').addEventListener('change', (e) => switchExam(e.target.value));
+$('#topExamBtn')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleExamMenu(e.detail === 0);
+});
+$('#topExamMenu')?.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-switch-exam]');
+  if (b) switchExam(b.dataset.switchExam);
+});
+$('#topExamWrap')?.addEventListener('keydown', (e) => {
+  const menu = $('#topExamMenu');
+  if (!menu) return;
+  if (e.key === 'Escape' && !menu.hidden) {
+    e.preventDefault();
+    e.stopPropagation();
+    return closeExamMenu(true);
   }
-  if (chat.running) await ipc.abort(chat.requestId);
-  settings = await ipc.saveSettings({ exam: e.target.value });
-  location.reload();
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (menu.hidden) return toggleExamMenu(true);
+    const opts = [...$$('#topExamMenu .top-exam-opt')];
+    if (!opts.length) return;
+    const cur = opts.indexOf(document.activeElement);
+    const next = cur < 0 ? 0 : (cur + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length;
+    opts[next].focus();
+  }
+});
+document.addEventListener('click', (e) => {
+  const menu = $('#topExamMenu');
+  if (menu && !menu.hidden && !e.target.closest('#topExamWrap')) closeExamMenu();
+  const sMenu = $('#topScaleMenu');
+  if (sMenu && !sMenu.hidden && !e.target.closest('#topScaleWrap')) closeScaleMenu();
+  const stepBtn = e.target.closest('[data-scale-step]');
+  if (stepBtn) return stepUiScale(Number(stepBtn.dataset.scaleStep));
+  const setBtn = e.target.closest('[data-scale-set]');
+  if (setBtn) return setUiScale(Number(setBtn.dataset.scaleSet));
+  const fontBtn = e.target.closest('[data-font-pick]');
+  if (fontBtn) return setFontStyle(fontBtn.dataset.fontPick);
+});
+$('#openScale')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleScaleMenu();
+});
+$('#topScaleWrap')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('#topScaleMenu') && !$('#topScaleMenu').hidden) {
+    e.preventDefault();
+    e.stopPropagation();
+    closeScaleMenu(true);
+  }
 });
 
 // data-guide belongs to the study guide (guide.js), so the PDF buttons use data-pdf.
@@ -222,9 +562,22 @@ document.addEventListener('click', (e) => {
 
 // ---------- Navigation ----------
 // Leaving the chat screen only hides it; a running request keeps streaming into the hidden log.
-function show(screen) {
+function screenAnimTarget(screen, certSwitch) {
+  if (screen === 'home') return $('#screen-home .home');
+  if (screen === 'train') return $('#screen-train .home');
+  if (screen === 'browse') return $('#screen-browse .browse');
+  if (screen === 'history') return $('#screen-history .panel');
+  if (screen === 'settings') return certSwitch ? $('#screen-settings .set-card:not([hidden])') : $('#screen-settings .settings');
+  if (screen === 'learn') return certSwitch ? $('#screen-learn') : $('#learnMain > .lv');
+  return $(`#screen-${screen}`);
+}
+
+function show(screen, opts = {}) {
   if (screen === 'chat' && !chat.mode) screen = 'home';
   if (screen === 'exam' && !exam) screen = 'home';
+  const prevScreen = activeScreen;
+  const changed = prevScreen !== screen;
+  activeScreen = screen;
   // Exam clock per question: pause while the learner is on another screen.
   if (examActive()) {
     if (screen !== 'exam' && !exam.away) {
@@ -241,14 +594,13 @@ function show(screen) {
   $('#navSession').hidden = !chat.mode;
   $$('#nav button').forEach((b) => b.classList.toggle('active', b.dataset.go === screen));
   if (screen === 'history') renderHistory();
-  if (screen === 'learn') architect() ? renderLearn() : renderLearnOther();
+  if (screen === 'learn') renderLearn();
   if (screen === 'exam') renderExam();
   if (screen === 'browse') renderBrowse();
   if (screen === 'settings') fillSettingsForm();
   if (screen === 'home' || screen === 'train') refreshHome();
-  if (screen === 'home') {
-    refreshResumeBanner();
-    refreshExamBanner();
+  if (!opts.initial && (changed || opts.certSwitch)) {
+    animateEl(screenAnimTarget(screen, !!opts.certSwitch), opts.certSwitch ? 'cert-swap' : 'stage-enter');
   }
 }
 // Plain links between screens, e.g. Home → Progress.
@@ -263,12 +615,62 @@ $('#nav').addEventListener('click', (e) => {
   show(go);
 });
 
+const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+const isDarkActive = () =>
+  document.documentElement.classList.contains('dark') ||
+  (settings && settings.theme === 'dark') ||
+  ((!settings || !settings.theme || settings.theme === 'system') && darkMedia.matches);
+
+function syncQuickThemeBtn() {
+  const dark = isDarkActive();
+  document.documentElement.dataset.themeEffect = dark ? 'dark' : 'light';
+  const b = $('#quickThemeBtn');
+  if (b) b.title = dark ? 'Switch to Light theme' : 'Switch to Dark theme';
+}
+
+darkMedia.addEventListener('change', () => {
+  syncQuickThemeBtn();
+  if ($('#screen-history')?.classList.contains('active') && typeof renderInsights === 'function') {
+    renderInsights(qCache);
+  }
+});
+
+$('#quickThemeBtn')?.addEventListener('click', async () => {
+  const next = isDarkActive() ? 'light' : 'dark';
+  pulseThemeTransition();
+  if ($('#themeSelect')) $('#themeSelect').value = next;
+  syncThemePick();
+  settings = await ipc.saveSettings({ theme: next });
+  syncQuickThemeBtn();
+  if ($('#screen-history')?.classList.contains('active') && typeof renderInsights === 'function') {
+    setTimeout(() => renderInsights(qCache), 40);
+  }
+});
+
+function syncRailState(collapsed) {
+  document.documentElement.classList.toggle('rail-collapsed', !!collapsed);
+  const b = $('#railToggle');
+  if (b) {
+    b.setAttribute('aria-pressed', String(!!collapsed));
+    const lbl = b.querySelector('span');
+    if (lbl) lbl.textContent = collapsed ? 'Expand' : 'Collapse';
+    b.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+  }
+}
+
+$('#railToggle')?.addEventListener('click', () => {
+  const next = !document.documentElement.classList.contains('rail-collapsed');
+  setStore('railCollapsed', next);
+  syncRailState(next);
+});
+
 function updateBadge() {
   const m = models.find((x) => x.id === settings.model);
   const live = settings.hasKey && settings.model;
   $('#modelBadge').textContent = live ? (m ? m.name : settings.model) : 'Offline mode';
   $('#modelBadge').title = live ? 'Model used for live sessions' : 'Practising from the question bank. Add an API key in Settings for live features.';
   $('#modelBadge').classList.toggle('off', !live);
+  $('#modelBadge').classList.toggle('live', !!live);
 }
 
 // Live features need a key; offline bank practice never does.
@@ -284,9 +686,12 @@ function needLive(feature) {
 function fillSettingsForm() {
   const first = !settings.hasKey;
   $('#settingsTitle').textContent = 'Settings';
-  $('#settingsIntro').textContent = first
-    ? 'Everything works offline. Add an API key only if you want live sessions with Claude.'
-    : '';
+  $('#settingsIntro').textContent =
+    ipc.platform === 'android'
+      ? 'Offline companion · all 5 exams, 139 lessons & exam simulator included.'
+      : first
+        ? 'Everything works offline. Add an API key only if you want live sessions with Claude.'
+        : '';
   $('#keyStatus').textContent = settings.hasKey ? `Key saved · ${settings.keyHint}` : 'Offline · no key';
   $('#keyStatus').className = `set-pill ${settings.hasKey ? 'ok' : ''}`;
   $('#apiKey').value = '';
@@ -295,6 +700,7 @@ function fillSettingsForm() {
   $('#thinkingSelect').value = settings.thinking;
   $('#themeSelect').value = settings.theme || 'light';
   syncThemePick();
+  applyAppearance();
   renderGuides();
   $('#maxTokens').value = settings.maxTokens;
   $('#priceIn').value = settings.priceIn;
@@ -302,10 +708,13 @@ function fillSettingsForm() {
   $('#clearKey').hidden = !settings.hasKey;
   renderModelOptions();
   setMsg('');
-  window.api.appInfo().then((i) => {
-    const bank = i.bankVersion ? ` · Question bank v${i.bankVersion} (${i.builtInCount} built-in questions)` : '';
+  const writeVersionInfo = (i) => {
+    if (!i || !$('#versionInfo')) return;
+    const bank = i.bankVersion && i.builtInCount ? ` · Question bank v${i.bankVersion} (${i.builtInCount} built-in questions)` : '';
     $('#versionInfo').textContent = `Claude Cert Coach Pro v${i.appVersion}${bank}${i.guide ? ` · Follows ${i.guide}` : ''}`;
-  });
+  };
+  if (appInfoCache) writeVersionInfo(appInfoCache);
+  else window.api.appInfo().then((i) => writeVersionInfo((appInfoCache = i)));
 }
 
 function renderModelOptions() {
@@ -348,8 +757,10 @@ function fillDefaultPrices(model) {
 $('#modelSelect').addEventListener('change', (e) => fillDefaultPrices(e.target.value));
 // Appearance saves on its own, so offline users without a key can change it too.
 $('#themeSelect').addEventListener('change', async (e) => {
+  pulseThemeTransition();
   syncThemePick();
   settings = await ipc.saveSettings({ theme: e.target.value });
+  syncQuickThemeBtn();
 });
 function syncThemePick() {
   $$('[data-theme-pick]').forEach((b) => b.setAttribute('aria-checked', b.dataset.themePick === $('#themeSelect').value));
@@ -363,6 +774,7 @@ function showSetTab(id) {
   $$('#screen-settings .set-card').forEach((c) => { c.hidden = c.id !== id; });
   $$('[data-set-nav]').forEach((a) => a.classList.toggle('on', a.dataset.setNav === id));
   $('#screen-settings').scrollTop = 0;
+  animateEl($(`#${id}`), 'stage-enter');
 }
 $('#screen-settings').addEventListener('click', (e) => {
   const t = e.target.closest('[data-set-nav], [data-set-tab]');
@@ -545,7 +957,7 @@ function recommend(st, rd) {
   return { length: '10', focus: 'domain', domain: g, why: `Domain ${g} is holding your readiness back (score ${Math.round(100 * gp.score)}%).` };
 }
 
-// Semicircle gauge with a tick at the target.
+// Semicircle gauge with subtle calibrated track & crisp 80% threshold marker.
 function gaugeHtml(pct, mark) {
   const len = Math.PI * 52;
   const v = Math.max(0, Math.min(100, pct)) / 100;
@@ -554,7 +966,11 @@ function gaugeHtml(pct, mark) {
   const y = (r) => (64 - Math.sin(a) * r).toFixed(1);
   const arc = 'M 12 64 A 52 52 0 0 1 116 64';
   return `<div class="gauge${pct >= mark ? ' done' : ''}" role="img" aria-label="${pct}%, target ${mark}%">
-    <svg viewBox="0 0 128 72" aria-hidden="true"><path d="${arc}" class="g-track"/>${v ? `<path d="${arc}" class="g-fill" stroke-dasharray="${(len * v).toFixed(1)} ${len.toFixed(1)}"/>` : ''}<line x1="${x(42)}" y1="${y(42)}" x2="${x(62)}" y2="${y(62)}" class="g-mark"/></svg>
+    <svg viewBox="0 0 128 74" aria-hidden="true">
+      <path d="${arc}" class="g-track"/>
+      ${v ? `<path d="${arc}" class="g-fill" stroke-dasharray="${(len * v).toFixed(1)} ${len.toFixed(1)}"/>` : ''}
+      <line x1="${x(43)}" y1="${y(43)}" x2="${x(61)}" y2="${y(61)}" class="g-mark"/>
+    </svg>
     <div class="g-val">${pct}%</div></div>`;
 }
 
@@ -602,7 +1018,7 @@ function readinessHTML(rd, lv, ts) {
 }
 
 // ---------- Home: session builder (type → focus → difficulty) ----------
-const plan = { source: 'bank', length: '5', focus: 'all', level: 'adaptive' };
+const plan = { source: 'curriculum', length: '5', focus: 'all', level: 'adaptive' };
 let sourceTouched = false; // until the user picks, the source follows whether the bank has questions
 let weakTasks = [];
 let rec = null;
@@ -631,34 +1047,35 @@ function renderPlan() {
   $('#mockNote').hidden = !mock;
   $('#mockNote').textContent =
     plan.length === 'exam'
-      ? 'Like the real exam: 60 questions in 120 minutes from 4 random scenarios, in the official domain split. Move freely between questions, change answers, flag questions for review, and submit when ready. The clock keeps running if you leave.'
+      ? `Like the real exam: ${CERT.items} questions in ${CERT.minutes} minutes${SCENARIOS.length ? ' from 4 random scenarios' : ''}, in the official domain split. Move freely between questions, change answers, flag questions for review, and submit when ready. The clock keeps running if you leave.`
       : `A mock exam copies the real exam: ${SCENARIOS.length ? '4 random scenarios, ' : ''}the official domain split, Exam-level and Expert questions only, and no feedback until the end.`;
   $('#domainSel').hidden = mock || plan.focus !== 'domain';
   $('#scenarioSel').hidden = mock || plan.focus !== 'scenario';
-  const fromBank = plan.source === 'bank';
-  // "Practice all" only makes sense for the bank; live sessions fall back to a quick drill.
-  $('#lenAll').hidden = !fromBank;
-  $('#focusMissed').hidden = !fromBank;
-  $('#lenExam').hidden = !fromBank || !architect();
-  if (!fromBank && plan.length === 'all') return pick('length', '5');
-  if ((!fromBank || !architect()) && plan.length === 'exam') return pick('length', 'mock');
+  const offline = plan.source !== 'live';
+  // "Practice all" only makes sense offline; live sessions fall back to a quick drill.
+  $('#lenAll').hidden = !offline;
+  $('#focusMissed').hidden = !offline;
+  $('#lenExam').hidden = !offline || !canExamSim();
+  if (!offline && plan.length === 'all') return pick('length', '5');
+  if ((!offline || !canExamSim()) && plan.length === 'exam') return pick('length', 'mock');
   if (!SCENARIOS.length && plan.focus === 'scenario') return pick('focus', 'all');
-  if (!fromBank && plan.focus === 'missed') return pick('focus', 'all');
-  $('#planSummary').textContent = (fromBank ? 'From your question bank · ' : 'Live with Claude · ') + planText().summary + (fromBank ? bankAvailability() : '');
-  $('#startTraining').textContent = fromBank ? 'Start instantly →' : 'Start training →';
+  if (!offline && plan.focus === 'missed') return pick('focus', 'all');
+  const srcPrefix = plan.source === 'curriculum' ? 'From curriculum pool · ' : plan.source === 'bank' ? 'From your custom bank · ' : 'Live with Claude · ';
+  $('#planSummary').textContent = srcPrefix + planText().summary + (offline ? bankAvailability() : '');
+  $('#startTraining').textContent = offline ? 'Start instantly →' : 'Start training →';
 }
 
 // Builds the request sent to Claude (in the prompt's own command words) plus a title and summary.
 function planText() {
   const p = plan;
-  const n = p.length === 'exam' ? 60 : p.length === 'mock' ? 20 : p.length === 'all' ? 'all' : Number(p.length);
+  const n = p.length === 'exam' ? CERT.items : p.length === 'mock' ? 20 : p.length === 'all' ? 'all' : Number(p.length);
   const kind = { 5: 'Quick drill', 10: 'Quiz', mock: 'Mock exam', all: 'Practice all', exam: 'Exam simulation' }[p.length];
   const parts = [];
   const title = [kind];
   const summary = [`${n} questions`];
 
   if (p.length === 'exam') {
-    summary.push('120 minutes', '4 random scenarios', 'official domain split');
+    summary.push(`${CERT.minutes} minutes`, ...(SCENARIOS.length ? ['4 random scenarios'] : []), 'official domain split');
   } else if (p.length === 'mock') {
     parts.push('Mock exam.');
     summary.push('real exam format');
@@ -705,8 +1122,8 @@ $('#staticList').addEventListener('change', renderPlan);
 
 $('#startTraining').addEventListener('click', () => {
   const { request, title } = planText();
-  if (plan.source === 'bank' && plan.length === 'exam') return startExam();
-  if (plan.source === 'bank') {
+  if (plan.source !== 'live' && plan.length === 'exam') return startExam();
+  if (plan.source !== 'live') {
     return startBankSession({ ...plan, domain: $('#domainSel').value, scenario: $('#scenarioSel').value, title });
   }
   startPractice(request, title, plan.level === 'adaptive' && plan.length !== 'mock');
@@ -896,6 +1313,7 @@ async function endChat() {
   chat.localNextRow = null;
   $('#composer').hidden = false;
   $('#sessionBar').hidden = true;
+  sessionCache = null;
   await ipc.clearSession();
   show('home');
 }
@@ -1280,11 +1698,13 @@ function saveSession() {
   if (!chat.mode) return;
   const { sessionId, mode, title, plan, messages, usage, openQ, adaptive, noFeedback } = chat;
   const elapsed = Math.round(activeNow() / 1000);
-  ipc.saveSession({ sessionId, mode, title, plan, messages, usage, openQ, adaptive, noFeedback, elapsed, model: settings.model, savedAt: new Date().toISOString() });
+  sessionCache = { sessionId, mode, title, plan, messages, usage, openQ, adaptive, noFeedback, elapsed, model: settings.model, savedAt: new Date().toISOString() };
+  ipc.saveSession(sessionCache);
 }
 
-async function refreshResumeBanner() {
+function refreshResumeBannerSync(s = sessionCache) {
   const el = $('#resumeBanner');
+  if (!el) return;
   if (chat.mode) {
     // A live session: offer a way back instead of a resume.
     el.hidden = false;
@@ -1294,12 +1714,19 @@ async function refreshResumeBanner() {
     $('#discardBtn').hidden = true;
     return;
   }
-  const s = await ipc.loadSession();
   el.hidden = !s;
   $('#resumeLabel').textContent = 'Unfinished session';
   $('#resumeBtn').textContent = 'Resume';
   $('#discardBtn').hidden = false;
   if (s) $('#resumeText').textContent = `${s.title} · last activity ${new Date(s.savedAt).toLocaleString()}`;
+}
+
+async function refreshResumeBanner() {
+  if (examDataReady) refreshResumeBannerSync(sessionCache);
+  if (chat.mode) return refreshResumeBannerSync();
+  const s = await ipc.loadSession();
+  sessionCache = s || null;
+  refreshResumeBannerSync(sessionCache);
 }
 
 $('#resumeBtn').addEventListener('click', async () => {
@@ -1336,8 +1763,9 @@ $('#resumeBtn').addEventListener('click', async () => {
 
 $('#discardBtn').addEventListener('click', async () => {
   if (!confirm('Discard the unfinished session?')) return;
+  sessionCache = null;
   await ipc.clearSession();
-  refreshResumeBanner();
+  refreshResumeBannerSync(null);
 });
 
 // Re-render the transcript from the saved messages and re-open the last pending buttons.
@@ -1563,9 +1991,10 @@ function practiceStats(qs) {
 const DOMAIN_WEIGHT = { 1: 27, 2: 18, 3: 20, 4: 20, 5: 15 };
 
 // Dashboard: headline stats, per-domain readiness, weak-area availability.
-async function refreshHome() {
-  const [qs, hist] = await Promise.all([ipc.listQuestions(), ipc.listHistory()]);
+function refreshHomeSync(qs = qCache, hist = histCache, sess = sessionCache) {
   qCache = qs;
+  histCache = hist;
+  sessionCache = sess;
   const st = practiceStats(qs);
   const done = doneQs(qs);
   const lv = trainingLevel(done);
@@ -1624,7 +2053,30 @@ async function refreshHome() {
   renderPlan();
   renderHomeHead(rd);
   renderRecent(hist);
-  refreshBank().then(() => (architect() ? renderPathCard() : ($('#pathCard').hidden = true)));
+  renderBankCard();
+  if (typeof renderPathCardSync === 'function' && typeof learn !== 'undefined' && learn.loaded) renderPathCardSync();
+  refreshResumeBannerSync(sess);
+  refreshExamBanner();
+}
+
+async function refreshHome() {
+  if (examDataReady && typeof learn !== 'undefined' && learn.loaded) {
+    refreshHomeSync(qCache, histCache, sessionCache);
+    Promise.all([ipc.listQuestions(), ipc.listHistory(), ipc.loadSession()]).then(([qs, hist, sess]) => {
+      const qChanged = qs.length !== qCache.length || (qs.length && qs[qs.length - 1]?.answeredAt !== qCache[qCache.length - 1]?.answeredAt);
+      const hChanged = hist.length !== histCache.length || (hist.length && hist[0]?.date !== histCache[0]?.date);
+      const sChanged = (sess && sess.savedAt) !== (sessionCache && sessionCache.savedAt);
+      if (qChanged || hChanged || sChanged) {
+        refreshHomeSync(qs, hist, sess || null);
+      }
+    });
+    return;
+  }
+  const [qs, hist, sess] = await Promise.all([ipc.listQuestions(), ipc.listHistory(), ipc.loadSession()]);
+  if (typeof refreshBankData === 'function') await refreshBankData();
+  if (typeof loadLearn === 'function') await loadLearn();
+  if (typeof syncBankSource === 'function') syncBankSource();
+  refreshHomeSync(qs, hist, sess || null);
 }
 
 // ---------- Train: today's goal, streak and one-click quick starts ----------
@@ -1696,7 +2148,7 @@ function renderTrainTop() {
       <div class="today-txt">
         <b>${done ? 'Goal done for today 🎉' : "Today's goal"}</b>
         <span class="small muted">${today ? `${correct} of ${today} correct` : 'Nothing answered yet today'}${done ? '' : ` · ${left} to go`}</span>
-        <button class="${done ? 'secondary' : 'primary'} small-btn" data-qs="goal" data-n="${done ? 5 : Math.min(left, 20)}"${bank.items.length ? '' : ' disabled'}>${done ? '+5 bonus questions' : `Finish today's goal (${Math.min(left, 20)}) →`}</button>
+        <button class="${done ? 'secondary' : 'primary'} small-btn" data-qs="goal" data-n="${done ? 5 : Math.min(left, 20)}"${allOfflineItems().length ? '' : ' disabled'}>${done ? '+5 bonus questions' : `Finish today's goal (${Math.min(left, 20)}) →`}</button>
       </div>
     </div>
     <div class="today-week">
@@ -1707,7 +2159,9 @@ function renderTrainTop() {
       </div>
     </div>`;
 
-  const empty = !bank.items.length;
+  const offlineN = allOfflineItems().length;
+  const empty = !offlineN;
+  const diagPool = offlineN ? buildDiagnosticPool(allOfflineItems()) : [];
   const weak = weakestDomain();
   const due = empty ? 0 : srsSummary().due.length;
   const saved = empty ? 0 : savedItems().length;
@@ -1715,10 +2169,11 @@ function renderTrainTop() {
     `<button class="qs-card" data-qs="${id}"${off ? ' disabled' : ''}><span class="h-ico ${tone}">${ico}</span><span class="qs-txt"><b>${title}</b><span class="small muted">${sub}</span></span></button>`;
   $('#quickStarts').innerHTML = [
     card('warm', '⚡', 't-gold', 'Warm-up', '5 questions, all domains', empty),
+    card('diag', '🧭', 't-purple', 'Diagnostic', diagPool.length ? `${diagPool.length} Qs across all ${DOMAINS.length} domains` : 'Loading curriculum…', !diagPool.length),
     card('weak', '◎', 't-green', 'Weakest domain', weak ? `D${weak.d} ${esc(DOMAIN_NAMES[weak.d])} · ${Math.round(weak.acc * 100)}%` : 'Answer a few questions first', empty || !weak),
     card('review', '↻', 't-berry', 'Review due', due ? `${due} missed question${due === 1 ? '' : 's'} due today` : 'Nothing due today', !due),
     card('saved', '★', 't-purple', 'Saved questions', saved ? `${saved} saved` : 'Click ☆ Save on a question', !saved),
-    card('mock', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>', 't-teal', architect() ? 'Exam simulation' : 'Mock exam', architect() ? '60 questions · 120 min' : '20 questions, real format', empty),
+    card('mock', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>', 't-teal', canExamSim() ? 'Exam simulation' : 'Mock exam', canExamSim() ? `${CERT.items} questions · ${CERT.minutes} min` : '20 questions, real format', empty),
   ].join('');
 }
 
@@ -1730,18 +2185,24 @@ $('#screen-train').addEventListener('change', (e) => {
 $('#screen-train').addEventListener('click', (e) => {
   const c = e.target.closest('[data-qs]');
   if (!c || c.disabled) return;
+  const offlineSrc = bank.items.length ? 'bank' : 'curriculum';
   const go = (length, focus) => {
     sourceTouched = true;
-    pick('source', 'bank');
+    pick('source', offlineSrc);
     pick('length', length);
     pick('focus', focus);
     pick('level', 'adaptive');
     $('#startTraining').click();
   };
   const q = c.dataset.qs;
+  if (q === 'diag') {
+    const items = buildDiagnosticPool(allOfflineItems());
+    if (!items.length) return;
+    return startBankSession({ length: String(items.length), focus: 'diagnostic', items, level: 'Exam-level', mock: true, isDiagnostic: true, title: 'Baseline diagnostic' });
+  }
   if (q === 'goal') {
     const n = Number(c.dataset.n) || 5;
-    return startBankSession({ length: String(n), focus: 'all', level: 'adaptive', title: "Today's goal" });
+    return startBankSession({ length: String(n), focus: 'all', source: offlineSrc, level: 'adaptive', title: "Today's goal" });
   }
   if (q === 'warm') return go('5', 'all');
   if (q === 'weak') {
@@ -1756,14 +2217,14 @@ $('#screen-train').addEventListener('click', (e) => {
     if (items.length) startBankSession({ length: String(items.length), focus: 'saved', items, level: 'adaptive', title: 'Saved questions' });
     return;
   }
-  if (q === 'mock') go(architect() ? 'exam' : 'mock', 'all');
+  if (q === 'mock') go(canExamSim() ? 'exam' : 'mock', 'all');
 });
 
 // Home header: greeting, exam countdown and readiness in one line.
 function renderHomeHead(rd) {
   const h = new Date().getHours();
   $('#homeHello').textContent = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-  const date = getStore('examDate', '');
+  const date = getStore(typeof examStoreKey === 'function' ? examStoreKey('examDate') : 'examDate', '');
   const days = date ? Math.round((new Date(`${date}T00:00:00`) - new Date(new Date().toDateString())) / 864e5) : null;
   const when =
     days == null ? 'No exam date yet. <button class="linkish" data-go-to="learn">Set one in Learn</button> for a countdown and daily plan.'
@@ -1798,13 +2259,57 @@ $('#startWeak').addEventListener('click', () => {
   $('#startTraining').click();
 });
 
+function pillarsHtml(done) {
+  const ls = typeof learn !== 'undefined' && Array.isArray(learn.lessons) ? learn.lessons : [];
+  if (!ls.length) return '';
+  const readN = ls.filter((l) => readLessons().has(l.id)).length;
+  const scores = typeof labScores === 'function' ? labScores() : {};
+  let labsTotal = 0;
+  let labsDone = 0;
+  for (const l of ls) {
+    const labs = (l.study && l.study.labs) || [];
+    labsTotal += labs.length;
+    labs.forEach((_, i) => { if (scores[l.id] && scores[l.id][i] != null) labsDone++; });
+  }
+  const drillAll = typeof drillCards === 'function' ? drillCards() : [];
+  const dBox = typeof drillStore === 'function' ? drillStore() : {};
+  const drillMastered = drillAll.filter((c) => dBox[c.id] && dBox[c.id].box >= 3).length;
+  const fcStat = typeof flashStats === 'function' ? flashStats() : { mastered: 0, total: 0 };
+  const activeTotal = drillAll.length + fcStat.total;
+  const activeMastered = drillMastered + fcStat.mastered;
+  const rd = readiness(done);
+  const ts = timeStats(done);
+  const secPerQ = Math.round((((CERT && CERT.minutes) || 120) * 60) / ((CERT && CERT.items) || 60));
+  const row = (ico, title, cur, tot, pct, btnLabel, act) => `<div class="pillar">
+    <div class="pillar-top"><b>${ico} ${title}</b><span class="small muted">${tot ? `${cur}/${tot}` : `${pct}%`}</span></div>
+    <div class="bar"><i class="${pctTone(pct)}" style="width:${Math.min(100, pct)}%"></i></div>
+    <button class="ghost small-btn" data-pgo="${act}">${btnLabel} →</button>
+  </div>`;
+  return `<div class="overview pillars-card">
+    <h2 class="card-h"><span class="h-ico t-green">🎯</span>4-Pillar Exam Readiness Checklist</h2>
+    <div class="pillars-grid">
+      ${row('📖', 'Lessons studied', readN, ls.length, ls.length ? Math.round((100 * readN) / ls.length) : 0, 'Open Learn', 'learn')}
+      ${row('🧪', 'Scenario labs solved', labsDone, labsTotal, labsTotal ? Math.round((100 * labsDone) / labsTotal) : 0, 'Open Cram & Labs', 'cram')}
+      ${row('🃏', 'Rules & flashcards', activeMastered, activeTotal, activeTotal ? Math.round((100 * activeMastered) / activeTotal) : 0, 'Study flashcards', 'cards')}
+      <div class="pillar">
+        <div class="pillar-top"><b>⏱️ Practice readiness</b><span class="small muted">${rd.pct}% (target 80%)</span></div>
+        <div class="bar"><i class="${pctTone(rd.pct)}" style="width:${rd.pct}%"></i></div>
+        <div class="tiny muted">${ts.avg ? `Avg ${clock(ts.avg)}/Q (exam budget ${clock(secPerQ)}/Q)` : `Target pace ${clock(secPerQ)}/Q`}</div>
+        <button class="ghost small-btn" data-pgo="diag">Run diagnostic →</button>
+      </div>
+    </div>
+  </div>`;
+}
+
 function renderProgressOverview(qs) {
   const st = practiceStats(qs);
   const box = $('#overview');
+  const done = doneQs(qs);
+  const pillars = pillarsHtml(done);
   if (!st.total) {
-    box.innerHTML = `<div class="overview prog-empty">
-      <h2>Nothing to show yet</h2>
-      <p class="muted">Answer a few questions and this page fills in: readiness score, training level, accuracy per domain, weakest task statements and your sessions.</p>
+    box.innerHTML = `${pillars}<div class="overview prog-empty">
+      <h2>No practice questions answered yet</h2>
+      <p class="muted">Run a quick diagnostic or warm-up using the built-in curriculum questions and this page fills in: readiness score, training level, accuracy per domain, weakest task statements and your sessions.</p>
       <button class="primary" id="progStart">Start a 5-question warm-up →</button>
     </div>`;
     return;
@@ -1826,8 +2331,7 @@ function renderProgressOverview(qs) {
         .map((w) => `<button class="pd-chip" data-study="${esc(w.task)}" title="${esc(TASK_NAMES[w.task] || '')} · open the lesson"><b>${esc(w.task)}</b> ${w.correct}/${w.asked}</button>`)
         .join('')}</div></div>`
     : '';
-  const done = doneQs(qs);
-  box.innerHTML = `<div class="overview">${readinessHTML(readiness(done), trainingLevel(done), timeStats(done))}</div>
+  box.innerHTML = `${pillars}<div class="overview">${readinessHTML(readiness(done), trainingLevel(done), timeStats(done))}</div>
   <div class="overview prog-dom">
     <div class="pd-head">
       <h2 class="card-h"><span class="h-ico t-teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6" fill="currentColor"/></svg></span>By domain</h2>
@@ -1888,20 +2392,39 @@ function renderUsage(usage, qs) {
 }
 
 // ---------- History ----------
+let histFilter = 'all';
+$('#histFilters')?.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-histf]');
+  if (!b) return;
+  histFilter = b.dataset.histf;
+  $$('#histFilters button').forEach((x) => x.classList.toggle('on', x === b));
+  renderHistory();
+});
 $('#overview').addEventListener('click', (e) => {
+  const p = e.target.closest('[data-pgo]');
+  if (p) {
+    const a = p.dataset.pgo;
+    if (a === 'learn') return (learn.view = 'overview'), show('learn');
+    if (a === 'cram') return (learn.view = 'cram'), show('learn');
+    if (a === 'cards') return (learn.view = 'cards'), show('learn');
+    if (a === 'diag') return show('train'), $('#quickStarts [data-qs="diag"]')?.click();
+  }
   if (!e.target.closest('#progStart')) return;
   $('[data-go="train"]').click();
   $('#quickStarts [data-qs="warm"]')?.click();
 });
-async function renderHistory() {
-  const [list, qs, usage] = await Promise.all([ipc.listHistory(), ipc.listQuestions(), ipc.listUsage()]);
+function renderHistorySync(rawList = histCache, qs = qCache, usage = usageCache) {
+  histCache = rawList;
+  qCache = qs;
+  usageCache = usage;
+  const list = histFilter === 'exam' ? rawList.filter((h) => h.kind === 'mock_exam') : histFilter === 'practice' ? rawList.filter((h) => h.kind !== 'mock_exam') : rawList;
   renderUsage(usage, qs);
   renderProgressOverview(qs);
   renderInsights(qs);
   const box = $('#historyList');
-  $('#sessCount').textContent = list.length ? `· ${list.length}` : '';
+  $('#sessCount').textContent = rawList.length ? `· ${list.length}${histFilter !== 'all' ? ` of ${rawList.length}` : ''}` : '';
   if (!list.length) {
-    box.innerHTML = '<p class="muted small">No finished sessions yet. Results are saved automatically when a quiz or evaluation ends.</p>';
+    box.innerHTML = '<p class="muted small">No finished sessions match this filter yet. Results are saved automatically when a quiz or exam ends.</p>';
     return;
   }
   box.innerHTML = list
@@ -1913,9 +2436,12 @@ async function renderHistory() {
           return `<div class="dom">${esc(d.domain)} — ${d.correct}/${d.asked}<div class="bar"><i class="${pctTone(p)}" style="width:${p}%"></i></div></div>`;
         })
         .join('');
+      const missedChips = (h.missed_task_statements || []).length
+        ? `<div class="small"><b>Missed:</b><span class="pd-chips inline-chips">${h.missed_task_statements.map((t) => `<button class="pd-chip small-chip" data-study="${esc(t)}" title="Open lesson ${esc(t)}">${esc(t)}</button>`).join('')}</span></div>`
+        : '';
       const extra = [
         h.recommendation && `<div><b>Recommendation:</b> ${esc(h.recommendation)}</div>`,
-        h.missed_task_statements && h.missed_task_statements.length && `<div class="small"><b>Missed:</b> ${esc(h.missed_task_statements.join(', '))}</div>`,
+        missedChips,
         h.focus_next && `<div class="small"><b>Focus next:</b> ${esc(h.focus_next)}</div>`,
       ]
         .filter(Boolean)
@@ -1933,6 +2459,30 @@ async function renderHistory() {
     .join('');
 }
 
+async function renderHistory() {
+  if (examDataReady && typeof learn !== 'undefined' && learn.loaded) {
+    renderHistorySync(histCache, qCache, usageCache);
+    Promise.all([ipc.listHistory(), ipc.listQuestions(), ipc.listUsage()]).then(([rawList, qs, usage]) => {
+      const changed =
+        rawList.length !== histCache.length ||
+        qs.length !== qCache.length ||
+        usage.length !== usageCache.length ||
+        (rawList.length && rawList[0]?.date !== histCache[0]?.date) ||
+        (qs.length && qs[qs.length - 1]?.answeredAt !== qCache[qCache.length - 1]?.answeredAt);
+      if (changed && $('#screen-history')?.classList.contains('active')) renderHistorySync(rawList, qs, usage);
+      else {
+        histCache = rawList;
+        qCache = qs;
+        usageCache = usage;
+      }
+    });
+    return;
+  }
+  await loadLearn();
+  const [rawList, qs, usage] = await Promise.all([ipc.listHistory(), ipc.listQuestions(), ipc.listUsage()]);
+  renderHistorySync(rawList, qs, usage);
+}
+
 const pctTone = (p) => (p >= 80 ? 'ok' : p >= 60 ? 'mid' : 'bad');
 
 // Weak task-statement chips open their lesson.
@@ -1945,35 +2495,353 @@ async function resetHistory() {
   if (!confirm('Reset all progress?\n\nThis deletes every saved session result and the question log, and clears your curriculum progress (lessons read, quiz and scenario-lab scores, rule-drill cards, lesson notes). Your readiness, level, weak areas, time stats and repeat-avoidance all start over. Your exam date and settings are kept. This cannot be undone.')) return false;
   await Promise.all([ipc.clearHistory(), ipc.clearQuestions(), ipc.clearUsage()]);
   qCache = [];
+  histCache = [];
+  usageCache = [];
   training = { level: 1 };
   setSpend(0);
   resetLearnProgress(); // learn.js: lessons read, steps, quiz/lab scores, drill boxes
   return true;
 }
+$('#historyList')?.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-study]');
+  if (b) openLesson(b.dataset.study);
+});
 $('#clearHistory').addEventListener('click', async () => (await resetHistory()) && renderHistory());
 $('#resetProgress').addEventListener('click', async () => {
   if (await resetHistory()) setMsg('Progress and history reset.', 'ok');
 });
+$('#exportBackup')?.addEventListener('click', () => typeof exportStudyBackup === 'function' && exportStudyBackup().catch((err) => alert(cleanErr(err))));
+$('#importBackup')?.addEventListener('click', () => typeof importStudyBackup === 'function' && importStudyBackup().catch((err) => alert(cleanErr(err))));
+
+// ---------- Global Search Palette (Ctrl+K) & Keyboard Shortcuts Modal (?) ----------
+const CMD_SCOPES = [
+  ['all', 'All'],
+  ['lessons', 'Lessons'],
+  ['rules', 'Rules & Traps'],
+  ['glossary', 'Glossary'],
+  ['questions', 'Questions'],
+  ['actions', 'Actions'],
+];
+const cmdState = { scope: 'all', items: [], sel: 0 };
+
+function hiText(text, query, maxLen = 112) {
+  const s = String(text || '')
+    .replace(/`+/g, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const q = String(query || '').trim();
+  if (!s) return '';
+  let view = s;
+  if (s.length > maxLen) {
+    const idx = q ? s.toLowerCase().indexOf(q.toLowerCase()) : -1;
+    if (idx > Math.floor(maxLen * 0.45)) {
+      const start = Math.max(0, idx - Math.floor(maxLen * 0.3));
+      view = (start > 0 ? '…' : '') + s.slice(start, start + maxLen - 2) + (start + maxLen - 2 < s.length ? '…' : '');
+    } else {
+      view = s.slice(0, maxLen - 1) + '…';
+    }
+  }
+  if (!q) return esc(view);
+  const re = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'ig');
+  return view
+    .split(re)
+    .map((part, i) => (i % 2 ? `<mark class="cmd-hl">${esc(part)}</mark>` : esc(part)))
+    .join('');
+}
+
+function cmdCandidates(query) {
+  const q = query.trim().toLowerCase();
+  const buckets = { actions: [], lessons: [], rules: [], glossary: [], questions: [] };
+  const actions = [
+    { cat: 'actions', sec: 'Quick actions', ico: '⚡', kind: 'Action', title: 'Start 5-question warm-up', sub: 'Quick offline practice across all domains', run: () => { show('train'); $('#quickStarts [data-qs="warm"]')?.click(); } },
+    { cat: 'actions', sec: 'Quick actions', ico: '🧭', kind: 'Action', title: 'Run baseline diagnostic', sub: '2 questions per domain to pinpoint weak spots', run: () => { show('train'); $('#quickStarts [data-qs="diag"]')?.click(); } },
+    { cat: 'actions', sec: 'Quick actions', ico: '⚡', kind: 'Action', title: 'Open Rule drill', sub: 'Spaced-repetition flashcards built from exam traps', run: () => { learn.view = 'drill'; show('learn'); } },
+    { cat: 'actions', sec: 'Quick actions', ico: '🃏', kind: 'Action', title: 'Open Active-recall flashcards', sub: 'Self-test decision rules, quick recall, and glossary', run: () => { learn.view = 'cards'; show('learn'); } },
+    { cat: 'actions', sec: 'Quick actions', ico: '🎯', kind: 'Action', title: 'Open Exam cram sheet', sub: 'Your flagged watchlist, notes, tips & decision rules', run: () => { learn.view = 'cram'; show('learn'); } },
+    { cat: 'actions', sec: 'Quick actions', ico: '🖨️', kind: 'Action', title: 'Print 1-page cheat sheet', sub: 'Decision rules and weakest traps formatted for print', run: () => typeof printSheet === 'function' && printSheet('rules') },
+    { cat: 'actions', sec: 'Quick actions', ico: '⏱️', kind: 'Action', title: `Start ${CERT ? CERT.id : ''} Exam simulation`, sub: `${(CERT && CERT.items) || 60} questions · ${(CERT && CERT.minutes) || 120} minutes timed`, run: () => startExam() },
+    { cat: 'actions', sec: 'Quick actions', ico: '⌨️', kind: 'Action', title: 'Keyboard shortcuts (?)', sub: 'View all keyboard controls across Train, Exam & Learn', run: () => openKeysModal() },
+  ];
+  for (const a of actions) {
+    if (!q || `${a.title} ${a.sub}`.toLowerCase().includes(q)) buckets.actions.push(a);
+  }
+
+  const ls = typeof learn !== 'undefined' && Array.isArray(learn.lessons) ? learn.lessons : [];
+  for (const l of ls) {
+    const hay = `${l.id} ${l.title} ${l.summary || ''} ${(l.keyPoints || []).join(' ')}`.toLowerCase();
+    if (!q || hay.includes(q)) {
+      buckets.lessons.push({
+        cat: 'lessons',
+        sec: 'Lessons',
+        dom: l.domain,
+        ico: `D${l.domain}`,
+        kind: `Task ${l.id}`,
+        title: `${l.id} · ${l.title}`,
+        sub: l.summary || l.rule || '',
+        run: () => openLesson(l.id),
+      });
+    }
+    const traps = (l.traps || []).map((t) => t.wrong).join(' · ');
+    const ruleHay = `${l.id} ${l.title} ${l.rule || ''} ${l.examTip || ''} ${traps}`.toLowerCase();
+    if (!q || ruleHay.includes(q)) {
+      buckets.rules.push({
+        cat: 'rules',
+        sec: 'Decision rules & traps',
+        dom: l.domain,
+        ico: '⚖️',
+        kind: `Rule ${l.id}`,
+        title: `${l.id} · ${l.rule || l.title}`,
+        sub: q && traps.toLowerCase().includes(q) ? traps : l.examTip || traps || l.title,
+        run: () => {
+          if (typeof saveStep === 'function') saveStep(l.id, 3);
+          openLesson(l.id);
+        },
+      });
+    }
+  }
+
+  const gl = typeof learn !== 'undefined' && Array.isArray(learn.glossary) ? learn.glossary : [];
+  for (const g of gl) {
+    if (!q || `${g.term} ${g.def}`.toLowerCase().includes(q)) {
+      const dom = Number(String(g.task || '1')[0]) || 1;
+      buckets.glossary.push({
+        cat: 'glossary',
+        sec: 'Glossary',
+        dom,
+        ico: '📖',
+        kind: `Glossary · ${g.task || ''}`,
+        title: g.term,
+        sub: g.def,
+        run: () => (g.task ? openLesson(g.task) : ((learn.view = 'glossary'), show('learn'))),
+      });
+    }
+  }
+
+  const qs = typeof allOfflineItems === 'function' ? allOfflineItems() : [];
+  for (const it of qs) {
+    const hay = `${it.task_statement} ${it.concept || ''} ${it.scenario || ''} ${it.question}`.toLowerCase();
+    if (!q || hay.includes(q)) {
+      buckets.questions.push({
+        cat: 'questions',
+        sec: 'Practice questions',
+        dom: Number(String(it.task_statement || '1')[0]) || 1,
+        ico: '❓',
+        kind: `Question ${it.task_statement}`,
+        title: it.question,
+        sub: `${it.scenario || ''} · ${it.difficulty}`,
+        run: () => startBankSession({ length: '1', focus: 'retry', items: [it], level: 'adaptive', title: `Question ${it.task_statement}` }),
+      });
+    }
+  }
+
+  const counts = {
+    lessons: buckets.lessons.length,
+    rules: buckets.rules.length,
+    glossary: buckets.glossary.length,
+    questions: buckets.questions.length,
+    actions: buckets.actions.length,
+    all: buckets.actions.length + buckets.lessons.length + buckets.rules.length + buckets.glossary.length + buckets.questions.length,
+  };
+
+  let items;
+  if (cmdState.scope !== 'all') {
+    items = buckets[cmdState.scope].slice(0, 60);
+  } else if (!q) {
+    items = [...buckets.actions.slice(0, 8), ...buckets.lessons.slice(0, 12)];
+  } else {
+    items = [
+      ...buckets.lessons.slice(0, 8),
+      ...buckets.rules.slice(0, 6),
+      ...buckets.glossary.slice(0, 6),
+      ...buckets.questions.slice(0, 6),
+      ...buckets.actions.slice(0, 4),
+    ];
+  }
+  return { items, counts };
+}
+
+function renderCmd() {
+  const query = $('#cmdInput').value;
+  if ($('#cmdClear')) $('#cmdClear').hidden = !query;
+  const { items, counts } = cmdCandidates(query);
+  cmdState.items = items;
+  if (cmdState.sel >= items.length) cmdState.sel = 0;
+
+  $('#cmdTabs').innerHTML = CMD_SCOPES.map(([k, lb]) => {
+    const n = counts[k] || 0;
+    return `<button type="button" class="cmd-tab${cmdState.scope === k ? ' active' : ''}" data-cmdscope="${k}" role="tab" aria-selected="${cmdState.scope === k}">${lb}<span>${n}</span></button>`;
+  }).join('');
+
+  let lastSec = '';
+  $('#cmdList').innerHTML = items.length
+    ? items
+        .map((it, i) => {
+          const secHead = it.sec !== lastSec ? ((lastSec = it.sec), `<div class="cmd-sec">${esc(it.sec)}</div>`) : '';
+          const domStyle = it.dom ? ` style="--dc: var(--d${it.dom})"` : '';
+          const sel = i === cmdState.sel;
+          return `${secHead}<button type="button" class="cmd-item${sel ? ' sel' : ''}" data-cmd="${i}" role="option" aria-selected="${sel}"${domStyle}>
+            <span class="cmd-ico${it.dom ? ' dom' : ''}">${esc(it.ico || '•')}</span>
+            <span class="cmd-item-main">
+              <b>${hiText(it.title, query, 96)}</b>
+              <span class="small muted">${hiText(it.sub, query, 118)}</span>
+            </span>
+            <span class="cmd-item-tag">${esc(it.kind)}</span>
+            ${sel ? '<kbd class="cmd-enter">↵</kbd>' : ''}
+          </button>`;
+        })
+        .join('')
+    : '<div class="cmd-empty muted">No matching lessons, rules, glossary terms, or questions.<div class="tiny" style="margin-top:4px">Try another keyword or switch tabs with <kbd>Tab</kbd>.</div></div>';
+
+  if ($('#cmdCount')) {
+    const total = counts[cmdState.scope] || 0;
+    $('#cmdCount').textContent = items.length < total ? `Showing ${items.length} of ${total}` : `${items.length} match${items.length === 1 ? '' : 'es'}`;
+  }
+}
+
+async function openCmd(initialScope = 'all') {
+  closeExamMenu();
+  closeScaleMenu();
+  if (typeof loadLearn === 'function') await loadLearn();
+  $('#keysModal').hidden = true;
+  $('#cmdModal').hidden = false;
+  $('#cmdInput').value = '';
+  cmdState.scope = initialScope;
+  cmdState.sel = 0;
+  renderCmd();
+  $('#cmdInput').focus();
+}
+function closeModals() {
+  $('#cmdModal').hidden = true;
+  $('#keysModal').hidden = true;
+}
+function openKeysModal() {
+  closeExamMenu();
+  closeScaleMenu();
+  $('#cmdModal').hidden = true;
+  $('#keysModal').hidden = false;
+}
+$('#openSearch')?.addEventListener('click', () => openCmd());
+$('#openKeys')?.addEventListener('click', openKeysModal);
+$('#closeCmd')?.addEventListener('click', closeModals);
+$('#closeKeys')?.addEventListener('click', closeModals);
+$('#cmdClear')?.addEventListener('click', () => {
+  $('#cmdInput').value = '';
+  cmdState.sel = 0;
+  renderCmd();
+  $('#cmdInput').focus();
+});
+$('#cmdTabs')?.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cmdscope]');
+  if (!b) return;
+  cmdState.scope = b.dataset.cmdscope;
+  cmdState.sel = 0;
+  renderCmd();
+  $('#cmdInput').focus();
+});
+$('#cmdModal')?.addEventListener('click', (e) => {
+  if (e.target === $('#cmdModal')) return closeModals();
+  const b = e.target.closest('[data-cmd]');
+  if (!b) return;
+  const item = cmdState.items[Number(b.dataset.cmd)];
+  closeModals();
+  if (item) item.run();
+});
+$('#keysModal')?.addEventListener('click', (e) => { if (e.target === $('#keysModal')) closeModals(); });
+$('#cmdInput')?.addEventListener('input', () => { cmdState.sel = 0; renderCmd(); });
+$('#cmdInput')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const cur = CMD_SCOPES.findIndex(([k]) => k === cmdState.scope);
+    const next = (cur + (e.shiftKey ? -1 : 1) + CMD_SCOPES.length) % CMD_SCOPES.length;
+    cmdState.scope = CMD_SCOPES[next][0];
+    cmdState.sel = 0;
+    return renderCmd();
+  }
+  if (e.key === 'ArrowDown') (e.preventDefault(), (cmdState.sel = Math.min(cmdState.items.length - 1, cmdState.sel + 1)), renderCmd(), $('#cmdList .sel')?.scrollIntoView({ block: 'nearest' }));
+  else if (e.key === 'ArrowUp') (e.preventDefault(), (cmdState.sel = Math.max(0, cmdState.sel - 1)), renderCmd(), $('#cmdList .sel')?.scrollIntoView({ block: 'nearest' }));
+  else if (e.key === 'Enter') {
+    e.preventDefault();
+    const item = cmdState.items[cmdState.sel];
+    closeModals();
+    if (item) item.run();
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+    if (e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      return $('#cmdModal').hidden ? openCmd() : closeModals();
+    }
+    if (e.key === '=' || e.key === '+') {
+      e.preventDefault();
+      return stepUiScale(0.05);
+    }
+    if (e.key === '-' || e.key === '_') {
+      e.preventDefault();
+      return stepUiScale(-0.05);
+    }
+    if (e.key === '0') {
+      e.preventDefault();
+      return setUiScale(1);
+    }
+  }
+  if (e.key === 'Escape' && ($('#topScaleMenu') && !$('#topScaleMenu').hidden)) {
+    e.preventDefault();
+    return closeScaleMenu(true);
+  }
+  if (e.key === 'Escape' && ($('#topExamMenu') && !$('#topExamMenu').hidden)) {
+    e.preventDefault();
+    return closeExamMenu(true);
+  }
+  if (e.key === 'Escape' && (!$('#cmdModal').hidden || !$('#keysModal').hidden)) {
+    e.preventDefault();
+    return closeModals();
+  }
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.key === '?') (e.preventDefault(), $('#keysModal').hidden ? openKeysModal() : closeModals());
+    else if (e.key === '/') (e.preventDefault(), openCmd());
+  }
+});
+let wheelZoomAt = 0;
+window.addEventListener(
+  'wheel',
+  (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const now = Date.now();
+    if (now - wheelZoomAt < 70 || !e.deltaY) return;
+    wheelZoomAt = now;
+    stepUiScale(e.deltaY < 0 ? 0.05 : -0.05);
+  },
+  { passive: false }
+);
 
 // ---------- Timer ----------
 setInterval(() => {
   if (!chat.mode) return ($('#timer').textContent = '');
   const now = activeNow();
   const q = chat.openQ && chat.openQ.startActive != null ? ` · this question ${clock((now - chat.openQ.startActive) / 1000)}` : '';
-  const budget = chat.bank && chat.bank.mock ? ` / ${clock(chat.bank.n * 120)}` : '';
+  const secPerQ = Math.round((((CERT && CERT.minutes) || 120) * 60) / ((CERT && CERT.items) || 60));
+  const budget = chat.bank && chat.bank.mock ? ` / ${clock(chat.bank.n * secPerQ)}` : '';
   $('#timer').textContent = `⏱ ${clock(now / 1000)}${budget}${q}${chat.running ? ' · paused while Claude writes' : ''}`;
-  $('#timer').classList.toggle('over', !!budget && now / 1000 > chat.bank.n * 120);
+  $('#timer').classList.toggle('over', !!budget && now / 1000 > chat.bank.n * secPerQ);
 }, 1000);
 
 // ---------- Boot ----------
 // Starts after every script (bank.js, learn.js, …) has run: they define functions the home screen uses.
 window.addEventListener('DOMContentLoaded', async function init() {
-  settings = await ipc.getSettings();
-  CERTS = await ipc.listExams();
+  syncRailState(getStore('railCollapsed', false));
+  [settings, CERTS, appInfoCache] = await Promise.all([ipc.getSettings(), ipc.listExams(), window.api.appInfo()]);
+  applyAppearance(settings);
+  syncQuickThemeBtn();
   applyCert(CERTS.find((e) => e.id === settings.exam) || CERTS[0]);
-  loadLearn(); // learn.js: lessons for the exam just chosen, so rules and traps are ready for the first answer
-  if (settings.hasKey) loadModels(true); // fill display names in the background
   updateBadge();
-  window.api.appInfo().then((i) => ($('#appVer').textContent = `v${i.appVersion.split('.').slice(0, 2).join('.')}`));
-  show('home');
+  if (appInfoCache && $('#appVer')) $('#appVer').textContent = `v${appInfoCache.appVersion.split('.').slice(0, 2).join('.')}`;
+  await preloadExamData();
+  show('home', { initial: true });
+  document.documentElement.classList.remove('app-booting');
+  if (settings.hasKey) loadModels(true); // fill display names in the background
 });

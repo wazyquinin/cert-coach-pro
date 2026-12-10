@@ -1,0 +1,352 @@
+{
+  "source": "Written for this app from the official CCAO-F v1.1 exam guide (December 7, 2026)",
+  "facts": {
+    "items": 70,
+    "scoredItems": 60,
+    "minutes": 120,
+    "fee": "$99 USD",
+    "validity": "12 months from the date the credential is awarded",
+    "format": "Scenario-based multiple-choice items; each item states how many responses to select",
+    "structure": "70 items total (60 scored, 10 unscored pretest items that are not identified and do not affect your score) across 6 weighted domains · 120 minutes · $99 USD",
+    "delivery": "Proctored online (OnVUE) or at a Pearson VUE test center; registration via Anthropic Partner Academy ($99 USD exam fee)",
+    "passing": "Scaled score of 720 on a scale of 100–1,000",
+    "reporting": "Pass/fail with scaled score (100–1,000), plus percent-correct by domain on the score report",
+    "registration": "Register on Anthropic Partner Academy -> Continue to Pearson; schedule online proctoring (OnVUE) or a Pearson VUE test center",
+    "cancellation": "OnVUE can be canceled or rescheduled up to 1 hour before appointment; test center appointments up to 48 hours before (refunds take 7–10 business days)",
+    "identification": "Valid unexpired government-issued photo ID matching registration name exactly; Partner Academy profile edits sync near real time for OnVUE and 24h+ for test centers",
+    "accommodations": "Request and receive Pearson VUE approval before scheduling your exam appointment",
+    "retake": "14 days after 1st fail, 30 days after 2nd, 90 days after 3rd; maximum 4 attempts per exam in a rolling 12-month period (fee applies per attempt)",
+    "renewal": "Valid for 12 months from award date; check Anthropic Partner Academy for current renewal policy",
+    "audience": "Business, operations, marketing, project-management, HR, education, and consulting professionals who use claude.ai regularly in day-to-day workflows and configure repeatable Claude Projects."
+  },
+  "scenarios": [
+    {
+      "name": "Operations & Project Management",
+      "text": "You are an operations lead or project manager coordinating cross-functional launches, vendor reviews, and weekly status reporting in claude.ai using Projects, Artifacts, and connected workspace tools."
+    },
+    {
+      "name": "Marketing & Communications",
+      "text": "You are a marketing or communications specialist drafting campaign briefs, executive messaging, and research syntheses while enforcing brand voice, source verification, and audience adaptation."
+    },
+    {
+      "name": "Consulting & Client Proposals",
+      "text": "You are a consultant managing multiple client engagements in isolated Claude Projects with scoped knowledge, reusable Skills, and strict boundaries against cross-client leakage."
+    },
+    {
+      "name": "HR & People Analytics",
+      "text": "You are an HR partner analyzing workforce surveys, drafting policy guidance, and running code-executed spreadsheet analysis while applying data classification, de-identification, and privacy controls."
+    },
+    {
+      "name": "Finance & Executive Briefing",
+      "text": "You are a business analyst preparing board packets, budget variance summaries, and decision memos where exact calculations, source provenance, and review escalation are mandatory."
+    },
+    {
+      "name": "Learning & Enablement",
+      "text": "You are an enablement or education lead designing repeatable team workflows, documenting realistic AI capabilities for stakeholders, and auditing usage against organizational AI policy."
+    }
+  ],
+  "path": [
+    {
+      "id": 1,
+      "short": "Task & Prompting",
+      "intro": "Start here: translate vague business goals into structured prompts, staged workflows, and targeted fixes when an output misses the mark.",
+      "icon": "✍️",
+      "blurb": "Prompt construction, task decomposition and sequencing, and prompt diagnosis and iteration."
+    },
+    {
+      "id": 2,
+      "short": "Output & Quality",
+      "intro": "The highest-weighted domain (20%). Judge fitness for purpose, catch fabricated specifics, calibrate review depth, and pick the right output format.",
+      "icon": "🔍",
+      "blurb": "Output evaluation, hallucination detection and verification, review escalation, and format adaptation."
+    },
+    {
+      "id": 3,
+      "short": "Capability & Model",
+      "intro": "Match each business task to the right claude.ai feature, model tier, effort level, and context or memory strategy.",
+      "icon": "🧭",
+      "blurb": "Projects, Artifacts, Skills, research, code-executed analysis, connectors, models, and memory."
+    },
+    {
+      "id": 4,
+      "short": "Workflow Design",
+      "intro": "Redesign real business processes with clear human-vs-AI delegation, repeatable handoffs, and honest capability communication.",
+      "icon": "⚙️",
+      "blurb": "End-to-end deliverable workflows, delegation criteria, repeatable workflows, and stakeholder communication."
+    },
+    {
+      "id": 5,
+      "short": "Config & Knowledge",
+      "intro": "Build and maintain durable Projects, live connectors, persistent instructions, and diagnose quality drift over time.",
+      "icon": "🗂️",
+      "blurb": "Project configuration, connector vs upload trade-offs, persistent instructions, and degradation triage."
+    },
+    {
+      "id": 6,
+      "short": "Governance & Data",
+      "intro": "Apply responsible use, data protection, de-identification, incognito controls, and organizational AI policy in daily work.",
+      "icon": "🛡️",
+      "blurb": "Use-case appropriateness, data protection in practice, ethics, Diligence, and policy vs training gaps."
+    }
+  ],
+  "handsOn": [
+    {
+      "id": "ex1",
+      "title": "Build a repeatable Project for a recurring team deliverable",
+      "objective": "Practice separating persistent Project instructions from per-request prompts, curating Project knowledge, attaching a Skill, and isolating workstreams.",
+      "domains": [1, 5],
+      "topics": ["1.1", "1.2", "5.1", "5.3"],
+      "steps": [
+        "Pick a recurring deliverable you own (such as a weekly leadership update or monthly vendor review) and create a dedicated Project in claude.ai.",
+        "Write persistent Project instructions that define the permanent role, audience, tone, formatting standard, and verification rules, leaving per-run specifics (dates, topics, recipients) for each individual chat prompt.",
+        "Upload 2–3 authoritative reference documents to Project Knowledge (style guide, current pricing/policy sheet, or template) and verify that outdated drafts are excluded.",
+        "Run a multi-stage prompt sequence inside the Project: first extract key facts into a structured outline for your review, pause at that checkpoint, and only then draft the final Artifact.",
+        "Test workstream isolation by checking your memory settings and confirming no unrelated project context leaks into the new Project's outputs."
+      ]
+    },
+    {
+      "id": "ex2",
+      "title": "Run a verified research-to-briefing workflow",
+      "objective": "Practice diagnosing prompt gaps, selecting exact computation vs prose, detecting unsupported claims, and adapting output formats for different audiences.",
+      "domains": [1, 2, 3, 4],
+      "topics": ["1.3", "2.1", "2.2", "2.3", "2.4", "3.1", "4.1"],
+      "steps": [
+        "Start with a deliberately vague prompt on a business topic and inspect where the draft fails (missing audience context, absent constraints, or wrong strategy).",
+        "Rewrite the prompt with explicit role, internal context, constraints, and source files, or enable Research when external cited synthesis is needed.",
+        "When quantitative figures are involved, upload a clean CSV/spreadsheet and use code-executed analysis rather than asking Claude to estimate totals in prose.",
+        "Audit every statistic, date, and attributed quote in Claude's draft directly against your uploaded source files or primary URLs—never rely on asking Claude to confirm its own accuracy.",
+        "Adapt the verified output into two formats: an interactive Artifact table for working team review and a concise, human-checked executive email summary."
+      ]
+    },
+    {
+      "id": "ex3",
+      "title": "Connect workspace tools and diagnose configuration drift",
+      "objective": "Practice deciding between uploads and live connectors, choosing model tiers and effort levels, and troubleshooting a Project whose quality has degraded.",
+      "domains": [3, 5],
+      "topics": ["3.2", "3.3", "5.2", "5.4"],
+      "steps": [
+        "Connect a live workplace source (such as Google Drive or Gmail) or compare when a live connector is preferable to a static file upload (frequently changing docs vs stable policy PDFs).",
+        "Test two model tiers and effort levels on both a quick triage/summarization task and a complex multi-document synthesis, noting where the faster, lower-cost option is the right choice.",
+        "Simulate configuration drift in a test Project by adding a superseded reference file and an irrelevant memory entry, then observe how output quality shifts.",
+        "Diagnose the degraded output by isolating whether the fault lies in Project instructions, stale knowledge files, Skill version, or accumulated memory, and clean up the responsible layer.",
+        "Practice resetting stale chat context cleanly by summarizing verified decisions into a fresh conversation or Project Knowledge."
+      ]
+    },
+    {
+      "id": "ex4",
+      "title": "Audit a sensitive workflow for delegation and data protection",
+      "objective": "Practice applying the 4D AI Fluency competencies, de-identifying confidential datasets before upload, and distinguishing policy gaps from training gaps.",
+      "domains": [4, 6],
+      "topics": ["4.2", "4.3", "4.4", "6.1", "6.2", "6.3"],
+      "steps": [
+        "Map a 6-step workplace process (such as customer escalations or employee feedback review) and classify each step as AI-executed, human-reviewed, or human-retained based on reversibility, stakes, empathy, and accountability.",
+        "Take a sample spreadsheet containing personal identifiers and free-text comments, de-identify names/IDs/addresses locally, and screen free-text columns for indirect identifiers BEFORE uploading.",
+        "Choose appropriate retention controls (such as incognito chat or disabling memory) and verify that neither incognito mode nor restricted Project sharing substitutes for de-identification when policy forbids uploading PII.",
+        "Review a proposed third-party Skill or connector against trust and Anthropic Usage Policy criteria, classifying the use case as appropriate, appropriate with safeguards, or inappropriate.",
+        "Draft a short stakeholder brief explaining what Claude can and cannot reliably do in this workflow, the human checkpoints retained, and whether any observed misuse requires policy clarification or user training."
+      ]
+    }
+  ],
+  "primer": [
+    {
+      "term": "Chat vs Projects",
+      "plain": "A regular chat is a one-off conversation that starts blank. A **Project** is a dedicated workspace with persistent instructions, shared reference files (Project Knowledge), attached Skills, and scoped context for recurring work."
+    },
+    {
+      "term": "Persistent Instructions",
+      "plain": "Rules saved at the user or Project level that apply automatically to every chat inside that scope (such as brand tone, audience, or formatting rules), freeing your per-request prompt to focus on today's specific task."
+    },
+    {
+      "term": "Artifacts",
+      "plain": "Standalone, editable deliverables—reports, tables, interactive charts, or slide outlines—rendered in a dedicated side panel so you can iterate on the work product separately from chat discussion."
+    },
+    {
+      "term": "Context Window",
+      "plain": "Everything Claude can actively read at once: instructions, uploaded files, tool/connector results, and conversation turns. Overloading it with noisy files or long off-topic tangents degrades accuracy."
+    },
+    {
+      "term": "Code-Executed Analysis",
+      "plain": "A claude.ai capability where Claude writes and runs analysis in a sandboxed environment to compute exact sums, averages, charts, and spreadsheet transformations instead of guessing arithmetic in prose."
+    },
+    {
+      "term": "Connectors",
+      "plain": "Built-in integrations (such as Google Drive, Gmail, or Calendar) that let Claude read live workplace data directly when you need current information rather than manually re-uploading static snapshots."
+    },
+    {
+      "term": "Skills",
+      "plain": "Reusable, packaged workflow instructions and templates (pre-built or approved custom Skills) that teach Claude how to produce standardized deliverables such as formatted documents or slide decks consistently."
+    },
+    {
+      "term": "Memory & Incognito Chats",
+      "plain": "**Memory** carries helpful preferences and facts across conversations, which can create cross-workstream bleed if uncurated. **Incognito chats** exclude a session from conversation history and memory—useful for retention hygiene, though not a substitute for data redaction."
+    },
+    {
+      "term": "4D AI Fluency",
+      "plain": "Anthropic's core framework behind every exam domain: **Delegation** (deciding what to assign to AI vs humans), **Description** (specifying work clearly), **Discernment** (evaluating and verifying outputs), and **Diligence** (ensuring ethical, safe, policy-compliant use)."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "Prompt Structure (RCTF)",
+      "task": "1.1",
+      "def": "Organizing a prompt around Role/Audience, Context (especially internal facts Claude lacks), Task, and Format/Constraints so the first response is fit for purpose.",
+      "words": ["prompt structure", "missing context", "output format"]
+    },
+    {
+      "term": "Task Decomposition",
+      "task": "1.2",
+      "def": "Breaking a large or multifaceted deliverable into sequenced prompt stages with human validation checkpoints between steps.",
+      "words": ["task decomposition", "staged prompts", "validation checkpoint", "validation checkpoints"]
+    },
+    {
+      "term": "Specification Gap",
+      "task": "1.3",
+      "def": "The root cause of an underperforming prompt: missing context, ambiguous instruction, absent constraint, or the wrong prompting strategy for the task type.",
+      "words": ["specification gap", "ambiguous instruction", "absent constraint"]
+    },
+    {
+      "term": "Fitness for Purpose",
+      "task": "2.1",
+      "def": "Judging whether an output meets business requirements, source facts, and professional standards—classified as ready to use, requiring revision, or requiring human correction.",
+      "words": ["fitness for purpose", "ready to use", "human correction"]
+    },
+    {
+      "term": "Hallucination",
+      "task": "2.2",
+      "def": "Fluent, confident-sounding output that is unsupported by or contradicts source material, such as fabricated citations, invented statistics, or misattributed quotes.",
+      "words": ["hallucination", "fabricated citations", "invented specifics", "unsupported content"]
+    },
+    {
+      "term": "Independent Verification",
+      "task": "2.2",
+      "def": "Checking claims, numbers, and citations directly against uploaded source files or authoritative external records—not by asking Claude to confirm its own output.",
+      "words": ["independent verification", "source checking", "citation review", "independent confirmation"]
+    },
+    {
+      "term": "Consequence of Error",
+      "task": "2.3",
+      "def": "The business, financial, legal, reputational, or human impact if an AI-assisted output is wrong—the primary driver of review depth and escalation.",
+      "words": ["consequence of error", "review depth", "accountability profile"]
+    },
+    {
+      "term": "Code-Executed Analysis",
+      "task": "2.4",
+      "def": "Having Claude execute calculations and data transformations computationally rather than predicting numbers in text, required whenever arithmetic must be exact.",
+      "words": ["code-executed analysis", "code-executed results", "code execution"]
+    },
+    {
+      "term": "Artifacts",
+      "task": "3.1",
+      "def": "A dedicated side-by-side workspace in claude.ai for generating, previewing, and iterating on standalone deliverables such as briefs, tables, and charts.",
+      "words": ["Artifact", "Artifacts"]
+    },
+    {
+      "term": "Model Tier & Effort Level",
+      "task": "3.2",
+      "def": "Matching Claude's speed/cost/reasoning tier and effort setting to task complexity and stakes—choosing faster, lower-cost options when routine tasks do not require top-tier reasoning.",
+      "words": ["model tier", "model tiers", "effort level", "effort levels"]
+    },
+    {
+      "term": "Incognito Chat",
+      "task": "3.3",
+      "def": "A session mode excluded from conversation history and memory updates; controls retention, though it does not authorize uploading restricted confidential data.",
+      "words": ["incognito chat", "incognito chats", "incognito"]
+    },
+    {
+      "term": "4D AI Fluency",
+      "task": "4.2",
+      "def": "Four competencies underpinning competent Claude use: Delegation, Description, Discernment, and Diligence.",
+      "words": ["AI Fluency", "Delegation", "Description", "Discernment", "Diligence"]
+    },
+    {
+      "term": "Over-Delegation",
+      "task": "4.2",
+      "def": "Assigning a step to Claude that requires human accountability, empathy, irreversible commitment, or judgment beyond reliable AI capability.",
+      "words": ["over-delegation", "human-retained", "human-reviewed", "task reversibility"]
+    },
+    {
+      "term": "Repeatable Workflow",
+      "task": "4.3",
+      "def": "Standardizing a recurring task using Projects, Skills, connectors, and documented checkpoints so different team members get consistent results across runs.",
+      "words": ["repeatable workflow", "repeatable-workflow"]
+    },
+    {
+      "term": "Capability Communication",
+      "task": "4.4",
+      "def": "Explaining clearly to non-technical stakeholders what Claude can and cannot reliably do, what human oversight remains, and realistic outcomes without hype or dismissal.",
+      "words": ["capability communication"]
+    },
+    {
+      "term": "Project Knowledge",
+      "task": "5.1",
+      "def": "Curated reference documents uploaded or linked inside a claude.ai Project so every conversation in that Project draws from a shared, authoritative source base.",
+      "words": ["Project Knowledge", "knowledge source", "knowledge sources"]
+    },
+    {
+      "term": "Connectors",
+      "task": "5.2",
+      "def": "Live workplace integrations (such as Google Drive or Gmail) that retrieve current information on demand rather than relying on static file snapshots.",
+      "words": ["connector", "connectors", "upload-versus-connector"]
+    },
+    {
+      "term": "Persistent Instructions",
+      "task": "5.3",
+      "def": "Always-on instructions at the Project or profile level that enforce consistent standards across runs, paired with per-request prompts for task-specific details.",
+      "words": ["persistent instructions", "Project instructions", "per-request prompts"]
+    },
+    {
+      "term": "Configuration Degradation",
+      "task": "5.4",
+      "def": "Quality drift in an established Project caused by stale knowledge files, outdated Skill versions, instruction edits, or cross-workstream memory bleed.",
+      "words": ["configuration degradation", "stale knowledge", "memory bleed"]
+    },
+    {
+      "term": "Agent Skills",
+      "task": "5.1",
+      "def": "Modular, reusable workflow packages in claude.ai (built-in or organization-approved) that standardize multi-step formatting and document creation.",
+      "words": ["Skill", "Skills", "Skill-produced"]
+    },
+    {
+      "term": "Use-Case Appropriateness",
+      "task": "6.1",
+      "def": "Evaluating a proposed Claude workflow against task fit, delegation limits, third-party Skill/connector trust, and the Anthropic Usage Policy.",
+      "words": ["use-case appropriateness", "Usage Policy", "third-party Skills"]
+    },
+    {
+      "term": "De-identification",
+      "task": "6.2",
+      "def": "Removing or coding direct identifiers AND screening free-text fields for indirect identifying details locally before uploading data to Claude.",
+      "words": ["de-identification", "de-identify", "anonymization", "redaction"]
+    },
+    {
+      "term": "Policy Gap vs Training Gap",
+      "task": "6.3",
+      "def": "Distinguishing whether a compliance issue stems from missing/unclear organizational rules (policy gap) or users failing to follow existing rules (training gap).",
+      "words": ["policy gap", "training gap"]
+    },
+    {
+      "term": "Accountability",
+      "task": "2.3",
+      "def": "The principle that the human professional—never Claude—owns the accuracy, appropriateness, and consequences of any AI-assisted work product.",
+      "words": ["accountability", "human accountability"]
+    }
+  ],
+  "inScope": [
+    "Structuring business prompts with role, internal context, constraints, source material, and output format",
+    "Task decomposition, staged workflows with validation checkpoints, and diagnosing specification gaps",
+    "Evaluating outputs for fitness for purpose, detecting hallucinations, and verifying claims independently",
+    "Calibrating review depth and escalation by consequence of error and internal vs external audience",
+    "Selecting claude.ai capabilities (Chat, Projects, Artifacts, Research, Code-Executed Analysis, Skills, Connectors, Memory)",
+    "Choosing model tiers and effort levels by complexity, speed, stakes, and cost; managing context and incognito chats",
+    "Applying 4D AI Fluency (Delegation, Description, Discernment, Diligence) and designing repeatable team workflows",
+    "Configuring Projects, managing live connectors vs static uploads, diagnosing configuration drift, and enforcing data protection and de-identification"
+  ],
+  "outScope": [
+    "Writing application code, calling the Anthropic Messages API, or building with the Claude Agent SDK",
+    "Implementing, hosting, or programming custom Model Context Protocol (MCP) servers",
+    "Claude Code CLI workflows, CI/CD pipelines, or software engineering tool loops",
+    "Fine-tuning models, training methodologies (RLHF/Constitutional AI), or internal model weights",
+    "Recalling exact published figures such as token context-window sizes, API pricing tables, or rate limits",
+    "Cloud deployment infrastructure (AWS Bedrock, Google Vertex AI, Microsoft Foundry) or enterprise SSO provisioning"
+  ]
+}

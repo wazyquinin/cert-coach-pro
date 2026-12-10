@@ -50,7 +50,7 @@ function barChart(days, values, { line, unit, color, lineColor }) {
     .map((v, i) => {
       const x = pad.l + i * bw + bw * 0.18;
       const h = H - pad.b - y(v);
-      return `<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${Math.max(v ? 2 : 0, h).toFixed(1)}" rx="3" fill="${color}"><title>${days[i].toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}: ${v} ${unit}</title></rect>`;
+      return `<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${Math.max(v ? 3 : 0, h).toFixed(1)}" rx="4" fill="${color}"><title>${days[i].toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}: ${v} ${unit}</title></rect>`;
     })
     .join('');
   const labels = days
@@ -103,9 +103,9 @@ function renderInsights(qs) {
   const mins = days.map((d) => Math.round(((byDay[dayKey(d)] || {}).secs || 0) / 60));
   const active14 = counts.filter(Boolean).length;
   const css = getComputedStyle(document.documentElement);
-  const accent = css.getPropertyValue('--accent').trim() || '#5b5fc7';
-  const ok = css.getPropertyValue('--t-green').trim() || '#107c10';
-  const teal = css.getPropertyValue('--t-teal').trim() || '#038387';
+  const accent = css.getPropertyValue('--accent').trim() || '#c15f3c';
+  const ok = css.getPropertyValue('--t-green').trim() || '#297a4b';
+  const teal = css.getPropertyValue('--t-teal').trim() || '#2b6cb0';
 
   // Heatmap: accuracy on the last 30 answers per task statement.
   const per = {};

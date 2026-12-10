@@ -1,0 +1,1155 @@
+[
+  {
+    "id": "5.1",
+    "domain": 5,
+    "title": "Project Configuration",
+    "summary": "Claude Projects bundle persistent instructions, reference knowledge sources, reusable Skills, and Project-scoped memory into a dedicated workspace for a recurring business need. Choosing the right layer for each requirement—and isolating unrelated workstreams into separate Projects—keeps team outputs accurate, consistent, and free from cross-client or cross-department bleed.",
+    "keyPoints": [
+      "Use a Claude Project whenever a task repeats across sessions and needs shared context, rules, and reference files in `claude.ai`.",
+      "Place always-on behavioral rules, audience expectations, and formatting standards in `Project instructions`—not inside uploaded reference files.",
+      "Upload stable reference material (brand guidelines, SOPs, policy manuals, sample templates) to `Project knowledge` so Claude grounds answers in authoritative facts.",
+      "Attach `Skills` for repeatable, multi-step production workflows (such as generating a standardized slide deck, workbook, or compliance checklist) rather than pasting long procedural prompts every time.",
+      "Keep unrelated workstreams—such as distinct clients, departments, or confidential initiatives—in separate Projects so files, instructions, and Project-scoped memory stay cleanly isolated."
+    ],
+    "traps": [
+      {
+        "wrong": "Putting all company departments or multiple external clients into one master Project so employees only have to open a single workspace.",
+        "why": "Mixing unrelated workstreams causes terminology, tone, files, and Project memories from one client or team to leak into another's deliverables."
+      },
+      {
+        "wrong": "Uploading behavioral rules (like tone, citation format, and refusal guardrails) inside a reference PDF in Project knowledge instead of Project instructions.",
+        "why": "Knowledge files are retrieved as reference material and may not govern every response consistently, whereas Project instructions apply persistently to every chat in the Project."
+      },
+      {
+        "wrong": "Re-writing a 400-word step-by-step formatting procedure inside Project instructions when an approved Skill already handles that deliverable workflow.",
+        "why": "Bloating Project instructions with procedural mechanics crowds attention and is harder to version than attaching a purpose-built Skill."
+      },
+      {
+        "wrong": "Relying on regular ad-hoc chats plus general account memory instead of configuring a Project for a team's recurring weekly report.",
+        "why": "Ad-hoc chats lack shared reference files and standardized instructions, so every team member gets inconsistent structure and colleagues cannot reuse the setup."
+      }
+    ],
+    "rule": "Put persistent rules in Project instructions, reference facts in Project knowledge, repeatable deliverable procedures in Skills, and each distinct workstream in its own isolated Project.",
+    "scenarios": [
+      "Employee Onboarding Workspace",
+      "Multi-Client Consulting Isolation",
+      "Quarterly Marketing Campaign Hub"
+    ],
+    "examTip": "When an exam item asks where a specific requirement belongs inside a Project, match 'how Claude should behave' to Project instructions, 'facts Claude should consult' to Project knowledge, 'repeatable packaged deliverable workflow' to a Skill, and 'different client or business unit' to a separate Project.",
+    "study": {
+      "plain": "A Claude Project is like a dedicated digital binder for one recurring piece of work. Instead of re-explaining your role, re-uploading the same handbook, and re-typing formatting rules in every new chat, you configure the Project once and every conversation inside it starts ready to work.",
+      "analogy": "Think of a Project like a dedicated conference room set up for one client team: the rules on the whiteboard are your Project instructions, the reference binders on the shelf are Project knowledge, the specialized templates in the cabinet are Skills, and you never hold a competitor's meeting in the same room.",
+      "diagram": {
+        "type": "hub",
+        "title": "The four layers of an isolated Claude Project",
+        "center": {
+          "label": "Dedicated Claude Project",
+          "note": "One recurring workstream per workspace"
+        },
+        "spokes": [
+          {
+            "label": "Project instructions",
+            "note": "Role, tone, guardrails, output rules (always applied)",
+            "kind": "step"
+          },
+          {
+            "label": "Project knowledge",
+            "note": "Curated policies, handbooks, briefs, past examples",
+            "kind": "tool"
+          },
+          {
+            "label": "Attached Skills",
+            "note": "Standardized multi-step document or analysis workflows",
+            "kind": "tool"
+          },
+          {
+            "label": "Scoped memory",
+            "note": "Working preferences kept inside this Project boundary",
+            "kind": "step"
+          },
+          {
+            "label": "Unrelated workstreams",
+            "note": "Keep out—give each client or function its own Project",
+            "kind": "bad"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Choosing the right Project layer for each requirement",
+          "body": "**Each Project component solves a different problem, and putting a requirement in the wrong layer undermines consistency.**\n\nWhen configuring a Project in `claude.ai`, business users have three primary building blocks plus scoped memory:\n\n- **Project instructions** define *how* Claude should operate in every chat inside that Project: target audience, voice and tone, required sections, escalation caveats, and what Claude must never invent.\n- **Project knowledge** supplies *what* Claude needs to know: approved product specs, HR handbooks, style guides, glossaries, and vetted templates.\n- **Skills** package *repeatable workflows*: specialized, pre-built or team-approved procedures for producing formatted deliverables (such as standardized reports, spreadsheets, or presentations) consistently.\n- **Project-scoped memory** retains recurring preferences and context relevant only to that Project, without polluting unrelated chats.\n\nIf you put formatting rules inside a knowledge PDF, Claude treats them as passive reference rather than standing directives. Conversely, if you paste an entire 15-page policy manual into Project instructions, you crowd out behavioral guidance and make updates painful."
+        },
+        {
+          "h": "Keeping unrelated workstreams strictly isolated",
+          "body": "**One Project should map to one cohesive domain, client, or team workflow—never a catch-all dumping ground.**\n\nA common mistake in growing teams is creating a single \"Team Workspace\" Project and uploading documents for three different clients, two internal departments, and personal brainstorming. Over time, Claude pulls terminology from Client A into Client B's memo, blends conflicting compliance rules, and accumulates cross-topic memories.\n\nIsolating each distinct workstream into its own Project protects both quality and confidentiality:\n\n- Each Project only sees the files and instructions meant for that workstream.\n- Project-level sharing permissions stay aligned with who actually needs access (for example, HR onboarding versus Finance close).\n- Memory hygiene stays manageable because deleting or resetting context in one Project does not erase preferences needed in another."
+        },
+        {
+          "h": "Applying AI Fluency: Description and Delegation in Project setup",
+          "body": "**Good Project configuration turns one-off prompting skill (Description) and clear boundaries (Delegation) into a durable team asset.**\n\nIn Anthropic's AI Fluency framework, **Description** is how clearly you specify context, constraints, and expected outputs, while **Delegation** is deciding what Claude handles versus what humans retain. A well-configured Project bakes both into the environment:\n\n- Clear instructions describe the deliverable standard once so every teammate benefits.\n- Explicit boundaries in Project instructions remind Claude to flag missing source data or mark sensitive approvals for human sign-off rather than guessing.\n- Scoped knowledge ensures Claude works from approved internal sources rather than general assumptions."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Creating one large Project for all company tasks saves setup time and helps Claude 'know the whole business.'",
+          "fact": "Combining unrelated clients or functions creates context noise, conflicting instructions, terminology bleed, and unnecessary access exposure."
+        },
+        {
+          "myth": "Uploading a style-guide document to Project knowledge has the exact same effect as writing rules in Project instructions.",
+          "fact": "Project instructions act as standing system guidance on every turn, whereas knowledge files are reference content that must be clearly distinguished from live directives."
+        },
+        {
+          "myth": "Skills and Project instructions are interchangeable—if you write detailed instructions, you never need a Skill.",
+          "fact": "Instructions set ongoing persona, scope, and constraints; Skills encapsulate tested, repeatable deliverable-creation procedures and formatting logic across runs."
+        }
+      ],
+      "scenario": {
+        "title": "Why the Benefits Desk mixed up two union contracts",
+        "story": "An HR operations coordinator created a single \"People Team Assistant\" Project in `claude.ai` to handle new-hire welcome letters, salaried handbook questions, and hourly warehouse leave policies. Over two months, she uploaded three different benefits guides and let memory accumulate across dozens of chats.\n\nWhen a regional manager asked for a summary of parental leave eligibility for salaried staff, Claude blended an hourly attendance clause from a warehouse PDF with a salaried accrual table and added a greeting tone meant for external job candidates. Nothing was wrong with Claude's reasoning—the workspace mixed three distinct policy sets and audiences in one Project.\n\nThe coordinator split the setup into three separate Projects: Salaried Benefits Guidance, Warehouse Policy Desk, and Recruiting Communications. Each Project received only its matching handbooks in Project knowledge, tailored tone and disclaimer rules in Project instructions, and the team's standardized Memo Formatter Skill. Cross-policy mix-ups disappeared immediately."
+      },
+      "example": {
+        "title": "Worked example: clean layer assignment for an HR Onboarding Project",
+        "lang": "markdown",
+        "code": "# Project Name: Salaried Employee Onboarding Desk\n\n## 1. Project Instructions (Standing Behavior & Guardrails)\n- Role: HR Onboarding Coordinator drafting clear, welcoming materials for new hires.\n- Audience: Newly hired full-time salaried employees before Day 1.\n- Grounding rule: Cite only the attached Onboarding Handbook and Benefits Summary. If a policy question is not covered, say \"Confirm with HR Operations\" instead of guessing.\n- Escalation boundary: Never advise on visa status, medical accommodations, or individual compensation exceptions—flag those for human HR review.\n\n## 2. Project Knowledge (Curated Reference Files)\n- `2026_Salaried_Onboarding_Handbook.pdf`\n- `2026_Benefits_Quick_Reference.pdf`\n- `IT_Equipment_Setup_Checklist.docx`\n\n## 3. Attached Skill (Repeatable Deliverable Workflow)\n- `Welcome-Packet-Formatter` (generates standardized Day-1 checklist + welcome email layout)\n\n## 4. Isolation Rule\n- Keep hourly contractor onboarding and executive relocation in separate Projects.",
+        "notes": [
+          "Project instructions hold standing behavioral rules, audience framing, and human-escalation boundaries.",
+          "Project knowledge holds only the three current, role-specific reference documents—no executive or contractor files.",
+          "The Skill handles repeatable formatting mechanics so Project instructions stay short and focused on policy and tone."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Client Communications Consultancy",
+          "title": "Configuring workspaces for two competing retail clients",
+          "context": "A communications manager supports two retail clients—Northstar Apparel and Harbor Home—producing weekly press summaries and executive talking points. Both clients require strict confidentiality, distinct brand voices, and use the agency's approved Executive-Brief-Builder Skill. The manager wants a reliable setup in claude.ai.",
+          "question": "Which Project configuration best meets accuracy, consistency, and isolation requirements?",
+          "options": [
+            {
+              "text": "Create one 'Retail Clients' Project containing both clients' brand guides, instruct Claude to ask which client is active at the start of each chat, and attach the Executive-Brief-Builder Skill.",
+              "trace": [
+                { "who": "user", "text": "Open shared 'Retail Clients' Project and ask for Northstar talking points." },
+                { "who": "app", "text": "Loads both Northstar and Harbor Home brand guides plus shared Project memories." },
+                { "who": "claude", "text": "Drafts talking points but borrows a Harbor Home sustainability phrase from a recent chat memory." },
+                { "who": "system", "text": "Risk: cross-client terminology bleed and potential confidentiality exposure." }
+              ],
+              "result": "bad",
+              "verdict": "Shared workspace invites cross-client bleed.",
+              "why": "Even with a prompt reminder, housing two competing clients in one Project mixes their knowledge files and scoped memories, risking confidential and brand errors."
+            },
+            {
+              "text": "Create two separate Projects (one for Northstar, one for Harbor Home), place each client's voice rules in Project instructions, upload only that client's files to Project knowledge, and attach the Executive-Brief-Builder Skill to both.",
+              "trace": [
+                { "who": "user", "text": "Open 'Northstar Apparel Briefs' Project to draft weekly talking points." },
+                { "who": "app", "text": "Loads only Northstar brand guide, Northstar voice instructions, and the Executive-Brief-Builder Skill." },
+                { "who": "claude", "text": "Produces a consistent brief grounded solely in Northstar materials and agency structure." },
+                { "who": "system", "text": "Harbor Home files and memories remain completely unreachable." }
+              ],
+              "result": "good",
+              "verdict": "Clean isolation with reusable workflow layers.",
+              "why": "Dedicated Projects isolate client knowledge and memory while letting each workspace share the standardized Skill and hold client-specific instructions."
+            },
+            {
+              "text": "Skip Projects altogether, turn on global account memory, and paste the active client's brand rules at the top of each new standard chat.",
+              "trace": [
+                { "who": "user", "text": "Start a regular chat and paste Northstar's tone notes from a local doc." },
+                { "who": "app", "text": "Applies global account memory across both Northstar and Harbor Home conversations." },
+                { "who": "claude", "text": "Generates output without access to full press archives or the agency Skill structure." },
+                { "who": "system", "text": "Colleagues cannot reuse the setup and global memory mixes client details." }
+              ],
+              "result": "bad",
+              "verdict": "Manual, inconsistent, and vulnerable to memory bleed.",
+              "why": "Ad-hoc chats force repeated manual setup, lack shared knowledge curation, and rely on global memory that spans unrelated clients."
+            },
+            {
+              "text": "Create two Projects, but upload each client's formatting rules inside a Word document in Project knowledge and leave Project instructions blank.",
+              "trace": [
+                { "who": "user", "text": "Ask Claude for an executive summary in the Northstar Project." },
+                { "who": "app", "text": "Project instructions are empty; style doc sits passively in Project knowledge." },
+                { "who": "claude", "text": "Answers with generic formatting because no standing rules or Skill directed the structure." },
+                { "who": "system", "text": "Outputs vary across runs and miss required executive brief sections." }
+              ],
+              "result": "bad",
+              "verdict": "Passive knowledge cannot replace standing instructions.",
+              "why": "Leaving Project instructions blank forces Claude to treat behavioral rules as optional background text instead of standing directives."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Give each client or distinct workstream its own Project, keeping instructions, curated knowledge, and Skills cleanly layered."
+        },
+        {
+          "scenario": "Operations Weekly Audit Prep",
+          "title": "Placing a new compliance rule in the right Project layer",
+          "context": "A regional logistics team uses a Project called 'Warehouse Audit Prep' that already has 12 facility SOP PDFs in Project knowledge and a standard Audit-Summary Skill. Leadership just issued a new rule: every audit brief must open with a three-bullet 'Safety Exception Watchlist' and never omit unverified inspection dates.",
+          "question": "Where should the operations lead add this new requirement?",
+          "options": [
+            {
+              "text": "Edit the Project instructions to state the required 'Safety Exception Watchlist' opening and the rule to flag missing inspection dates.",
+              "lang": "markdown",
+              "code": "Add to Project instructions:\n- Always open every audit brief with a 3-bullet \"Safety Exception Watchlist\".\n- Never estimate or fill in missing inspection dates; write \"[Date unverified]\" instead.",
+              "trace": [
+                { "who": "user", "text": "Ask Claude to summarize this week's Dallas warehouse inspection notes." },
+                { "who": "app", "text": "Applies updated Project instructions alongside existing SOPs and Audit-Summary Skill." },
+                { "who": "claude", "text": "Opens with the 3-bullet watchlist and marks one missing date as [Date unverified]." },
+                { "who": "system", "text": "Rule applies reliably to every future audit chat without editing all 12 SOP PDFs." }
+              ],
+              "result": "good",
+              "verdict": "Standing output rule belongs in Project instructions.",
+              "why": "Required section structure and anti-fabrication rules are behavioral directives that apply to every turn, so Project instructions are the exact right layer."
+            },
+            {
+              "text": "Mention the rule once in a chat and ask Claude to remember it in account memory for future sessions.",
+              "trace": [
+                { "who": "user", "text": "Tell Claude in chat: 'Remember to start audit briefs with a Safety Exception Watchlist.'" },
+                { "who": "claude", "text": "Saves a brief personal memory note." },
+                { "who": "app", "text": "Teammate opens the shared Warehouse Audit Prep Project." },
+                { "who": "system", "text": "Personal memory does not apply to teammates and may be phrased loosely or overwritten." }
+              ],
+              "result": "bad",
+              "verdict": "Personal memory is not a substitute for team instructions.",
+              "why": "Memory is personal and heuristic; a mandatory team-wide format and verification rule must live explicitly in Project instructions."
+            },
+            {
+              "text": "Create a one-sentence text file containing the rule and upload it as a 13th document in Project knowledge.",
+              "trace": [
+                { "who": "user", "text": "Upload `new_rule.txt` alongside 12 large SOP manuals." },
+                { "who": "claude", "text": "Focuses on the inspection notes and SOPs; overlooks the tiny note when summarizing." },
+                { "who": "system", "text": "Output omits the Safety Exception Watchlist on longer requests." }
+              ],
+              "result": "bad",
+              "verdict": "Burying directives in knowledge reduces adherence.",
+              "why": "Project knowledge is for reference facts; hiding behavioral rules inside a small uploaded file risks inconsistent application."
+            },
+            {
+              "text": "Have every auditor manually paste the two-sentence rule at the bottom of their individual chat prompts each Friday.",
+              "trace": [
+                { "who": "user", "text": "Auditor B forgets to paste the reminder on a busy Friday afternoon." },
+                { "who": "claude", "text": "Produces a standard summary without the required watchlist." },
+                { "who": "system", "text": "Regional audit packets arrive in inconsistent formats." }
+              ],
+              "result": "bad",
+              "verdict": "Manual reminders fail whenever someone forgets.",
+              "why": "Repeating a constant rule in per-request prompts defeats the purpose of a Project and creates human error across team runs."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Standing formatting and verification rules belong in Project instructions so every user and session inherits them automatically."
+        }
+      ],
+      "checks": [
+        {
+          "q": "When should you choose a Skill instead of adding more text to Project instructions?",
+          "a": "Choose a Skill when you need a repeatable, multi-step workflow or standardized deliverable format (like generating formatted decks, workbooks, or structured packets) rather than general standing rules."
+        },
+        {
+          "q": "Why should Client A and Client B never share the same Claude Project?",
+          "a": "Sharing a Project mixes knowledge documents and scoped memories across workstreams, causing terminology bleed, rule conflicts, and avoidable confidentiality risks."
+        },
+        {
+          "q": "What belongs in Project knowledge versus Project instructions?",
+          "a": "Project knowledge holds reference facts and source materials (policies, product specs, templates); Project instructions hold persistent rules for role, audience, tone, format, and boundaries."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A marketing lead is setting up a Project for quarterly product launch briefs. Where should she place the 20-page approved Messaging Playbook versus the rule 'Always write for enterprise IT buyers and cite page numbers from the playbook'?",
+          "options": [
+            "Put both the 20-page playbook and the buyer/citation rule inside Project instructions so nothing is missed.",
+            "Upload the Messaging Playbook to Project knowledge, and put the buyer audience and citation requirement in Project instructions.",
+            "Put the buyer/citation rule in a text file inside Project knowledge, and paste the playbook sections into each chat manually.",
+            "Save both the playbook summary and citation rule in global account memory and skip creating a Project."
+          ],
+          "answer": 1,
+          "why": "Reference source documents belong in Project knowledge, while standing behavioral rules (audience and citation format) belong in Project instructions."
+        },
+        {
+          "q": "Two departments—Legal Contract Review and Sales Proposal Drafting—currently share one Claude Project. Recently, sales proposals began using formal litigation disclaimers meant only for legal memos. What is the best fix?",
+          "options": [
+            "Split the shared workspace into two separate Projects so each department has its own instructions, knowledge files, and scoped memory.",
+            "Ask Claude to switch personas at the start of every chat depending on who is typing.",
+            "Delete all files from Project knowledge and rely on employees uploading files per chat.",
+            "Switch to a faster model tier so Claude processes prompts more concisely."
+          ],
+          "answer": 0,
+          "why": "Cross-workstream bleed happens when distinct functions share one Project; separating them isolates instructions, knowledge, and memory cleanly."
+        },
+        {
+          "q": "Which requirement is best handled by attaching an approved Skill to a Project rather than writing extra paragraphs in Project instructions?",
+          "options": [
+            "Specifying that answers should use plain, jargon-free English for non-technical readers.",
+            "Requiring Claude to flag unverified statistics for human review.",
+            "Executing a standardized multi-step procedure that turns raw survey notes into a formatted executive slide deck every Monday.",
+            "Explaining the company's fiscal calendar dates."
+          ],
+          "answer": 2,
+          "why": "Skills package repeatable, structured deliverable workflows; tone and verification rules belong in instructions, and factual dates belong in knowledge."
+        },
+        {
+          "q": "An operations analyst wants Project-specific shorthand abbreviations to persist between sessions inside the Supply Chain Project without affecting her Personal Writing chats. What supports this?",
+          "options": [
+            "Turning off memory globally across all claude.ai chats.",
+            "Pasting the abbreviation table into every message across all Projects.",
+            "Creating a third empty Project to hold the abbreviations.",
+            "Using Project-scoped memory and instructions inside the Supply Chain Project so context stays bounded to that workspace."
+          ],
+          "answer": 3,
+          "why": "Keeping Project-specific context scoped inside that Project's instructions and memory prevents preferences from bleeding into unrelated personal or business chats."
+        }
+      ]
+    }
+  },
+  {
+    "id": "5.2",
+    "domain": 5,
+    "title": "Connector and Knowledge Management",
+    "summary": "Connectors such as Google Drive, Gmail, and Calendar give Claude live access to changing workplace information, whereas manual uploads lock a Project to curated point-in-time files. Managing knowledge well means choosing deliberately between connectors and uploads, curating documents to eliminate stale duplicates, and keeping active sources free of noise.",
+    "keyPoints": [
+      "Use connectors (`Google Drive`, `Gmail`, `Calendar`) when a workflow depends on live, frequently updated records, recent emails, or distributed team folders.",
+      "Use curated file uploads when you need a controlled, frozen baseline—such as an audited policy version, signed contract, or fixed quarterly dataset.",
+      "Avoid uploading entire raw folders full of `v1_draft`, `old_notes`, and conflicting spreadsheets; curate uploads so only authoritative, current files enter Project knowledge.",
+      "Review connector scope and permissions carefully so Claude queries relevant folders or threads rather than drowning in unrelated company chatter.",
+      "Establish a simple maintenance cadence (retiring superseded files, verifying connector freshness, removing noisy drafts) so knowledge quality stays high over time."
+    ],
+    "traps": [
+      {
+        "wrong": "Uploading static PDF exports of a live pricing or inventory tracker into Project knowledge when an approved live connector is available.",
+        "why": "Static uploads go stale the moment the source updates, causing Claude to cite outdated figures with full confidence."
+      },
+      {
+        "wrong": "Dumping 40 uncurated files—including rough meeting transcripts, archived drafts, and superseded policies—into Project knowledge 'just in case Claude needs context.'",
+        "why": "Noisy, conflicting files dilute retrieval quality and cause Claude to surface superseded rules or draft figures instead of approved truth."
+      },
+      {
+        "wrong": "Using a live Google Drive connector for a regulated compliance audit where every answer must match the exact Q3 frozen policy snapshot.",
+        "why": "If the live Drive document is edited mid-audit, responses shift without notice; controlled point-in-time snapshots require curated static uploads."
+      },
+      {
+        "wrong": "Assuming a connector automatically replaces the need to check which document version or email thread Claude pulled from.",
+        "why": "Even with live connectors, teams can leave duplicate or draft files in shared Drive folders, so source verification and folder hygiene remain essential."
+      }
+    ],
+    "rule": "Use live connectors for dynamic, fast-changing workplace sources and curated uploads for controlled, authoritative baselines—never feed Claude uncurated drafts or stale duplicates.",
+    "scenarios": [
+      "Live Drive & Gmail Account Prep",
+      "Curated Policy Baseline Management",
+      "Cross-Team Shared Folder Cleanup"
+    ],
+    "examTip": "Exam questions often pit 'always up-to-date live communication/schedules' (choose a connector like Gmail, Calendar, or Drive) against 'controlled static baseline or clean single-source truth' (choose curated uploads) or 'conflicting answers from messy files' (curate and remove stale drafts).",
+    "study": {
+      "plain": "Claude is only as trustworthy as the documents and tools you connect to it. Sometimes you want Claude looking at a live folder or inbox that changes every hour; other times you want it reading one locked, approved handbook so nothing shifts under your feet.",
+      "analogy": "Think of a live connector like a window overlooking a busy loading dock—you always see what just arrived—while a curated upload is like placing one signed, stamped binder on the desk so everyone works from the exact same page.",
+      "diagram": {
+        "type": "compare",
+        "title": "Curated Uploads vs. Live Workplace Connectors",
+        "left": {
+          "title": "Curated File Uploads",
+          "tone": "good",
+          "items": [
+            "Best for frozen, approved baselines",
+            "Controlled snapshot (audits, contracts, SOPs)",
+            "Zero risk of mid-task silent edits",
+            "Requires manual replacement when versions change"
+          ]
+        },
+        "right": {
+          "title": "Workplace Connectors (Drive, Gmail, Calendar)",
+          "tone": "good",
+          "items": [
+            "Best for live, fast-changing context",
+            "Searches recent threads, schedules, shared docs",
+            "Eliminates repeated manual re-exports",
+            "Needs clean folder hygiene and permission scoping"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "Upload versus connector trade-offs",
+          "body": "**Choose connectors for freshness and reach; choose uploads for control and stability.**\n\nIn `claude.ai`, workplace workflows often blend static reference documents with live operational data:\n\n- **Connectors** (`Google Drive`, `Gmail`, `Calendar`) excel when information moves daily—checking recent customer email threads before a call, pulling today's meeting schedule, or reading a living project tracker maintained by multiple colleagues.\n- **Uploads** excel when stability and auditability matter—referencing an approved 2026 Employee Handbook, a signed statement of work, or a finalized Q4 financial table that must not change while a deliverable is drafted.\n\nA common workflow combines both: upload the fixed company policy to Project knowledge, and use a Gmail or Drive connector when checking live client updates."
+        },
+        {
+          "h": "Curating uploads and removing knowledge noise",
+          "body": "**More documents do not equal smarter answers—irrelevant or superseded files actively degrade output quality.**\n\nWhen teams drag an entire shared folder into Project knowledge, Claude often retrieves an old `Draft_v2_comments.docx` alongside `Final_Approved_Policy.pdf`. Because both files sit in the same trusted workspace, Claude may blend old numbers or contradictory guidance.\n\nEffective curation follows three habits:\n\n1. **Remove superseded versions** immediately when a new policy, price sheet, or org chart is published.\n2. **Exclude raw brainstorms and unvetted notes** from permanent Project knowledge; attach temporary notes only to the specific chat where they are needed.\n3. **Use clear, unambiguous filenames** with version dates (such as `Travel_Policy_Effective_2026-07.pdf`) so both humans and Claude can tell what is authoritative."
+        },
+        {
+          "h": "Keeping connected knowledge current and scoped",
+          "body": "**Connectors save manual export effort, but they still require folder discipline and least-privilege scoping.**\n\nConnecting `Google Drive` or `Gmail` does not magically organize messy company drives. If a team keeps five lookalike \"Master Tracker\" spreadsheets in Drive, Claude may surface the wrong one unless old copies are archived and queries target the canonical folder or doc.\n\nLikewise, apply organizational governance when enabling connectors: connect only the workspaces and accounts needed for the role, verify what data the connector can access, and inspect citations in Claude's response to confirm it pulled from the live authoritative source."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Uploading every historical file into Project knowledge gives Claude 'complete institutional memory' and improves accuracy.",
+          "fact": "Uploading outdated drafts and redundant transcripts creates conflicting facts and retrieval noise, making errors more likely."
+        },
+        {
+          "myth": "Live connectors are always better than manual file uploads.",
+          "fact": "When you need a fixed, auditable snapshot (such as a signed agreement or official fiscal-close dataset), curated uploads prevent unexpected edits from altering results."
+        },
+        {
+          "myth": "Once a Google Drive connector is turned on, teams never need to clean up or archive old documents.",
+          "fact": "Connectors search what exists in Drive; duplicate trackers and obsolete drafts left in active folders will still confuse retrieval."
+        }
+      ],
+      "scenario": {
+        "title": "The twelve-version territory map problem",
+        "story": "A regional sales operations team uploaded 35 files into their \"Sales Territory Desk\" Project—including weekly territory spreadsheets from the past four months, two rough Slack-to-text exports, and three versions of the commission rules. Within weeks, reps complained that Claude kept assigning accounts to old territories and quoting retired bonus tiers.\n\nMeanwhile, the team was still manually exporting daily deal-stage updates from Google Drive every morning and re-uploading them as CSVs, often forgetting on busy Mondays.\n\nThe operations lead redesigned the knowledge strategy: she deleted 31 obsolete files from Project knowledge, leaving only the single current Commission Plan PDF and Territory Rules guide with explicit effective dates. For daily deal updates, she switched the team to an approved Google Drive connector pointing at one maintained live tracker. Rep errors dropped sharply because static rules stayed clean and dynamic pipeline data stayed live."
+      },
+      "example": {
+        "title": "Worked example: knowledge source plan for an Account Management Project",
+        "lang": "markdown",
+        "code": "# Knowledge & Connector Plan: Enterprise Account Desk\n\n## Curated Static Uploads (Controlled Baselines)\n- `2026_Master_SLA_Terms_Signed.pdf` -> Frozen contractual commitments (replace only upon formal addendum)\n- `Approved_Security_FAQ_v4_2026-09.pdf` -> Vetted answers for customer questionnaires\n\n## Live Connectors (Dynamic Daily Context)\n- `Google Drive Connector` -> Used to read the single maintained `Live_Implementation_Tracker` sheet\n- `Gmail & Calendar Connectors` -> Used before client check-ins to summarize the last 7 days of emails and agenda items\n\n## Explicitly Excluded (Noise / Stale Sources)\n- Do NOT upload weekly email exports, scratchpad meeting notes, or `Security_FAQ_v1..v3` drafts.\n- Archive superseded Drive trackers into `/Archive_Do_Not_Use` so connector searches skip them.",
+        "notes": [
+          "Contractual SLAs and vetted FAQs stay as curated uploads because they must remain locked to approved wording.",
+          "Implementation status and recent correspondence use live connectors so the team never works off stale exports.",
+          "Archiving old drafts in Drive keeps connector search results clean and unambiguous."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Customer Success Pre-Call Prep",
+          "title": "Choosing between uploads and connectors for live client prep",
+          "context": "A customer success manager prepares for 15 weekly renewal calls. Each prep brief must combine two things: (1) the company's locked 2026 Standard Renewal Terms PDF, which never changes mid-quarter, and (2) the past two weeks of client emails and upcoming meeting invites.",
+          "question": "Which knowledge setup best supports this workflow?",
+          "options": [
+            {
+              "text": "Export every client email thread as a PDF each Sunday night and upload all of them alongside the Renewal Terms PDF into Project knowledge.",
+              "trace": [
+                { "who": "user", "text": "Prepare Tuesday's renewal brief for Acme Corp." },
+                { "who": "app", "text": "Reads Sunday's static email export; misses urgent Monday support escalation email." },
+                { "who": "claude", "text": "Drafts an upbeat renewal brief unaware of Monday's outage complaint." },
+                { "who": "system", "text": "Static uploads made live communications stale within 24 hours." }
+              ],
+              "result": "bad",
+              "verdict": "Manual exports miss breaking client updates.",
+              "why": "Email and meeting schedules change hourly; manually exporting them creates tedious busywork and stale call prep."
+            },
+            {
+              "text": "Put the 2026 Standard Renewal Terms PDF in Google Drive along with draft legal notes, and skip using Project knowledge entirely.",
+              "trace": [
+                { "who": "user", "text": "Ask Claude for official renewal clause wording." },
+                { "who": "tool", "text": "Drive search returns both an unapproved legal draft and the signed terms." },
+                { "who": "claude", "text": "Blends a rejected redline clause into the customer summary." },
+                { "who": "system", "text": "Lack of a curated baseline allowed draft legal notes into customer prep." }
+              ],
+              "result": "bad",
+              "verdict": "Uncontrolled Drive search mixes drafts with final terms.",
+              "why": "Without a curated static baseline in Project knowledge, searching shared folders can pull draft redlines alongside approved policy."
+            },
+            {
+              "text": "Upload the locked 2026 Standard Renewal Terms PDF to Project knowledge as a curated baseline, and use Gmail and Calendar connectors to pull live recent correspondence and meeting context.",
+              "trace": [
+                { "who": "user", "text": "Generate renewal prep brief for Acme Corp's 2 PM call." },
+                { "who": "app", "text": "Grounds contract terms in curated Project knowledge; queries Gmail/Calendar connectors for recent updates." },
+                { "who": "claude", "text": "Pairs accurate locked renewal terms with Monday's escalation email and today's attendee list." },
+                { "who": "system", "text": "Both static truth and live context are accurate and current." }
+              ],
+              "result": "good",
+              "verdict": "Matches static baseline to uploads, live context to connectors.",
+              "why": "Curated uploads lock authoritative policy baselines while Gmail and Calendar connectors deliver up-to-the-minute communication context."
+            },
+            {
+              "text": "Turn off connectors and ask Claude to recall recent client details from account memory across prior weeks.",
+              "trace": [
+                { "who": "user", "text": "Ask Claude what happened with Acme Corp last week." },
+                { "who": "claude", "text": "Relies on sparse memory snippets from three weeks ago; misses recent emails entirely." },
+                { "who": "system", "text": "Memory cannot observe new inbox activity or calendar changes." }
+              ],
+              "result": "bad",
+              "verdict": "Account memory cannot track new inbox activity.",
+              "why": "Memory only reflects things discussed previously in Claude; it has no visibility into new emails or calendar updates."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Combine curated uploads for fixed authoritative policies with live connectors for fast-changing emails, calendars, and trackers."
+        },
+        {
+          "scenario": "Procurement Policy Knowledge Audit",
+          "title": "Fixing conflicting answers in a Vendor Procurement Project",
+          "context": "A procurement team's Project holds 28 files in Project knowledge: three historical versions of the travel-and-vendor policy (2024, 2025, 2026), raw brainstorm notes from a procurement workshop, and 14 individual vendor slide decks. Staff report that Claude sometimes cites the old $5,000 approval threshold instead of the new $10,000 limit.",
+          "question": "What is the best first step to restore clean, accurate answers?",
+          "options": [
+            {
+              "text": "Curate Project knowledge: delete the 2024 and 2025 policies and raw brainstorm notes, keep only the dated 2026 policy, and move ad-hoc vendor decks out to individual chats.",
+              "trace": [
+                { "who": "user", "text": "Remove superseded 2024/2025 policies, workshop notes, and one-off vendor decks from Project knowledge." },
+                { "who": "app", "text": "Project knowledge now contains only the clean, current 2026 Procurement Policy." },
+                { "who": "user", "text": "Ask: 'What is the VP approval threshold for new software vendors?'" },
+                { "who": "claude", "text": "Cites the 2026 policy accurately: $10,000 threshold." }
+              ],
+              "result": "good",
+              "verdict": "Curation removes conflicting noise at the source.",
+              "why": "Deleting superseded documents and one-off clutter eliminates ambiguity so Claude retrieves only the active policy."
+            },
+            {
+              "text": "Keep all 28 files uploaded for historical completeness, and add a line in Project instructions telling Claude to 'try to prefer newer policies.'",
+              "trace": [
+                { "who": "user", "text": "Keep old PDFs; add 'prefer newer policies' instruction." },
+                { "who": "claude", "text": "Still retrieves chunks from an undated 2025 workshop memo and cites $5,000." },
+                { "who": "system", "text": "Undated or overlapping files continue to poison retrieval." }
+              ],
+              "result": "bad",
+              "verdict": "Instructions cannot reliably filter messy, undated clutter.",
+              "why": "Leaving obsolete and draft documents in Project knowledge keeps them eligible for retrieval and invites silent conflicts."
+            },
+            {
+              "text": "Upload a 29th file titled `CORRECTION_READ_FIRST.txt` stating the $10,000 threshold.",
+              "trace": [
+                { "who": "user", "text": "Add a 29th patch file to Project knowledge." },
+                { "who": "claude", "text": "Answers threshold questions correctly, but still pulls old travel rates and approval routing from the 2024 PDF." },
+                { "who": "system", "text": "Adding more files increases noise rather than removing root causes." }
+              ],
+              "result": "bad",
+              "verdict": "Patching with extra files compounds knowledge bloat.",
+              "why": "Adding another file leaves every other outdated rule inside the 2024 and 2025 documents active."
+            },
+            {
+              "text": "Switch the team to incognito chats so Claude ignores the old files in the Project.",
+              "trace": [
+                { "who": "user", "text": "Open an incognito chat outside the Project." },
+                { "who": "claude", "text": "Has zero access to the 2026 Procurement Policy and gives generic industry advice." },
+                { "who": "system", "text": "Bypassing the Project discards all organizational grounding." }
+              ],
+              "result": "bad",
+              "verdict": "Abandoning the Project removes authoritative company rules.",
+              "why": "Incognito chats bypass Project knowledge altogether rather than fixing the noisy uploads inside the Project."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Keep Project knowledge lean and authoritative by archiving superseded policies and excluding rough brainstorms or one-off files."
+        }
+      ],
+      "checks": [
+        {
+          "q": "When is a curated file upload preferable to a live Google Drive connector?",
+          "a": "When a workflow requires a frozen, controlled, or audited baseline (like a signed contract or locked policy edition) that must not change silently mid-project."
+        },
+        {
+          "q": "Why does keeping old versions of a policy in Project knowledge harm accuracy even if the newest version is also uploaded?",
+          "a": "Old versions compete during retrieval and can cause Claude to quote retired rules, outdated numbers, or draft clauses instead of current policy."
+        },
+        {
+          "q": "What hygiene steps keep a connected Google Drive workspace reliable?",
+          "a": "Scope the connector to specific maintained folders, archive superseded trackers and rough drafts out of active search paths, and verify cited source documents."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A finance team wants Claude to help prepare weekly cash-flow summaries using a live Google Sheet updated hourly by controllers, alongside the company's locked 2026 Treasury Policy PDF. What is the best knowledge approach?",
+          "options": [
+            "Export the Google Sheet to PDF once a month and upload both PDFs to Project knowledge.",
+            "Upload the locked 2026 Treasury Policy PDF to Project knowledge and use a Google Drive connector to access the live cash-flow sheet.",
+            "Copy and paste the entire Treasury Policy and spreadsheet rows into Project instructions.",
+            "Use an incognito chat without any connectors or uploads so numbers stay fresh."
+          ],
+          "answer": 1,
+          "why": "The static Treasury Policy belongs in curated Project knowledge, while the hourly-updated spreadsheet needs a live Drive connector."
+        },
+        {
+          "q": "A product marketing Project contains 22 uploaded files, including four superseded launch briefs, unedited customer call transcripts, and conflicting pricing drafts. Outputs frequently cite discontinued features. What should the team do?",
+          "options": [
+            "Curate Project knowledge by removing superseded briefs, raw transcripts, and old drafts so only current approved specs remain.",
+            "Keep all files and instruct Claude to use higher effort on every prompt.",
+            "Upload five more summary documents explaining which older files to ignore.",
+            "Turn off memory in user settings and keep the 22 files unchanged."
+          ],
+          "answer": 0,
+          "why": "Removing stale and noisy files directly fixes conflicting retrieval; adding more files or changing effort/memory does not clean up bad source material."
+        },
+        {
+          "q": "A legal compliance team is preparing an external regulatory filing that must reflect the company's exact policies as of December 31, even though HR is actively drafting next year's handbook in Google Drive. Why should the compliance Project use curated uploads instead of a live Drive connector for the handbook?",
+          "options": [
+            "Connectors cannot read PDF or document text.",
+            "Curated uploads guarantee a controlled point-in-time snapshot so ongoing HR edits do not alter regulatory responses.",
+            "Curated uploads automatically redact confidential employee names.",
+            "Live connectors disable Project instructions."
+          ],
+          "answer": 1,
+          "why": "Curated uploads freeze the exact approved version required for auditability, whereas a live connector reflects ongoing edits."
+        },
+        {
+          "q": "Which practice best prevents noise when using a Gmail or Google Drive connector across a busy department?",
+          "options": [
+            "Store all draft, deprecated, and final versions in the same top-level folder with generic names like 'Report_new'.",
+            "Grant broad access to every executive inbox so Claude never lacks context.",
+            "Organize maintained canonical files with clear dated names, archive obsolete copies out of active folders, and verify citations in outputs.",
+            "Avoid reading citations whenever Claude uses a connector, since live tools never retrieve outdated files."
+          ],
+          "answer": 2,
+          "why": "Clear canonical naming, archiving obsolete drafts, and verifying citations keep connected searches accurate and noise-free."
+        }
+      ]
+    }
+  },
+  {
+    "id": "5.3",
+    "domain": 5,
+    "title": "Persistent-Instruction Design",
+    "summary": "Persistent instructions—such as Project instructions and profile preferences—define stable rules that govern every interaction in a workspace, while per-request prompts supply the changing specifics of today's task. Dividing labor cleanly between these two layers, and anticipating edge cases upfront, keeps outputs uniform across runs and teammates.",
+    "keyPoints": [
+      "Place invariant requirements—role, target audience, voice, structural template, citation standards, and fallback behavior—into `persistent instructions`.",
+      "Keep variable, one-off inputs—this week's dataset, the specific recipient, temporary length tweaks, or today's topic—inside the `per-request prompt`.",
+      "Design persistent instructions to handle common edge cases proactively (e.g., what Claude should write when source data is missing, ambiguous, or contradictory).",
+      "Keep persistent instructions concise, structured with headings or bullet rules, and free of self-contradictions so Claude follows every constraint reliably.",
+      "Test persistent instructions against realistic messy inputs—not just ideal happy-path examples—before rolling a Project out to colleagues."
+    ],
+    "traps": [
+      {
+        "wrong": "Putting task-specific details (like 'Summarize Tuesday's Q3 town hall transcript for the Seattle office') inside persistent Project instructions.",
+        "why": "Hardcoding one-off details in persistent instructions leaks into unrelated future chats and forces constant edits to the Project setup."
+      },
+      {
+        "wrong": "Leaving persistent instructions vague ('Be helpful, accurate, and professional') and expecting uniform formatting across 10 team members.",
+        "why": "Generic adjectives do not specify section order, tone, citation format, or edge-case behavior, leaving every prompt to reinvent the standard."
+      },
+      {
+        "wrong": "Adding 12 redundant or conflicting rules over time ('Keep briefs under 200 words' at the top and 'Provide exhaustive technical detail' at the bottom).",
+        "why": "Contradictory persistent instructions create unpredictable output length and style as Claude tries to satisfy incompatible demands."
+      },
+      {
+        "wrong": "Omitting fallback rules for missing or conflicting source data in persistent instructions.",
+        "why": "Without explicit guidance on gaps, Claude may smooth over missing numbers or guess plausible fillers instead of flagging `[Missing source]`."
+      }
+    ],
+    "rule": "Put everything that must stay the same across runs (role, format, edge-case fallbacks, boundaries) into persistent instructions, and everything that changes each run into the per-request prompt.",
+    "scenarios": [
+      "Executive Weekly Status Briefing",
+      "Customer Escalation Response Desk",
+      "Standardized Meeting Recap System"
+    ],
+    "examTip": "When deciding whether a rule belongs in persistent instructions or a per-request prompt, ask: 'Will this still be true next Tuesday for a different colleague?' If yes, make it persistent; if it changes per task, keep it in the prompt.",
+    "study": {
+      "plain": "Persistent instructions are the permanent rulebook pinned to the wall of your workspace, while per-request prompts are the sticky note you hand Claude for today's specific job. When the rulebook covers format, tone, and what to do when facts are missing, every sticky note can stay short and still yield consistent results.",
+      "analogy": "Think of persistent instructions like a restaurant's kitchen plating standards and allergy protocol—they stay the same for every order—while the per-request prompt is each diner's ticket specifying today's dish and side substitutions.",
+      "diagram": {
+        "type": "compare",
+        "title": "Division of labor: Persistent Instructions vs. Per-Request Prompts",
+        "left": {
+          "title": "Persistent Instructions (Invariant Rules)",
+          "tone": "good",
+          "items": [
+            "Role, audience, and brand voice",
+            "Required headings & output format",
+            "Citation and anti-fabrication rules",
+            "Edge-case fallbacks (missing data, conflicts)",
+            "Human escalation boundaries"
+          ]
+        },
+        "right": {
+          "title": "Per-Request Prompt (Variable Task Input)",
+          "tone": "neutral",
+          "items": [
+            "Today's specific topic or question",
+            "Newly attached meeting notes or CSV",
+            "Named recipient or single-use angle",
+            "One-off deadline or length exception",
+            "Specific items to emphasize this time"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "Dividing labor between persistent instructions and per-request prompts",
+          "body": "**Persistent instructions govern consistency across runs; per-request prompts supply what changes today.**\n\nWhen teams struggle with inconsistent Claude outputs, the cause is often a blurred boundary between permanent standards and temporary inputs:\n\n- **Persistent instructions** (Project instructions or user-level preferences) should capture everything that stays true across dozens of conversations: who the reader is, what sections are mandatory, how numbers and sources must be cited, and what topics require human sign-off.\n- **Per-request prompts** should carry only the variable specifics: which client meeting is being summarized, which spreadsheet is attached today, or a one-time exception such as \"focus especially on shipping delays.\"\n\nSeparating these layers makes per-request prompting fast for busy teammates while protecting organizational quality standards."
+        },
+        {
+          "h": "Anticipating edge cases to keep outputs uniform",
+          "body": "**Uniformity depends less on happy-path rules than on explicit fallback behavior when inputs are messy.**\n\nReal business inputs are rarely complete. A transcript lacks action-item owners, two spreadsheets disagree on a subtotal, or a customer email omits an order ID. If persistent instructions only describe the ideal deliverable, Claude improvises differently each time.\n\nStrong persistent instructions anticipate common friction points explicitly:\n\n- **Missing information:** \"If an action item has no named owner or due date in the notes, list `[Owner unassigned]` or `[Date TBD]`—never infer from past projects.\"\n- **Conflicting sources:** \"When two documents disagree, state both figures with their source filenames and flag the discrepancy.\"\n- **Out-of-scope requests:** \"If asked for legal interpretation or binding pricing exceptions, draft a holding note and mark for Legal/Finance review.\""
+        },
+        {
+          "h": "Avoiding instruction bloat and internal contradictions",
+          "body": "**Long, patched-together instructions decay in reliability; concise, structured rules outperform walls of prose.**\n\nTeams often keep appending new sentences to Project instructions every time an output looks slightly off. Months later, the box holds 900 words of overlapping caveats—some contradicting earlier lines.\n\nKeep persistent instructions clean by organizing them into short labeled sections (`Role & Audience`, `Required Format`, `Source & Verification Rules`, `Edge Cases`), auditing for conflicts whenever adding a rule, and moving large procedural templates into Skills or curated reference examples."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "The longer and more detailed your persistent instructions are, the better Claude follows them.",
+          "fact": "Bloated, repetitive, or contradictory instructions dilute focus and hurt adherence; concise, structured rules with clear priorities work far better."
+        },
+        {
+          "myth": "If persistent instructions are well-written, users barely need to write anything in their per-request prompts.",
+          "fact": "Persistent instructions set the frame and standards, but per-request prompts still must provide the specific goal, context, and attached inputs for each task."
+        },
+        {
+          "myth": "User-level profile preferences are the best place to store a department's reporting rules.",
+          "fact": "User-level preferences apply only to one individual across all their personal and work chats; team standards belong in shared Project instructions."
+        }
+      ],
+      "scenario": {
+        "title": "Fixing the Friday Project-Status Roulette",
+        "story": "Five project managers used a shared \"Executive Delivery Desk\" Project to turn messy weekly engineering notes into Friday leadership updates. Their Project instructions contained just two lines: \"Write clear, executive-ready weekly status updates. Keep them concise and accurate.\"\n\nEvery Friday looked different. Manager A got five-paragraph prose; Manager B got a bullet list that guessed missing launch dates; Manager C got tables with no risk callouts. One week, a manager even edited the Project instructions to say \"Focus on the Acme migration\"—causing three unrelated projects' updates to mention Acme.\n\nThe PMO lead rewrote the Project instructions with four clean sections: (1) Audience & Tone, (2) Mandatory 4-part layout (Status RAG, Key Wins, Blockers, Next Week), (3) Verification fallback (`[Owner needed]` / `[Date unconfirmed]`), and (4) Escalation rule for Red status items. All mentions of specific projects stayed strictly in each manager's per-request prompt. Friday reports became immediately uniform across all five managers."
+      },
+      "example": {
+        "title": "Worked example: clean persistent instructions vs. concise per-request prompt",
+        "lang": "markdown",
+        "code": "=== PERSISTENT PROJECT INSTRUCTIONS ===\n## Role & Audience\nDraft internal executive status briefs for VP stakeholders. Tone: direct, factual, plain English.\n\n## Required Structure\n1. Headline Status (Green / Amber / Red + 1-sentence reason)\n2. Progress This Week (3-5 bullets)\n3. Risks & Blockers (include owner and impact)\n4. Decisions Needed (or \"None this week\")\n\n## Grounding & Edge-Case Rules\n- Use ONLY facts in the attached notes or Project knowledge.\n- If a target date or owner is missing, write \"[Unassigned]\" or \"[Date TBD]\"—do not guess.\n- If two source notes conflict on a metric, show both numbers and cite each note.\n\n=== PER-REQUEST PROMPT (Friday Run) ===\nDraft this week's brief for the Billing Modernization stream using the attached Thursday standup transcript. Highlight the payment-gateway test delay under Risks.",
+        "notes": [
+          "The persistent block stays fixed across every team member and every week.",
+          "Edge-case rules tell Claude exactly how to handle missing owners or conflicting metrics instead of guessing.",
+          "The per-request prompt takes two sentences because all standing structure is already handled."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Customer Support Operations",
+          "title": "Separating standing policy from ticket-specific inputs",
+          "context": "A support team lead is configuring a Project to help coordinators draft responses to escalated billing tickets. Some details apply to every response (empathetic plain language, never promise unapproved refunds above $100, end with ticket ID placeholder), while other details change per ticket (customer name, invoice discrepancy, whether a partial outage occurred).",
+          "question": "How should the team lead divide these items between persistent Project instructions and per-request prompts?",
+          "options": [
+            {
+              "text": "Put the empathetic tone, $100 refund limit, and closing placeholder in Project instructions; supply the customer name, invoice issue, and outage context in each per-request prompt.",
+              "trace": [
+                { "who": "user", "text": "Paste Ticket #8841 notes: 'Customer M. Patel billed twice during Tuesday outage.'" },
+                { "who": "app", "text": "Combines ticket prompt with persistent Project instructions ($100 cap, empathetic tone, ID placeholder)." },
+                { "who": "claude", "text": "Drafts empathetic holding note, flags the $240 refund for manager approval, and closes with [Ticket #8841]." },
+                { "who": "system", "text": "Every coordinator gets consistent policy compliance without re-typing rules." }
+              ],
+              "result": "good",
+              "verdict": "Invariant policy in instructions; ticket facts in prompts.",
+              "why": "Tone, refund authority limits, and output structure apply to every ticket (persistent), while customer facts and incident details change every run (per-request)."
+            },
+            {
+              "text": "Put all customer names and outage summaries in Project instructions as a running list so Claude has full context, and leave the per-request prompt to just 'Draft reply.'",
+              "trace": [
+                { "who": "user", "text": "Type 'Draft reply' for a new ticket." },
+                { "who": "app", "text": "Project instructions contain 15 prior customers' invoice notes." },
+                { "who": "claude", "text": "Confuses Tuesday's outage with last month's duplicate-charge ticket." },
+                { "who": "system", "text": "Instructions balloon and leak prior customers' details into new drafts." }
+              ],
+              "result": "bad",
+              "verdict": "Per-ticket data inside instructions causes bloat and leakage.",
+              "why": "Persistent instructions should never hold ephemeral ticket facts; doing so mixes customer issues and forces constant manual edits."
+            },
+            {
+              "text": "Leave Project instructions empty and save a checklist document on a shared drive that coordinators paste into every chat.",
+              "trace": [
+                { "who": "user", "text": "Coordinator skips pasting the checklist during a spike in tickets." },
+                { "who": "claude", "text": "Drafts a response promising an immediate $240 refund without supervisor approval." },
+                { "who": "system", "text": "Policy limit bypassed because the rule was not persistent." }
+              ],
+              "result": "bad",
+              "verdict": "Manual pasting breaks down under real workload.",
+              "why": "Relying on humans to paste standing compliance limits on every request invites inconsistent tone and policy errors."
+            },
+            {
+              "text": "Put the $100 refund limit in each user's personal claude.ai profile preferences instead of Project instructions.",
+              "trace": [
+                { "who": "user", "text": "New coordinator joins the Escalations Project without updating personal settings." },
+                { "who": "claude", "text": "Drafts refund promises above $100 because personal profile settings weren't configured." },
+                { "who": "system", "text": "Personal settings also interfere with unrelated non-support chats." }
+              ],
+              "result": "bad",
+              "verdict": "Team rules in personal profiles miss teammates and leak elsewhere.",
+              "why": "Personal profile preferences do not transfer across team members and bleed into unrelated work."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Keep invariant rules and compliance guardrails in Project instructions, and pass ticket-specific facts in each per-request prompt."
+        },
+        {
+          "scenario": "Meeting Recap Standardization",
+          "title": "Eliminating inconsistent handling of incomplete meeting notes",
+          "context": "A PMO Project converts rough meeting transcripts into standardized client recaps. Persistent instructions currently say: 'Summarize meetings clearly with an Action Items table listing Owner, Task, and Due Date.' When transcripts omit a due date or owner, Claude invents plausible dates like 'Next Friday' on some runs and drops the row entirely on others.",
+          "question": "Which persistent-instruction update best solves this inconsistency?",
+          "options": [
+            {
+              "text": "Add 'Always try your absolute best to be accurate and never make mistakes' to the top of Project instructions.",
+              "trace": [
+                { "who": "user", "text": "Summarize transcript where Q4 vendor decision has no owner." },
+                { "who": "claude", "text": "Still guesses 'Operations Lead' as owner to satisfy the required table column." },
+                { "who": "system", "text": "Generic exhortation did not define fallback behavior for missing data." }
+              ],
+              "result": "bad",
+              "verdict": "Vague accuracy reminders do not define edge-case behavior.",
+              "why": "Telling Claude to 'never make mistakes' does not tell it what placeholder to write when a required table cell lacks source data."
+            },
+            {
+              "text": "Remove the Action Items table requirement from persistent instructions so Claude only mentions action items if they look complete.",
+              "trace": [
+                { "who": "user", "text": "Summarize transcript with two unowned follow-ups." },
+                { "who": "claude", "text": "Silently omits both follow-ups from the recap." },
+                { "who": "system", "text": "Team loses visibility into critical open tasks." }
+              ],
+              "result": "bad",
+              "verdict": "Dropping incomplete items hides real follow-up gaps.",
+              "why": "Teams need incomplete action items surfaced explicitly so a human can assign an owner, not silently deleted."
+            },
+            {
+              "text": "Add an explicit edge-case rule: 'Include every action item; if Owner or Due Date is not explicitly stated in the transcript, write [Owner TBD] or [Date TBD] and add a \"Needs Assignment\" note.'",
+              "lang": "markdown",
+              "code": "Edge-case rule for Action Items table:\n- Never infer or invent an Owner or Due Date.\n- If missing in the source transcript, enter [Owner TBD] or [Date TBD] and list the item under \"Open Questions for Human Review\".",
+              "trace": [
+                { "who": "user", "text": "Summarize client sync transcript with two unassigned tasks." },
+                { "who": "app", "text": "Applies persistent edge-case fallback rule." },
+                { "who": "claude", "text": "Includes both rows with [Owner TBD] / [Date TBD] and flags them under Open Questions." },
+                { "who": "system", "text": "Zero fabricated dates; humans see exactly what needs assignment." }
+              ],
+              "result": "good",
+              "verdict": "Explicit edge-case fallbacks stop fabrication and silent drops.",
+              "why": "Defining exact placeholder behavior removes ambiguity when real-world inputs are incomplete and surfaces gaps for human review."
+            },
+            {
+              "text": "Instruct team members to manually edit every transcript before uploading so every task already has a fake temporary date.",
+              "trace": [
+                { "who": "user", "text": "Coordinator invents temporary dates before pasting transcript." },
+                { "who": "claude", "text": "Treats temporary dates as confirmed commitments in the client recap." },
+                { "who": "system", "text": "Fake dates get sent out as real client promises." }
+              ],
+              "result": "bad",
+              "verdict": "Pre-filling fake dates introduces errors into client recaps.",
+              "why": "Injecting placeholder guesses into source notes causes Claude to present unverified commitments as fact."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Anticipate messy inputs inside persistent instructions by defining explicit placeholders and escalation flags for missing or conflicting facts."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What is the quick test for whether a rule belongs in persistent instructions versus a per-request prompt?",
+          "a": "Ask whether the rule remains true across future chats and different teammates: if invariant (format, audience, tone, fallbacks), put it in persistent instructions; if task-specific, put it in the per-request prompt."
+        },
+        {
+          "q": "Why should persistent instructions specify fallback behavior for missing data?",
+          "a": "Without an explicit rule (such as writing `[Date TBD]`), Claude may either invent plausible fillers or omit incomplete items unpredictably."
+        },
+        {
+          "q": "What happens when teams continuously append unedited patches to Project instructions over months?",
+          "a": "Instructions become bloated and self-contradictory, degrading compliance and creating inconsistent output style or length."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A compliance team uses a Claude Project to draft vendor risk summaries. Which item should go in the per-request prompt rather than persistent Project instructions?",
+          "options": [
+            "The requirement to structure every summary into four sections: Overview, Data Access, Gaps, and Recommendation.",
+            "The rule to mark unverified vendor claims as '[Evidence Needed]' rather than assuming compliance.",
+            "The instruction to focus today's review on Vendor XYZ's newly submitted SOC 2 report and urgent Friday launch deadline.",
+            "The target audience definition ('Internal Security & Legal Review Committee')."
+          ],
+          "answer": 2,
+          "why": "Vendor XYZ's specific report and Friday deadline apply only to this single run, whereas section structure, verification rules, and audience apply across all reviews."
+        },
+        {
+          "q": "A recruiting Project produces inconsistent candidate briefing notes: sometimes bulleted, sometimes long paragraphs, and occasionally missing interview score disclaimers. The Project instructions currently state only: 'Help recruiters summarize interviews professionally.' What is the best improvement?",
+          "options": [
+            "Replace the vague line with structured persistent instructions specifying exact headings, bullet format, tone, and mandatory score-disclaimer wording.",
+            "Ask recruiters to type a 200-word formatting instruction at the start of every chat.",
+            "Move the Project instructions into a PDF inside Project knowledge.",
+            "Enable incognito mode for all recruiting chats."
+          ],
+          "answer": 0,
+          "why": "Concrete formatting, section headings, and mandatory disclaimers in Project instructions create uniform outputs without forcing recruiters to repeat instructions."
+        },
+        {
+          "q": "During testing of a quarterly financial-commentary Project, you notice that whenever a spreadsheet is missing a prior-year comparison column, Claude estimates a percentage change from text notes. How should you update persistent instructions?",
+          "options": [
+            "Tell Claude to 'think harder and be careful with math.'",
+            "Add an explicit fallback constraint: 'If prior-year comparison data is absent from the source table, output \"N/A (prior-year column missing)\" and do not estimate from prose.'",
+            "Delete all financial examples from Project knowledge.",
+            "Instruct analysts to make up an approximate baseline before uploading."
+          ],
+          "answer": 1,
+          "why": "Anticipating missing-data edge cases with an explicit fallback rule stops estimation and ensures predictable behavior across runs."
+        },
+        {
+          "q": "A team's Project instructions have grown to 1,200 words after six months of ad-hoc edits. Now Claude sometimes ignores the word-count limit at the top because a later paragraph demands 'comprehensive, exhaustive background.' What caused this?",
+          "options": [
+            "A connector sync error in Google Drive.",
+            "Instruction bloat and internal contradiction between competing rules added over time.",
+            "Using Project-scoped memory instead of global memory.",
+            "Selecting a Skill that overrides Project knowledge."
+          ],
+          "answer": 1,
+          "why": "Unchecked accumulation of conflicting directives causes Claude to satisfy one rule at the expense of another; periodic consolidation removes contradictions."
+        }
+      ]
+    }
+  },
+  {
+    "id": "5.4",
+    "domain": 5,
+    "title": "Configuration Lifecycle and Degradation",
+    "summary": "Even a well-built Claude Project can lose output quality over months of real business use. Diagnosing degradation means checking all four configuration layers—instructions, knowledge freshness, Skill versions, and accumulated memory—to pinpoint which layer drifted rather than blaming the model or rewriting everything blindly.",
+    "keyPoints": [
+      "Treat configuration as a living system with four distinct layers: `instructions`, `knowledge sources`, `Skills`, and `memory`.",
+      "Match symptoms to the responsible layer: quoting retired facts signals `stale knowledge`; cross-topic terminology or old personal preferences bleeding in signals `accumulated memory`; sudden structural shifts across all chats signal changed `instructions` or updated `Skills`.",
+      "Verify which layers did NOT change before rewriting anything—if instructions and Skills are untouched, look to knowledge freshness or accumulated memory.",
+      "Maintain memory hygiene by periodically reviewing, editing, and deleting outdated or cross-workstream memories.",
+      "Establish lightweight lifecycle ownership (review dates on knowledge files, change logs for Skill/instruction edits) so teams catch drift early."
+    ],
+    "traps": [
+      {
+        "wrong": "Rewriting Project instructions from scratch the moment output quality drops, even though nobody edited the instructions.",
+        "why": "Instructions cannot explain degradation when stale uploaded files or polluted memory are the real cause; rewriting untouched rules wastes time and can break working behavior."
+      },
+      {
+        "wrong": "Switching to a higher-cost model tier or raising effort to fix outputs that cite retired policies or outdated org charts.",
+        "why": "Higher reasoning effort cannot fix stale ground-truth documents—a smarter model still relies on the outdated files inside Project knowledge."
+      },
+      {
+        "wrong": "Disabling or deleting an approved Skill when the real culprit is an uncurated draft uploaded to Project knowledge.",
+        "why": "Removing the Skill destroys consistent formatting while leaving the stale source document untouched."
+      },
+      {
+        "wrong": "Forgetting that accumulated memory persists across conversations and can quietly override or bias newer Project behavior.",
+        "why": "Older memories (like a temporary Q1 exception or a colleague's retired workflow preference) remain active until reviewed and deleted."
+      }
+    ],
+    "rule": "Diagnose output degradation by matching the symptom to the layer that shifted—instructions, knowledge freshness, Skill version, or accumulated memory—and fix that exact layer.",
+    "scenarios": [
+      "Vendor Compliance Review Drift",
+      "Quarterly Board Packet Maintenance",
+      "Departmental Memory Hygiene Audit"
+    ],
+    "examTip": "Read the clue carefully in degradation questions: 'retired policy/old numbers' points to stale Project knowledge; 'details from another task/old preference' points to accumulated memory; 'sudden layout change across outputs' points to an edited instruction or updated Skill.",
+    "study": {
+      "plain": "A Claude Project does not stay frozen in time on its own. Policies expire, teammates add new files without deleting old ones, Skills get updated, and Claude's memory picks up habits from earlier chats. When output quality slips, good operators act like mechanics: isolate which layer changed instead of tearing apart the whole engine.",
+      "analogy": "Think of a kitchen whose signature dish suddenly tastes off: if the recipe card (instructions) and oven (model) haven't changed, check whether the spices in the pantry expired (stale knowledge) or someone kept reusing yesterday's garnish (accumulated memory).",
+      "diagram": {
+        "type": "flow",
+        "title": "Four-layer diagnostic checklist when Project quality shifts",
+        "steps": [
+          {
+            "label": "1. Check Instructions",
+            "note": "Were rules edited, bloated, or contradicted?",
+            "kind": "step"
+          },
+          {
+            "label": "2. Audit Knowledge",
+            "note": "Are uploaded files stale, retired, or duplicated?",
+            "kind": "tool"
+          },
+          {
+            "label": "3. Verify Skill Version",
+            "note": "Was the attached Skill updated or swapped?",
+            "kind": "tool"
+          },
+          {
+            "label": "4. Inspect Memory",
+            "note": "Did old preferences or cross-project facts accumulate?",
+            "kind": "step"
+          },
+          {
+            "label": "Restore Targeted Layer",
+            "note": "Replace stale docs, prune memory, or revert edits",
+            "kind": "good"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Attributing quality shifts to the right configuration layer",
+          "body": "**Every degradation symptom leaves a fingerprint pointing to one of four configuration layers.**\n\nWhen a previously reliable Project starts misbehaving, resist the urge to blame Claude or change models immediately. Instead, run a targeted check across the four layers:\n\n- **Knowledge freshness:** Outputs cite retired guidelines, last year's org chart, or superseded approval limits. Cause: outdated files remain in Project knowledge or a connected folder.\n- **Accumulated memory:** Outputs inject terminology, formatting quirks, or temporary exceptions from a different initiative or past quarter. Cause: memory retained stale or cross-workstream facts.\n- **Skill version:** The structure, table layout, or file output changed suddenly across every run. Cause: the attached Skill was updated, replaced, or detached.\n- **Persistent instructions:** Tone, escalation behavior, or section requirements became inconsistent. Cause: well-meaning edits introduced contradictions or removed key constraints."
+        },
+        {
+          "h": "Memory accumulation and hygiene in long-lived workflows",
+          "body": "**Memory is helpful for continuity, but unreviewed memories silently accumulate stale rules and cross-workstream bleed.**\n\nOver dozens of sessions, Claude may save observations such as \"User prefers executive summaries under 150 words\" or \"Temporarily exclude EMEA numbers during system migration.\" Six months later, that temporary migration note still shapes answers even though the migration ended months ago.\n\nRegular memory hygiene prevents silent drift:\n\n- Review saved memories periodically inside `claude.ai` settings and Project memory.\n- Delete outdated temporary workarounds and incorrect assumptions.\n- Keep high-sensitivity or one-off exploratory work in incognito chats (or cleanly separated Projects) so temporary context never hardens into lasting memory."
+        },
+        {
+          "h": "Establishing configuration lifecycle ownership",
+          "body": "**Every repeatable Project needs a named owner and a simple review rhythm so configurations age gracefully.**\n\nJust like a shared spreadsheet or team SOP, a Claude configuration degrades whenever ownership is unclear. Healthy teams assign a configuration owner who:\n\n1. Checks Project knowledge quarterly (or whenever policies update) to swap retired PDFs for dated current versions.\n2. Notes Skill version updates and tests a sample prompt before rolling changes out to colleagues.\n3. Keeps a short changelog in team documentation for Project instruction edits so anyone can trace *when* and *why* a rule changed."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If a Project worked well for six months and suddenly degrades, Anthropic must have broken the underlying model.",
+          "fact": "In workplace workflows, quality shifts after months of use almost always stem from stale knowledge documents, accumulated memory, or uncoordinated instruction/Skill edits."
+        },
+        {
+          "myth": "Raising the model tier or effort level fixes outputs that cite outdated internal policies.",
+          "fact": "Reasoning effort controls depth of thought, not document freshness—if Project knowledge holds an expired policy, every model tier will read that expired policy."
+        },
+        {
+          "myth": "Once saved, memories never need to be reviewed or deleted unless you reset your entire account.",
+          "fact": "Individual memories can and should be inspected, edited, and deleted selectively whenever workstreams, preferences, or temporary exceptions change."
+        }
+      ],
+      "scenario": {
+        "title": "The ghost exception from Q1",
+        "story": "A university's Financial Aid Advising Project had produced crisp, accurate student-aid checklists all year. In October, advisors noticed two puzzling errors: checklists still referenced a retired summer-work-study waiver form, and every summary added an odd footnote saying 'Note: portal maintenance pauses international disbursements until April 15.'\n\nAn IT specialist initially suggested rewriting the Project instructions and upgrading everyone to a higher-effort model. Before changing anything, the Advising Lead checked what had actually shifted. The Project instructions and the Aid-Checklist Skill had not been touched since January. However, Project knowledge still contained the retired `2025_Summer_Waiver_Guide.pdf`, and an advisor's saved memory still held a temporary March note about portal maintenance.\n\nReplacing the retired PDF with the current fall guidance and deleting the stale portal-maintenance memory restored checklist accuracy in five minutes—without touching the working instructions or Skill."
+      },
+      "example": {
+        "title": "Worked example: quarterly configuration health-check log",
+        "lang": "markdown",
+        "code": "# Project Health Audit: Partner Compliance Desk (Q4 Review)\n\n## Layer 1 — Persistent Instructions\n- Last edited: 2026-08-14 (unchanged since Q3 baseline)\n- Check: No conflicting length or tone rules found. -> STATUS: HEALTHY\n\n## Layer 2 — Knowledge Freshness\n- Found: `Partner_Tax_Checklist_2025.pdf` (RETIRED) sitting alongside `2026_Update_Memo.docx`\n- Action: Delete 2025 PDF; upload consolidated `Partner_Tax_Checklist_2026-Q4.pdf` -> STATUS: FIXED\n\n## Layer 3 — Attached Skill\n- `Compliance-Packet-Builder v2.1` -> Matches team standard; sample test passed -> STATUS: HEALTHY\n\n## Layer 4 — Accumulated Memory\n- Found stale memory: \"Exclude UK partners pending Brexit VAT confirmation (Q1 temporary rule).\"\n- Action: Delete stale memory; retain active formatting preferences -> STATUS: FIXED",
+        "notes": [
+          "Healthy layers (instructions and Skill) are left untouched instead of being needlessly rewritten.",
+          "Retired knowledge files are removed rather than patched with extra memo documents.",
+          "Obsolete temporary memories are deleted so current UK partner reviews stop getting skipped."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Procurement & Legal Intake Desk",
+          "title": "Pinpointing why vendor reviews suddenly drift",
+          "context": "A Procurement Review Project ran smoothly for five months. Over the last two weeks, review memos started quoting a retired $25,000 sole-source limit from last year and occasionally inserting healthcare HIPAA clauses into routine software reviews. Neither the Project instructions nor the attached Vendor-Memo Skill have changed.",
+          "question": "Which diagnostic action addresses the actual causes first?",
+          "options": [
+            {
+              "text": "Rewrite the Project instructions to forbid healthcare terms and manually type the new $50,000 sole-source limit into every prompt.",
+              "trace": [
+                { "who": "user", "text": "Rewrite instructions while leaving old files and memories untouched." },
+                { "who": "app", "text": "Retired policy PDF remains in Project knowledge; old healthcare memory remains active." },
+                { "who": "claude", "text": "Still encounters the $25,000 limit in uploaded knowledge and gets confused." },
+                { "who": "system", "text": "Root causes in knowledge and memory were never cleaned." }
+              ],
+              "result": "bad",
+              "verdict": "Rewriting untouched instructions misses the broken layers.",
+              "why": "Since instructions did not change, rewriting them leaves the retired policy document and cross-domain memory active."
+            },
+            {
+              "text": "Replace the retired sole-source policy document in Project knowledge with the current $50,000 policy, and delete accumulated memories referencing the past healthcare engagement.",
+              "trace": [
+                { "who": "user", "text": "Swap out retired sole-source PDF for current 2026 policy; delete healthcare memories." },
+                { "who": "app", "text": "Knowledge now reflects $50,000 limit; memory no longer carries unrelated HIPAA context." },
+                { "who": "user", "text": "Re-run software vendor review." },
+                { "who": "claude", "text": "Quotes the $50,000 limit cleanly with zero misplaced HIPAA clauses." }
+              ],
+              "result": "good",
+              "verdict": "Fixes both stale knowledge and cross-workstream memory.",
+              "why": "Quoting a retired policy points directly to stale Project knowledge, while unrelated HIPAA clauses point to accumulated memory."
+            },
+            {
+              "text": "Detach the Vendor-Memo Skill and switch the Project to the highest-tier model with maximum effort.",
+              "trace": [
+                { "who": "user", "text": "Remove Skill and switch to highest effort." },
+                { "who": "claude", "text": "Reasons deeply over the exact same retired $25,000 PDF and healthcare memory." },
+                { "who": "system", "text": "Output loses standardized memo formatting while keeping both errors." }
+              ],
+              "result": "bad",
+              "verdict": "Higher effort and dropping the Skill worsen the setup.",
+              "why": "A higher model tier cannot override stale uploaded documents, and removing an unchanged Skill breaks formatting."
+            },
+            {
+              "text": "Instruct team members to open every review in an incognito chat instead of using the Project.",
+              "trace": [
+                { "who": "user", "text": "Run vendor review in incognito chat outside Project." },
+                { "who": "claude", "text": "Has no access to current procurement rules or Vendor-Memo Skill." },
+                { "who": "system", "text": "Throws away five months of team workflow investment." }
+              ],
+              "result": "bad",
+              "verdict": "Bypassing the Project loses all team standards.",
+              "why": "Abandoning the Project removes access to approved knowledge and Skills instead of maintaining the configuration."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Attribute each symptom to its exact layer: stale policy facts live in knowledge, while unrelated cross-project phrasing lives in accumulated memory."
+        },
+        {
+          "scenario": "Regional Marketing Report Workflow",
+          "title": "Diagnosing a sudden layout change across all team members",
+          "context": "Every Monday, a marketing team uses a Campaign Insights Project to produce an executive table and three-bullet takeaway. Yesterday, every team member's output suddenly switched to a 10-slide outline with unfamiliar color labels, even though Project knowledge files, prompts, and personal memories did not change. One team lead vaguely remembers accepting a Skill update prompt last Friday.",
+          "question": "Which configuration layer explains the sudden shift, and what is the cleanest fix?",
+          "options": [
+            {
+              "text": "Accumulated personal memory caused the layout shift; ask every marketer to clear their account memory.",
+              "trace": [
+                { "who": "user", "text": "All marketers wipe their personal memories." },
+                { "who": "app", "text": "Team still uses the newly updated Skill inside the shared Project." },
+                { "who": "claude", "text": "Continues generating the 10-slide outline." },
+                { "who": "system", "text": "Personal memory cannot affect every teammate simultaneously." }
+              ],
+              "result": "bad",
+              "verdict": "Personal memory does not shift every teammate at once.",
+              "why": "A synchronized structural change across all users points to a shared Project artifact—specifically the updated Skill—not personal memories."
+            },
+            {
+              "text": "Stale campaign spreadsheets in Project knowledge caused the slide outline; upload newer CSVs.",
+              "trace": [
+                { "who": "user", "text": "Re-upload this week's campaign CSVs." },
+                { "who": "claude", "text": "Places the new CSV numbers inside the same unwanted 10-slide outline." },
+                { "who": "system", "text": "Data files do not dictate a 10-slide output format." }
+              ],
+              "result": "bad",
+              "verdict": "Spreadsheet freshness does not alter output structure.",
+              "why": "Knowledge files supply facts and metrics; they do not cause an entire team's outputs to switch into a slide-outline format."
+            },
+            {
+              "text": "The Campaign-Report Skill version changed; inspect the updated Skill definition, roll back to the prior approved Skill version (or adjust Project attachment), and document Skill change reviews.",
+              "trace": [
+                { "who": "user", "text": "Inspect the Skill attached to the Project; confirm it was updated to v3.0 (slide-deck focus)." },
+                { "who": "app", "text": "Restore approved v2.4 executive-table Skill and test one Monday sample." },
+                { "who": "claude", "text": "Produces the expected executive table and 3-bullet takeaway immediately." },
+                { "who": "system", "text": "Team adds a change-verification step before updating shared Skills." }
+              ],
+              "result": "good",
+              "verdict": "Matches team-wide format shift to the Skill layer.",
+              "why": "A sudden, uniform structural change across all teammates when knowledge and instructions are untouched points straight to the updated Skill."
+            },
+            {
+              "text": "Keep the new 10-slide Skill and paste 300 words into Project instructions telling Claude to convert slides back into a small table.",
+              "trace": [
+                { "who": "user", "text": "Add instruction telling Claude to undo the attached Skill's slide layout." },
+                { "who": "claude", "text": "Produces awkward hybrid output fighting between Skill rules and Project instructions." },
+                { "who": "system", "text": "Conflicting layers create brittle, slow, unpredictable formatting." }
+              ],
+              "result": "bad",
+              "verdict": "Forcing instructions to fight a mismatched Skill creates conflict.",
+              "why": "Never layer contradictory instructions on top of the wrong Skill version—fix or restore the Skill layer directly."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "When formatting shifts uniformly across every user, inspect the attached Skill version or shared instructions rather than blaming data or memory."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What are the four configuration layers to check when an established Project's output quality degrades?",
+          "a": "Persistent instructions, knowledge freshness (uploads and connectors), attached Skill versions, and accumulated memory."
+        },
+        {
+          "q": "If outputs start quoting a retired discount schedule while instructions and Skills are unchanged, which layer is responsible?",
+          "a": "Knowledge freshness—an outdated document remains in Project knowledge or a connected folder."
+        },
+        {
+          "q": "Why doesn't switching to a smarter model tier fix configuration drift caused by stale knowledge or polluted memory?",
+          "a": "A stronger model still grounds itself in the stale files and accumulated memories present in the workspace."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An internal Helpdesk Project has worked well all year, but over the past month answers have begun mentioning an obsolete VPN tool retired in Q2 and adopting an overly casual slang style from a colleague's side brainstorm. Instructions and Skills were never edited. What should the Project owner do?",
+          "options": [
+            "Replace the retired VPN guide in Project knowledge with the current IT setup document, and review/delete memories referencing the casual brainstorm.",
+            "Rewrite Project instructions from scratch and double their length.",
+            "Switch all helpdesk staff to a slower, higher-effort model tier.",
+            "Delete the Project's approved formatting Skill."
+          ],
+          "answer": 0,
+          "why": "Citing an obsolete tool indicates stale Project knowledge, while adopting stylistic habits from prior chats indicates accumulated memory."
+        },
+        {
+          "q": "Which symptom is the strongest signal of accumulated memory drift rather than a stale uploaded document?",
+          "options": [
+            "Claude cites an exact dollar figure from a 2024 pricing PDF sitting in Project knowledge.",
+            "Claude continues applying a temporary Q1 instruction ('hold all EMEA totals') mentioned in a chat three months ago, even though no uploaded document mentions it.",
+            "A Google Drive connector cannot access a newly created folder due to missing permissions.",
+            "A newly edited Skill changes output headings from bullets to numbered tables."
+          ],
+          "answer": 1,
+          "why": "Remembering a temporary exception from past conversations when no current document states it is the classic signature of unpruned memory."
+        },
+        {
+          "q": "A team notices that their Weekly Operations Project suddenly switched from generating Excel-ready CSV summaries to narrative memos for every user on the team, right after a colleague updated a shared Project asset. Knowledge files were untouched. Which layer most likely changed?",
+          "options": [
+            "Personal account memory on one analyst's laptop.",
+            "An attached Skill version or shared Project instructions defining output structure.",
+            "Network bandwidth during file uploads.",
+            "Incognito chat history retention."
+          ],
+          "answer": 1,
+          "why": "A sudden, team-wide format change when knowledge files are untouched points directly to an edited Skill or modified shared Project instructions."
+        },
+        {
+          "q": "What lifecycle habit best prevents silent configuration degradation across a quarterly business workflow?",
+          "options": [
+            "Never deleting old files from Project knowledge so historical context keeps growing.",
+            "Turning off all Project instructions and relying solely on memory.",
+            "Assigning a Project owner to run scheduled reviews of knowledge currency, memory hygiene, and Skill/instruction changes.",
+            "Instructing users to re-upload every document manually into every single chat."
+          ],
+          "answer": 2,
+          "why": "Scheduled ownership reviews keep knowledge current, memory clean, and instruction or Skill changes intentional and tested."
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,353 @@
+{
+  "source": "Written for this app from the official CCDV-F v1.1 exam guide (December 7, 2026)",
+  "facts": {
+    "items": "70 (60 scored, 10 unscored)",
+    "minutes": 120,
+    "fee": "$125 USD",
+    "format": "Scenario-based multiple-choice items; each item states how many responses to select",
+    "structure": "Scenario-based multiple-choice items across 8 domains",
+    "delivery": "Proctored online (OnVUE) or at a Pearson VUE test center; registration via Anthropic Partner Academy",
+    "prerequisites": "None. Awarded based on exam performance alone.",
+    "passing": "Scaled score of 720 on a scale of 100–1,000",
+    "reporting": "Pass/fail with scaled score (100–1,000), plus percent-correct by domain on the score report (criterion-referenced)",
+    "registration": "Register on Anthropic Partner Academy -> Continue to Pearson; schedule online proctoring or test center (partner discount applies at checkout)",
+    "cancellation": "OnVUE can be canceled/rescheduled up to 1 hour before appointment; test center up to 48 hours before (refunds take 7–10 business days)",
+    "identification": "Valid unexpired government-issued photo ID matching registration exactly; Partner Academy profile name edits sync near real time for OnVUE and once per day (24h+) for test centers, and lock once confirmed",
+    "accommodations": "Request and receive Pearson VUE approval before scheduling your appointment at pearsonvue.com/us/en/test-takers/accommodations",
+    "retake": "14 days after 1st fail, 30 days after 2nd, 90 days after 3rd; max 4 attempts per exam in a rolling 12-month period (fee applies per attempt)",
+    "renewal": "Valid 12 months; on-time renewal is a free non-proctored Partner Academy assessment unless exam content changes significantly",
+    "audience": "Software, AI/ML, full-stack, backend, and solutions engineers (typically 1–5 years of software experience and 6+ months with Claude) who build, integrate, and ship Claude-powered applications, agents, and workflows."
+  },
+  "scenarios": [
+    {
+      "name": "Enterprise SaaS Integration",
+      "text": "You are integrating Claude into a multi-tenant B2B SaaS backend using the Messages API, streaming responses, prompt caching, structured outputs, and resilient retry logic across dev, staging, and production environments."
+    },
+    {
+      "name": "Autonomous Support & Operations Agent",
+      "text": "You are building a production agent with the Claude Agent SDK (or Managed Agents) that orchestrates subagents, enforces compliance rules deterministically with hooks, and defends against prompt injection from untrusted customer or web inputs."
+    },
+    {
+      "name": "Claude Code Team Engineering",
+      "text": "You are configuring Claude Code across CLI, IDE, and CI/CD pipelines using CLAUDE.md hierarchies, settings.json precedence, Skills, plugins, hooks, and subagents to standardize team code review and test generation."
+    },
+    {
+      "name": "High-Volume Document & Evaluation Pipeline",
+      "text": "You are operating an ingestion and extraction service using the Files API, Message Batches API, grounded source citations, and an LLM-as-judge evaluation harness calibrated against human-labeled golden sets."
+    }
+  ],
+  "path": [
+    {
+      "id": 2,
+      "short": "Apps & Integration",
+      "intro": "Start with the wire protocol: Messages API mechanics, streaming, tool use, application boundaries, SDLC config, and resilient error handling.",
+      "icon": "🔌",
+      "blurb": "Messages API mechanics, surface boundaries, configuration/SDLC integration, and API resilience."
+    },
+    {
+      "id": 5,
+      "short": "Model Selection & Cost",
+      "intro": "Next, master tokens, adaptive thinking, model tier trade-offs, release regressions, prompt caching, and batching.",
+      "icon": "⚡",
+      "blurb": "Generation mechanics, model tiers, release regression planning, prompt caching, and token budgets."
+    },
+    {
+      "id": 6,
+      "short": "Prompt & Context Eng.",
+      "intro": "Control output reliability: long-session compaction, regression-driven prompt fixes, strict schemas, and grounded citations.",
+      "icon": "✍️",
+      "blurb": "Long-running context management, prompt revision, defensive parsing, and document grounding."
+    },
+    {
+      "id": 8,
+      "short": "Tools & MCP",
+      "intro": "Design crisp tool contracts, build stdio/HTTP MCP servers, and choose cleanly among built-in tools, custom tools, Skills, and MCP.",
+      "icon": "🔧",
+      "blurb": "Tool schemas and response shaping, MCP server integration, and capability mechanism selection."
+    },
+    {
+      "id": 1,
+      "short": "Agents & Workflows",
+      "intro": "Put the pieces into motion: workflow vs agentic trade-offs, self-hosted vs managed runtimes, Agent SDK hooks, and trace diagnosis.",
+      "icon": "🧭",
+      "blurb": "Architecture and runtime selection, Agent SDK construction and hooks, and agent pattern diagnosis."
+    },
+    {
+      "id": 3,
+      "short": "Claude Code",
+      "intro": "Operate and extend Claude Code across surfaces with config precedence, permission modes, Skills, plugins, hooks, and subagents.",
+      "icon": "⌨️",
+      "blurb": "Claude Code surfaces, CLAUDE.md/settings.json precedence, and repeatable team extensions."
+    },
+    {
+      "id": 4,
+      "short": "Eval, Test & Debug",
+      "intro": "Measure quality systematically with calibrated LLM-as-judge harnesses and isolate integration vs model failure modes.",
+      "icon": "🧪",
+      "blurb": "Golden sets, calibrated LLM-as-judge evals, behavioral checks, and root-cause trace debugging."
+    },
+    {
+      "id": 7,
+      "short": "Security & Safety",
+      "intro": "Harden production deployments against prompt injection with deterministic guardrails, least privilege, and scoped API credentials.",
+      "icon": "🛡️",
+      "blurb": "Prompt-injection defense, deterministic hooks and least privilege, and API key management."
+    }
+  ],
+  "handsOn": [
+    {
+      "id": "ex1",
+      "title": "Build a Resilient Streaming & Files API Microservice",
+      "objective": "Implement a production Messages API integration with streaming terminal-event checks, Files API ingestion, layered prompt caching, and error-class-aware retries.",
+      "domains": [2, 5, 6],
+      "topics": ["2.1", "2.2", "2.4", "5.3", "6.3", "6.4"],
+      "steps": [
+        "Build a server-side proxy endpoint that accepts user uploads (PDFs via the Files API and JSON payloads), builds a Messages API request with static-to-dynamic `cache_control` breakpoints, and enforces strict schema output via `tool_use`.",
+        "Implement a streaming SSE consumer that appends `content_block_delta` chunks, reads `stop_reason` from `message_delta`, treats `message_stop` (not `content_block_stop`) as terminal, and flags `max_tokens` truncation cleanly.",
+        "Add retry logic with exponential backoff and jitter strictly for transient errors (`429`, `529`, `5xx`, timeouts), failing fast without retrying `400` invalid-request or `401`/`403` auth errors.",
+        "Add grounded citation instructions requiring source document IDs and an explicit `\"not found\"` fallback when uploaded files lack the answer, then compare token costs before and after prompt caching."
+      ]
+    },
+    {
+      "id": "ex2",
+      "title": "Ship a Deterministic Agent SDK Service with MCP & Guardrails",
+      "objective": "Build a multi-step agent using the Claude Agent SDK, a custom MCP server, deterministic PreToolUse/PostToolUse hooks, and prompt-injection defenses.",
+      "domains": [1, 7, 8],
+      "topics": ["1.1", "1.2", "1.3", "7.1", "7.2", "7.3", "8.1", "8.2", "8.3"],
+      "steps": [
+        "Evaluate whether a ticket-triage pipeline should run as a fixed workflow or an agentic loop, and decide between a self-hosted harness and Claude Managed Agents based on VPC access and sandboxing needs.",
+        "Build an MCP server exposing typed tools, read-only resources, and shaped minimal responses over stdio locally and authenticated HTTP in staging.",
+        "Configure an Agent SDK coordinator and scoped subagents (`AgentDefinition`) with least-privilege `allowed_tools`, passing explicit context and metadata into each subagent prompt.",
+        "Implement `PreToolUse` hooks to block destructive actions or unverified mutations deterministically even if untrusted document text contains injected instructions, and load workspace-scoped API keys solely from server-side secrets."
+      ]
+    },
+    {
+      "id": "ex3",
+      "title": "Standardize Team Delivery with Claude Code & CI Gates",
+      "objective": "Configure Claude Code hierarchies, custom Skills/plugins, headless CI pipelines, and SDLC model/prompt pinning across environments.",
+      "domains": [2, 3],
+      "topics": ["2.3", "3.1", "3.2"],
+      "steps": [
+        "Set up a layered `CLAUDE.md`, `.claude/rules/` path-scoped files, and `.claude/settings.json` in a sample repository, verifying precedence against `~/.claude/settings.json` and local overrides.",
+        "Package a repeatable PR-checklist workflow as a project-scoped Skill (`SKILL.md` with `allowed-tools` and `context: fork`) and test it across CLI and IDE surfaces.",
+        "Add a GitHub Actions step running `claude -p` with `--output-format json` and `--json-schema` to produce structured review findings using pinned model IDs and versioned prompts.",
+        "Test how a permissions or hook change in `.claude/settings.json` behaves across developer workstations versus non-interactive CI runners."
+      ]
+    },
+    {
+      "id": "ex4",
+      "title": "Build a Calibrated Eval Harness & Debug Failure Traces",
+      "objective": "Create a golden evaluation set, calibrate an LLM-as-judge scorer against human labels, and diagnose regression and long-context failures.",
+      "domains": [4, 5, 6],
+      "topics": ["4.1", "4.2", "5.1", "5.2", "6.1", "6.2"],
+      "steps": [
+        "Assemble a golden dataset of 30+ representative inputs covering normal cases, edge cases, and unanswerable prompts, paired with human-labeled pass/fail rubrics.",
+        "Build an LLM-as-judge evaluator and measure its agreement against the human labels; iterate on rubric clarity and few-shot anchor examples until false positives and false negatives are calibrated.",
+        "Inject intentional defects (a truncated context window, an unpinned model tier swap with lower effort, and a missing tool result in history) and trace each failure to either the integration layer or the prompt.",
+        "Revise the prompt using explicit categorical rules and targeted few-shot examples, apply compaction for long-running sessions, and re-run the regression suite to verify the gap stays closed."
+      ]
+    }
+  ],
+  "primer": [
+    {
+      "term": "Messages API",
+      "plain": "Anthropic's stateless HTTP endpoint (`POST /v1/messages`) where your application sends the `system` prompt, `tools`, and full `messages` turn history on every request and receives structured content blocks plus a `stop_reason`."
+    },
+    {
+      "term": "tool_use",
+      "plain": "The structured mechanism by which Claude asks your application to execute a function: Claude returns a `tool_use` content block with `id`, `name`, and JSON `input`, and your code returns a matching `tool_result` block in the next `user` message."
+    },
+    {
+      "term": "Claude Agent SDK",
+      "plain": "Anthropic's developer SDK for building autonomous agents with built-in tool loops, subagent spawning (`AgentDefinition`), session management, MCP integration, and deterministic lifecycle hooks (`PreToolUse`, `PostToolUse`)."
+    },
+    {
+      "term": "Claude Managed Agents",
+      "plain": "Anthropic's managed, sandboxed cloud runtime for running stateful agents and tool execution in isolated containers without operating your own orchestration infrastructure."
+    },
+    {
+      "term": "Model Context Protocol (MCP)",
+      "plain": "An open standard for connecting Claude to external capabilities via standardized servers that expose **tools** (actions), **resources** (readable data/catalogs), and **prompts** (reusable templates) over `stdio` or HTTP."
+    },
+    {
+      "term": "Prompt Caching",
+      "plain": "Marking stable request prefixes (such as tool definitions, system prompts, and shared reference documents) with `cache_control` breakpoints so repeated prefix tokens are served from cache at drastically lower cost and latency."
+    },
+    {
+      "term": "Token Budgets",
+      "plain": "Explicit limits on input context, thinking tokens, tool-output payloads, and `max_tokens` output length so agents stay within latency, cost, and context-window boundaries."
+    },
+    {
+      "term": "Eval Harnesses",
+      "plain": "Automated test runners that execute prompts or agents against golden datasets, grade outputs with deterministic checks and calibrated LLM-as-judge rubrics, and catch regressions before release."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "Workflow vs. Agentic Architecture",
+      "def": "A workflow follows predetermined code-controlled steps (chaining, routing, parallelization), whereas an agentic architecture lets the model dynamically choose tools and next steps inside a loop.",
+      "task": "1.1"
+    },
+    {
+      "term": "Managed Sandboxed Runtime",
+      "def": "A hosted execution environment (Claude Managed Agents) that provides container isolation, session persistence, and lifecycle management so teams do not self-host sandboxes.",
+      "task": "1.1"
+    },
+    {
+      "term": "AgentDefinition",
+      "def": "A Claude Agent SDK configuration defining a specialized subagent's description, system prompt, model, and scoped tool list.",
+      "task": "1.2"
+    },
+    {
+      "term": "PreToolUse / PostToolUse Hooks",
+      "def": "Deterministic application callbacks in the Agent SDK that intercept tool calls before execution (to enforce policy or block unsafe calls) or after execution (to normalize data or redact secrets).",
+      "task": "1.2"
+    },
+    {
+      "term": "Subagent Context Isolation",
+      "def": "Each subagent starts with a clean context window and does not automatically see the coordinator's full history; required facts and metadata must be passed explicitly.",
+      "task": "1.3"
+    },
+    {
+      "term": "stop_reason",
+      "def": "The API metadata field (`end_turn`, `tool_use`, `max_tokens`, `stop_sequence`, `refusal`) telling your code why generation stopped and what control branch to take next.",
+      "task": "2.1"
+    },
+    {
+      "term": "Message Batches API",
+      "def": "Asynchronous API for non-blocking bulk workloads offering 50% lower token pricing and up to a 24-hour completion window, with `custom_id` request correlation and no mid-request tool loops.",
+      "task": "2.1"
+    },
+    {
+      "term": "Application Boundary",
+      "def": "The trust and data border between client/untrusted inputs, your backend application logic, and Claude's API—governing where prompts, secrets, schemas, and validation live.",
+      "task": "2.2"
+    },
+    {
+      "term": "settings.json Precedence",
+      "def": "Configuration layering where enterprise managed policies override local/CLI overrides, which override project `.claude/settings.json`, which override user `~/.claude/settings.json`.",
+      "task": "2.3"
+    },
+    {
+      "term": "Model Version Pinning",
+      "def": "Specifying an exact dated model snapshot ID in production configuration so upstream model updates cannot silently alter behavior before regression evals pass.",
+      "task": "2.3"
+    },
+    {
+      "term": "Terminal Streaming Event",
+      "def": "In Messages API SSE streaming, `message_stop` signals the entire message is complete (with `stop_reason` delivered in `message_delta`), whereas `content_block_stop` only closes one block.",
+      "task": "2.4"
+    },
+    {
+      "term": "Files API",
+      "def": "Endpoint for uploading binary or large multi-format assets (such as PDFs and images) once and referencing their `file_id` across Messages API calls without inline base64 duplication.",
+      "task": "2.4"
+    },
+    {
+      "term": "Headless Mode (`claude -p`)",
+      "def": "Running Claude Code non-interactively in scripts and CI/CD pipelines, often paired with `--output-format json` and `--json-schema` for machine-readable output.",
+      "task": "3.1"
+    },
+    {
+      "term": "Skill (`SKILL.md`)",
+      "def": "An on-demand, packaged capability in `.claude/skills/` containing instructions and optional frontmatter (`allowed-tools`, `context: fork`, `argument-hint`) loaded only when relevant.",
+      "task": "3.2"
+    },
+    {
+      "term": "LLM-as-Judge Calibration",
+      "def": "Validating an automated model grader against human-labeled golden examples so precision, recall, and bias are measured before trusting automated eval scores.",
+      "task": "4.1"
+    },
+    {
+      "term": "Integration vs. Model Failure",
+      "def": "Diagnostic distinction between bugs in application plumbing (dropped `tool_result`, wrong stop event, truncated payload) and model behavior gaps (hallucination, refusal, format drift).",
+      "task": "4.2"
+    },
+    {
+      "term": "Adaptive Thinking & Effort",
+      "def": "Model configuration controlling how much internal reasoning Claude performs before answering, trading latency and thinking-token spend for accuracy on hard problems.",
+      "task": "5.1"
+    },
+    {
+      "term": "Model Tier Selection",
+      "def": "Choosing among Haiku, Sonnet, and Opus tiers based on task complexity, latency SLA, and cost constraints, backed by regression evaluations.",
+      "task": "5.2"
+    },
+    {
+      "term": "Layered Cache Breakpoints",
+      "def": "Placing `cache_control` markers after prefixes grouped by change cadence (static tools/system first, per-tenant docs second, dynamic user turn last) to maximize cache hits.",
+      "task": "5.3"
+    },
+    {
+      "term": "Context Compaction",
+      "def": "Summarizing or pruning older turns and bulky tool outputs in long-running sessions while preserving critical structured facts to prevent drift and context exhaustion.",
+      "task": "6.1"
+    },
+    {
+      "term": "System vs. User Placement",
+      "def": "Assigning authoritative instructions, role boundaries, and schemas to the `system` prompt while keeping untrusted or per-request inputs isolated in `user` messages.",
+      "task": "6.2"
+    },
+    {
+      "term": "Defensive Parsing",
+      "def": "Validating strict JSON schemas, checking semantic invariants in code, and safely handling free-text fallbacks so unexpected model output never crashes downstream logic.",
+      "task": "6.3"
+    },
+    {
+      "term": "Document Grounding",
+      "def": "Prompt and retrieval design requiring answers to cite supplied sources verbatim or by ID and return an explicit `\"not found\"` signal when evidence is absent.",
+      "task": "6.4"
+    },
+    {
+      "term": "Indirect Prompt Injection",
+      "def": "Malicious instructions hidden inside untrusted external data (emails, web pages, PDFs, tool results) attempting to hijack the agent's next tool call or leak data.",
+      "task": "7.1"
+    },
+    {
+      "term": "Deterministic Guardrails",
+      "def": "Code-enforced invariants (hooks, allowlists, schema checks, approval gates) that block prohibited actions regardless of what the model generates.",
+      "task": "7.2"
+    },
+    {
+      "term": "Workspace-Scoped API Keys",
+      "def": "Least-privilege API keys restricted to a single environment or workspace and kept strictly server-side, never embedded in client apps or confused with admin keys.",
+      "task": "7.3"
+    },
+    {
+      "term": "Response Shaping",
+      "def": "Filtering and formatting raw backend API payloads inside a tool before returning them to Claude so only minimal, actionable fields consume context tokens.",
+      "task": "8.1"
+    },
+    {
+      "term": "MCP Transport (stdio vs. HTTP)",
+      "def": "Local MCP servers communicate over standard input/output (`stdio`) for single-user tools, whereas shared or remote MCP servers use Streamable HTTP with authentication.",
+      "task": "8.2"
+    },
+    {
+      "term": "Capability Mechanism Selection",
+      "def": "Choosing between built-in tools, custom app tools, Skills, and MCP servers based on ownership, discovery lifecycle, execution boundary, and maintenance cost.",
+      "task": "8.3"
+    }
+  ],
+  "inScope": [
+    "Choosing between workflow and agentic architectures, coordinator-subagent decomposition, and self-hosted vs managed sandboxed runtimes",
+    "Building Claude Agent SDK agents, custom loops, and deterministic hooks (PreToolUse, PostToolUse) and diagnosing agent traces",
+    "Messages API mechanics: message structure, tool use, streaming events, vision, extended/adaptive thinking, prompt caching, structured output, stop reasons, and Batch API",
+    "Application boundaries, surface behavior, CLAUDE.md/settings.json configuration precedence, model/prompt versioning, and SDLC/CI integration",
+    "API error semantics and integration resilience: terminal streaming events, retryable vs non-retryable error classes, and Files API ingestion",
+    "Operating and extending Claude Code across CLI, desktop, IDE, web, and mobile using Skills, plugins, Rules files, hooks, and subagents",
+    "Designing calibrated LLM-as-judge evaluations, golden sets, regression checks, and diagnosing integration vs model failure modes",
+    "Model tier selection, generation mechanics (tokens, sampling, effort levels), and cost optimization (layered prompt caching, batching, token budgets)",
+    "Prompt engineering, long-running context management, defensive output parsing, and grounded source citation",
+    "Prompt-injection defense, layered deterministic guardrails, least privilege, and server-side API key/credential management",
+    "Custom tool design, response shaping, MCP server development (tools, resources, prompts, stdio/HTTP, auth), and capability mechanism selection"
+  ],
+  "outScope": [
+    "Training, fine-tuning custom weights, RLHF, or Constitutional AI training methodologies",
+    "Internal model weights, tokenizer algorithms, or low-level GPU/inference serving internals",
+    "General cloud infrastructure provisioning (Kubernetes, Terraform networking, VPC peering) unrelated to self-hosted vs managed agent runtime selection",
+    "Frontend UI framework internals beyond application boundary security, streaming consumption, and surface behavior",
+    "Building vector databases or training custom embedding models from scratch",
+    "Anthropic billing account administration, invoice disputes, or enterprise contract negotiation"
+  ]
+}

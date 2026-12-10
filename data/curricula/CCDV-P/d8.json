@@ -1,0 +1,1274 @@
+[
+  {
+    "id": "8.1",
+    "domain": 8,
+    "title": "Parallel Agent Orchestration for Engineering Work",
+    "summary": "Fanning out large engineering migrations or feature sprints across multiple coding agents multiplies throughput only if workers stay isolated and changes merge cleanly. You must partition work along clean module boundaries, run each agent in an isolated `git worktree` (and isolated test environment), sequence merges through deterministic verification, and diagnose fleet-level failure modes—such as lockfile collisions, semantic interface drift, and straggler loops—from fleet telemetry.",
+    "keyPoints": [
+      "Isolate every parallel coding agent in its own **`git worktree`** (or ephemeral container clone) and dedicated database/port namespace so concurrent edits, `git status`, and test runs never corrupt each other.",
+      "Decompose tasks along **disjoint file/module ownership boundaries** after freezing shared interface contracts (types, API schemas, proto/OpenAPI specs) in a prerequisite step.",
+      "Avoid **shared-hotspot contention**: centralize edits to shared files (`package-lock.json`, `index.ts` barrels, DB migration sequence numbers, global config) in a sequential integration pass rather than letting 8 workers touch them concurrently.",
+      "Use a **merge queue with automated integration checks** (rebase onto `main` + full test/typecheck/build) so two individually passing branches that conflict semantically cannot break `main` together.",
+      "Diagnose fleet health from **fleet telemetry**: correlate per-worker turn count, rebase/conflict frequency, test-pass rate, and token spend to spot mis-scoped decompositions, flaky shared fixtures, or stuck retry loops early."
+    ],
+    "traps": [
+      {
+        "wrong": "Point five Claude Code instances at the same local repository working directory to avoid cloning overhead.",
+        "why": "Agents sharing one working tree overwrite each other's uncommitted files, race on `.git/index.lock`, and run tests against half-written edits from sibling agents."
+      },
+      {
+        "wrong": "Decompose a cross-cutting refactor before defining shared interface contracts, letting each worker invent its own DTO shapes.",
+        "why": "Every worker's isolated unit tests may pass locally with mocks while the integrated build fails with incompatible types—creating expensive semantic merge conflicts."
+      },
+      {
+        "wrong": "Auto-merge parallel agent PRs concurrently as soon as each individual branch passes its local unit tests.",
+        "why": "Two branches tested independently against an older `main` can introduce breaking semantic conflicts (duplicate migration numbers, incompatible signature updates) unless serialized through a rebase/merge queue."
+      },
+      {
+        "wrong": "Allow every parallel worker to regenerate `package-lock.json` or barrel `exports` independently.",
+        "why": "High-churn shared files guarantee merge conflicts on nearly every PR and waste fleet time resolving trivial lockfile collisions."
+      }
+    ],
+    "rule": "Lock shared contracts first, isolate every worker in its own git worktree and test namespace, keep shared hotspot files out of worker scope, and serialize integration through a rebase-and-test merge queue.",
+    "scenarios": [
+      "Monorepo Framework Migration Fleet",
+      "Parallel Microservice Endpoint Rollout",
+      "Large-Scale Test-Coverage Expansion Swarm"
+    ],
+    "examTip": "When fleet telemetry shows high individual worker success but high PR conflict rates or broken `main` builds after parallel merges, look for overlapping file ownership (lockfiles/barrels), unpinned interface contracts, or missing merge-queue serialization.",
+    "study": {
+      "plain": "Running eight coding agents in parallel feels like hiring eight contractors at once: if they all stand in the same room grabbing the same hammer and changing the house blueprints as they go, you spend more time untangling messes than building. Give each agent its own isolated workbench (`git worktree`), agree on the electrical/plumbing interfaces up front, keep shared hallway wiring for one final pass, and inspect every finished piece against the updated house before nailing it into `main`.",
+      "analogy": "Eight chefs sharing one cutting board collide constantly. Give each chef a separate prep station (`git worktree`), hand them an exact menu spec first, and send each plated dish through one expediter (merge queue) before serving.",
+      "diagram": {
+        "type": "flow",
+        "title": "Parallel Coding Agent Fan-Out & Merge Pipeline",
+        "steps": [
+          {
+            "label": "1. Contract & Boundary Lock",
+            "note": "Freeze shared interfaces; assign disjoint file scopes",
+            "kind": "app"
+          },
+          {
+            "label": "2. Isolated Worktree Fan-Out",
+            "note": "Each agent runs in separate git worktree + test port",
+            "kind": "tool"
+          },
+          {
+            "label": "3. Local Verification",
+            "note": "Scoped tests + lint + typecheck pass per worker",
+            "kind": "claude"
+          },
+          {
+            "label": "4. Merge Queue & Integration",
+            "note": "Rebase onto latest main, update shared barrels, run full CI",
+            "kind": "system"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Worktree isolation and environment separation",
+          "body": "**Run every parallel agent in a dedicated `git worktree` with isolated runtime state so concurrent edits and test suites never collide.**\n\n`git worktree add ../wt-task-1 -b agent/task-1` creates an independent working directory and index backed by a single shared `.git` object store—giving near-instant spin-up without full clone bloat. Never run multiple agents against the same checkout.\n\nFile isolation alone is not enough if tests share a fixed port (`:5432`, `:3000`), temp directory (`/tmp/app-cache`), or single local database. Parameterize test ports, database schemas, and artifact directories per worker ID (`wt-task-1`) so 6 concurrent test suites do not produce phantom flakiness."
+        },
+        {
+          "h": "Task decomposition and merge/conflict strategy",
+          "body": "**Freeze shared contracts first, partition work along non-overlapping module boundaries, and route completed branches through a serialized merge queue.**\n\nEffective parallel fan-out happens in three phases:\n1. **Contract pass (sequential)**: land shared types, API schemas, and migration placeholders first so workers build against one source of truth.\n2. **Disjoint worker pass (parallel)**: assign each agent explicit directory/file ownership and forbid edits to shared hotspots (lockfiles, root index exports, global config).\n3. **Integration pass (queued)**: each PR enters a merge queue that rebases onto latest `main`, runs a deterministic full-repo typecheck + integration suite (and a small integration agent if glue wiring is needed), and only then fast-forwards `main`."
+        },
+        {
+          "h": "Diagnosing fleet failure modes from fleet telemetry",
+          "body": "**Monitor aggregate fleet metrics—conflict rate, turn distribution, retry thrashing, and cost per merged PR—to catch systemic orchestration bugs.**\n\nIndividual agent logs hide patterns that pop out in fleet telemetry:\n- **High merge conflict rate (>20% of PRs)**: task boundaries overlap on shared files or `main` moves too fast without contract locking.\n- **High local pass / high post-merge CI failure**: workers are mocking out changed interfaces instead of testing against frozen contracts, signaling semantic drift.\n- **Bimodal turn/cost spikes**: one or two straggler workers hit missing fixtures or ambiguous specs and loop to max turns—requiring tighter turn/cost caps and early failure escalation."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Doubling parallel agents from 4 to 16 doubles engineering delivery speed automatically.",
+          "fact": "Without clean module boundaries and a merge queue, adding workers above the natural parallelism of the dependency graph multiplies merge conflicts and integration rework."
+        },
+        {
+          "myth": "Git merge conflicts are the only risk when merging parallel agent PRs.",
+          "fact": "Semantic conflicts—where two branches modify different files without textual overlap yet break runtime assumptions or duplicate schema versions—pass `git merge` cleanly and break `main`."
+        },
+        {
+          "myth": "Full repo clones are required for every parallel worker.",
+          "fact": "`git worktree` gives each worker an isolated branch and working tree instantaneously while sharing the local Git object database."
+        }
+      ],
+      "scenario": {
+        "title": "The 12-agent API migration that jammed the merge queue",
+        "story": "An engineering platform team spun up 12 parallel Claude Code agents to migrate 48 REST endpoints from an old validation library to Zod. Each agent picked 4 endpoints, edited `src/routes/index.ts` to register schemas, updated `package-lock.json` when checking types, and opened a PR.\n\nFleet telemetry on day one looked alarming: 11 of 12 PRs failed rebase with merge conflicts on `src/routes/index.ts` and `package-lock.json`, and two merged PRs passed unit tests individually but crashed integration tests because each agent had invented slightly different error envelope formats (`error.code` vs. `errors[0].type`).\n\nThe team halted the swarm, landed one prerequisite PR freezing the shared `ApiErrorEnvelope` type and auto-generating `src/routes/index.ts` via file convention, restricted workers in `CLAUDE.md` from modifying lockfiles, isolated each worker in its own `git worktree` with per-worker Postgres schemas, and enabled a CI merge queue. Conflict rate dropped from 92% to 4%, and all 48 endpoints landed cleanly in two hours."
+      },
+      "example": {
+        "title": "Isolated git worktree fan-out runner with per-worker env and cleanup",
+        "lang": "bash",
+        "code": "#!/usr/bin/env bash\nset -euo pipefail\n\nTASKS=(\"billing-routes\" \"auth-routes\" \"reporting-routes\" \"webhooks-routes\")\nBASE_BRANCH=\"main\"\n\nmkdir -p .worktrees logs\n\nfor i in \"${!TASKS[@]}\"; do\n  TASK=\"${TASKS[$i]}\"\n  WT_DIR=\".worktrees/${TASK}\"\n  BRANCH=\"agent/${TASK}\"\n  TEST_PORT=$((5500 + i))\n\n  # Create isolated branch + worktree per worker\n  git worktree add -B \"${BRANCH}\" \"${WT_DIR}\" \"${BASE_BRANCH}\"\n\n  (\n    cd \"${WT_DIR}\"\n    # Isolate test DB/port per worker to avoid cross-agent runtime collisions\n    TEST_PORT=\"${TEST_PORT}\" DB_SCHEMA=\"test_${TASK//-/_}\" \\\n      claude -p \"Migrate ONLY files under src/${TASK}/ to the frozen v2 schema contract. Do not edit package-lock.json or shared index files. Run scoped tests before finishing.\" \\\n      --max-turns 20 \\\n      --output-format json > \"../../logs/${TASK}.json\"\n  ) &\ndone\n\nwait\necho \"All parallel workers finished. Inspect logs/*.json and enqueue passing branches into the merge queue.\"",
+        "notes": [
+          "`git worktree add` gives each agent a dedicated directory and branch without duplicating `.git` history.",
+          "Unique `TEST_PORT` and `DB_SCHEMA` per worker prevent parallel test suites from colliding on shared local resources.",
+          "Explicit file-ownership scope and `--max-turns 20` stop lockfile contention and runaway worker loops."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Monorepo Framework Migration Fleet",
+          "title": "Fixing merge-conflict storms across parallel coding agents",
+          "context": "A team runs 8 parallel Claude Code workers to modernize 24 frontend packages. Fleet telemetry shows high per-worker test pass rates (95%), yet 75% of PRs conflict during merge and `main` still broke twice yesterday due to incompatible shared helper signatures.",
+          "question": "Which architectural adjustment fixes both the merge conflicts and the post-merge `main` breakages?",
+          "options": [
+            {
+              "text": "Run all 8 agents inside the same single directory so they see each other's changes immediately.",
+              "trace": [
+                {
+                  "who": "tool",
+                  "text": "8 workers edit and run tests in one shared working tree"
+                },
+                {
+                  "who": "system",
+                  "text": "`.git/index.lock` errors and corrupted half-written files break all 8 runs"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Shared working directories cause race conditions.",
+              "why": "Sharing a working tree creates filesystem and Git index races rather than coordinating cleanly."
+            },
+            {
+              "text": "Land shared helper/interface contracts in a prerequisite PR, assign disjoint package scopes in isolated `git worktree`s (forbidding shared barrel/lockfile edits), and serialize merges through a rebase + full-CI merge queue.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Prerequisite PR freezes shared helper signatures across the monorepo"
+                },
+                {
+                  "who": "claude",
+                  "text": "8 isolated worktree agents migrate disjoint packages cleanly"
+                },
+                {
+                  "who": "system",
+                  "text": "Merge queue rebases each PR on latest main and runs cross-package typecheck before merge"
+                }
+              ],
+              "result": "good",
+              "verdict": "Eliminates semantic drift and serializes integration.",
+              "why": "Freezing interfaces first stops signature divergence, disjoint ownership eliminates textual conflicts, and a merge queue catches any remaining semantic regressions before `main` advances."
+            },
+            {
+              "text": "Keep current setup and automatically run `git checkout --theirs` in CI whenever a PR hits a merge conflict.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "CI silently overwrites earlier merged PR edits with `--theirs`"
+                },
+                {
+                  "who": "system",
+                  "text": "Previous agents' changes vanish from `main`"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Silent data loss via blind conflict resolution.",
+              "why": "Blindly taking `--theirs` discards valid prior work and does nothing for semantic signature mismatches."
+            },
+            {
+              "text": "Increase each worker's `--max-turns` from 20 to 100 so agents spend longer verifying locally.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Workers still conflict on shared files and diverge on helper signatures"
+                },
+                {
+                  "who": "system",
+                  "text": "Token spend quadruples without fixing integration"
+                }
+              ],
+              "result": "bad",
+              "verdict": "More turns per worker cannot solve cross-worker coordination.",
+              "why": "The failure is at cross-branch decomposition and merge serialization, not insufficient worker turn budgets."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "High worker pass rate paired with high merge failure signals missing contract freezing, overlapping hotspot edits, and lack of a serialized merge queue."
+        },
+        {
+          "scenario": "Large-Scale Test-Coverage Expansion Swarm",
+          "title": "Diagnosing flaky failures and cost spikes in fleet telemetry",
+          "context": "You launch 10 parallel agents in separate `git worktree`s to add integration tests across 10 microservices. Fleet telemetry reveals: 4 workers hit `--max-turns` (costing 5x average) stuck re-running tests that fail with `EADDRINUSE: port 8080` and random `duplicate key` DB errors, even though tests pass when run one service at a time.",
+          "question": "What is the root cause in fleet telemetry and how do you fix it?",
+          "options": [
+            {
+              "text": "Delete the integration tests and tell the fleet to write mocked unit tests only.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Fails the integration test coverage objective"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Abandons the task requirement instead of isolating test state.",
+              "why": "Parallel integration tests work reliably once each worker gets an isolated port and database schema."
+            },
+            {
+              "text": "Switch the 4 straggler workers from Sonnet to Opus so they debug port conflicts better.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Opus still hits `EADDRINUSE: port 8080` at higher cost per turn"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Better reasoning cannot fix shared port contention.",
+              "why": "The failure is environmental collision across parallel workers, not insufficient model intelligence."
+            },
+            {
+              "text": "Remove `--max-turns` completely so workers retry until ports happen to become free.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Agents loop indefinitely burning tokens on intermittent race failures"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Turns a runtime bug into unbounded token spend.",
+              "why": "Removing turn caps causes runaway costs on environmental flakiness."
+            },
+            {
+              "text": "All 10 isolated worktrees are running tests concurrently against the same shared port `:8080` and shared local database instance; parameterize ports and DB schemas per worktree.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Assigns unique `PORT` and `DB_SCHEMA` per worktree worker"
+                },
+                {
+                  "who": "claude",
+                  "text": "All 10 workers run integration tests concurrently with zero port/DB collisions"
+                },
+                {
+                  "who": "system",
+                  "text": "Retry loops disappear and per-PR token cost drops 70%"
+                }
+              ],
+              "result": "good",
+              "verdict": "Fixes shared runtime resource contention.",
+              "why": "`git worktree` isolates files, not OS ports or databases; passing per-worker ports/schemas eliminates cross-worker test flakiness and wasted debug turns."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Worktree file isolation must be paired with isolated ports, temp dirs, and database schemas—otherwise parallel test collisions trigger expensive retry loops in fleet telemetry."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why is `git worktree` preferred over sharing one directory or running full clones for parallel coding agents?",
+          "a": "Each `git worktree` gives an agent an isolated checkout, index, and branch immediately while sharing the single local Git object store, avoiding both race conditions and full-repo clone overhead."
+        },
+        {
+          "q": "Why should shared files like lockfiles or top-level index exports be kept out of parallel worker scope?",
+          "a": "Concurrent edits to high-churn shared files guarantee merge conflicts across branches; handling shared wiring in a sequential integration or generated step keeps parallel PRs clean."
+        },
+        {
+          "q": "What fleet telemetry signature indicates semantic interface drift across parallel workers?",
+          "a": "Workers pass isolated local unit tests with high success rates, yet post-merge or merge-queue integration builds fail with type mismatches or broken cross-module calls."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An engineering team plans to launch 6 parallel coding agents to build 6 new billing microservices against a shared event schema. Which step should happen BEFORE fanning out the 6 parallel workers?",
+          "options": [
+            "Freeze and land the shared event schema / interface contracts first, and assign disjoint repository paths to each worker.",
+            "Disable all branch protection rules on `main` so agents merge faster.",
+            "Give all 6 workers the exact same `git` working tree path.",
+            "Remove all turn limits on the agents."
+          ],
+          "answer": 0,
+          "why": "Landing shared contracts first and assigning non-overlapping paths prevents workers from inventing incompatible schemas or colliding on the same files."
+        },
+        {
+          "q": "Two parallel agent PRs each pass all unit tests in CI against yesterday's `main`. After both are merged simultaneously, `main` fails compilation because PR #1 renamed a shared helper parameter while PR #2 added a new caller using the old signature. Which control prevents this?",
+          "options": [
+            "Increasing `max_tokens` for the PR generator.",
+            "Allowing agents to push directly to `main`.",
+            "Running `claude -p` without `--output-format json`.",
+            "Using a CI merge queue that rebases each queued PR onto the updated `main` and runs full typecheck/tests before committing the merge."
+          ],
+          "answer": 3,
+          "why": "A serialized merge queue re-verifies each branch after prior merges land, catching semantic conflicts before `main` breaks."
+        },
+        {
+          "q": "Fleet telemetry shows 30% of parallel coding agents are exhausting their turn budget while editing `src/index.ts` and `yarn.lock` repeatedly. What is the best fix?",
+          "options": [
+            "Triple the per-agent token budget.",
+            "Move those files to an exclusion rule for parallel workers and consolidate exports/lockfile updates into a single post-fan-out integration step.",
+            "Switch from `git worktree` to a single shared folder.",
+            "Stop collecting fleet telemetry."
+          ],
+          "answer": 1,
+          "why": "Excluding high-contention shared files from parallel worker scope eliminates repetitive conflict/thrash turns."
+        },
+        {
+          "q": "Besides `git worktree`, what else must be isolated per worker when parallel agents run end-to-end tests locally?",
+          "options": [
+            "Only the system prompt wording.",
+            "The Anthropic organization billing ID.",
+            "Runtime resources such as listening ports, temp directories, and test database schemas/containers.",
+            "The Git commit author email."
+          ],
+          "answer": 2,
+          "why": "Concurrent test suites sharing fixed ports or database schemas cause cross-worker flakiness (`EADDRINUSE`, dirty DB state) even when files are isolated in worktrees."
+        }
+      ]
+    }
+  },
+  {
+    "id": "8.2",
+    "domain": 8,
+    "title": "Verification and AI Code Review Operations",
+    "summary": "When coding agents accelerate PR volume 5x, human code review becomes the bottleneck—and naive AI review gates either rubber-stamp subtle bugs or flood engineers with noisy style comments. You must roll out AI code review safely: start in **shadow mode**, calibrate precision and recall against human-labeled PRs before granting merge-gating authority, keep verification deterministic with tests/linters/independent review instances, and preserve clear human accountability.",
+    "keyPoints": [
+      "Roll out AI code review in **shadow mode** first: run the reviewer on live PRs without blocking merges or spamming developers, and log findings privately for calibration.",
+      "Calibrate AI review against **senior human review labels** before enabling merge gating—measure **precision** (avoiding noisy false positives that destroy trust), **recall** on high-severity bugs/security flaws, and inter-rater agreement.",
+      "Use **independent review instances** (separate context from the generating agent, split into focused per-file + cross-file passes) rather than asking the generator session to self-review.",
+      "Pair AI review with **deterministic verification** (typecheckers, unit/integration tests, SAST, coverage/contract checks) so AI reviewers focus on logic, security invariants, and requirements rather than syntax or formatting.",
+      "Design **human oversight for accountability**: route high-risk PRs (auth, payments, migrations, infra) to mandatory human sign-off with concise AI-verified evidence bundles, preventing rubber-stamp approvals."
+    ],
+    "traps": [
+      {
+        "wrong": "Turn on AI code review as a hard blocking merge gate on Day 1 using default generic instructions like \"find all issues.\"",
+        "why": "Uncalibrated AI reviewers emit high false-positive rates on style/nits, halting engineering velocity and pushing teams to disable or bypass CI gates."
+      },
+      {
+        "wrong": "Ask the same Claude Code session that wrote the PR to append `Now review your own PR carefully` before opening it.",
+        "why": "Self-review inside the generation session shares the generator's blind spots and reasoning bias; an independent review instance catches significantly more bugs."
+      },
+      {
+        "wrong": "Judge an AI reviewer ready for production gating solely because it posts many comments per PR.",
+        "why": "Comment volume measures verbosity, not quality; without measuring precision and recall against human ground truth, noisy comments mask real defects."
+      },
+      {
+        "wrong": "Eliminate human code review entirely once AI review + unit tests pass.",
+        "why": "Accountability for production changes—especially architectural alignment, threat models, and regulated mutations—requires human ownership and risk-tiered oversight."
+      }
+    ],
+    "rule": "Prove AI code review precision and recall in shadow mode against human labels before merge-gating, isolate review from generation context, automate deterministic checks first, and enforce risk-tiered human ownership.",
+    "scenarios": [
+      "High-Velocity SaaS CI/CD Pipeline",
+      "Regulated Payments Engineering Org",
+      "Platform Monorepo Verification Gate"
+    ],
+    "examTip": "Whenever a team introduces AI code review into a high-volume pipeline, the right progression is always: deterministic checks -> shadow-mode AI review -> calibration against human reviewers (precision/recall + tuned criteria) -> selective merge gating with tiered human oversight.",
+    "study": {
+      "plain": "When coding agents write ten times as much code, human reviewers drown in PRs—so teams reach for AI reviewers. If you flip an AI reviewer straight to 'block merge' on day one, it cries wolf on harmless style choices and developers start ignoring or bypassing it. Instead, run it quietly in shadow mode, grade its findings against your best senior engineers, tune out the noise, and let humans focus their attention on high-risk business logic and architecture.",
+      "analogy": "You wouldn't promote a brand-new inspector to shut down the factory assembly line on their first morning. First they shadow senior inspectors (shadow mode), you compare their defect reports against the seniors' verdicts (calibration), and only after proving high accuracy do they earn authority to halt risky shipments—while senior humans still sign off on critical systems.",
+      "diagram": {
+        "type": "flow",
+        "title": "Staged Rollout of AI Code Review Verification",
+        "steps": [
+          {
+            "label": "1. Deterministic CI Gates",
+            "note": "Tests, types, SAST, lint run before AI review",
+            "kind": "tool"
+          },
+          {
+            "label": "2. Shadow-Mode AI Review",
+            "note": "Independent instance scores PRs silently; no PR comments/blocks",
+            "kind": "claude"
+          },
+          {
+            "label": "3. Human Calibration",
+            "note": "Measure precision/recall vs. senior engineers; prune noisy rules",
+            "kind": "app"
+          },
+          {
+            "label": "4. Risk-Tiered Gating",
+            "note": "Block on calibrated high-severity classes + require human sign-off on critical paths",
+            "kind": "hook"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Shadow mode and calibration before merge gating",
+          "body": "**Deploy new AI code reviewers in shadow mode first and withhold blocking authority until calibrated precision and recall clear your bar against human labels.**\n\nIn shadow mode, the AI reviewer executes on real PR diffs (`claude -p` in CI with `--output-format json --json-schema`), writes structured findings to an internal evaluation database, and neither comments on PRs nor fails CI checks. Over 1–2 weeks, sample PRs and compare AI findings against senior engineer reviews:\n- **Precision**: what fraction of AI-flagged issues do humans agree are genuine bugs/risks? (High false positives destroy developer trust—temporarily disable noisy categories and tighten explicit criteria.)\n- **Recall**: did the AI catch the critical defects humans caught?\n\nOnly promote specific high-precision categories (e.g., auth bypasses, null dereferences, unclosed resources) to advisory comments first, and then to merge gates."
+        },
+        {
+          "h": "Verification architecture when generation outpaces review",
+          "body": "**Shift mechanical verification to deterministic tools and use independent multi-pass AI instances only where semantic judgment adds value.**\n\nNever spend LLM review tokens flagging formatting, unused imports, or type errors that `eslint`, `ruff`, `tsc`, or `semgrep` catch deterministically in seconds. Run those checks first.\n\nFor semantic review, always spawn an **independent review instance** that has zero memory of the coding agent's generation reasoning—and split large diffs into focused per-file passes plus a cross-file integration pass. Also track a `detected_pattern` field and developer dismissal rate per rule so you catch prompt regressions quickly."
+        },
+        {
+          "h": "Human oversight and accountability design",
+          "body": "**Preserve explicit human ownership of merged code through risk-tiered approval policies and evidence-rich review summaries.**\n\nHigh AI throughput tempts reviewers to click Approve blindly when CI is green. Counteract review fatigue with risk-tiered oversight:\n- **Low-risk changes** (isolated docs, dependency bumps passing full test suites): automated checks + calibrated AI check suffice or require lightweight sign-off.\n- **High-risk paths** (`CODEOWNERS` on auth, billing, PII, migrations, infra): mandatory human domain-expert sign-off supported by a concise verification dossier (changed invariants, tests run, AI findings + confidence, blast radius).\n\nAccountability stays with the merging engineer/owner—never \"the AI approved it.\""
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Enabling AI review in blocking mode immediately catches more bugs faster.",
+          "fact": "Uncalibrated blocking review floods teams with false positives, causing engineers to demand emergency overrides or disable the check."
+        },
+        {
+          "myth": "AI review replaces unit tests, SAST, and type checking.",
+          "fact": "Deterministic compilers, test suites, and static analyzers give 100% repeatable checks cheaply; AI review complements them on semantic logic, specs, and cross-file intent."
+        },
+        {
+          "myth": "If an AI agent wrote the PR and another AI agent approved it, human oversight is unnecessary.",
+          "fact": "Organizations retain legal, security, and operational accountability for production code; high-blast-radius changes still require human comprehension and sign-off."
+        }
+      ],
+      "scenario": {
+        "title": "Why the 90% dismissal rate nearly killed AI code review",
+        "story": "After adopting coding agents, a fintech team's PR volume tripled. To relieve senior engineers, platform ops enabled an AI PR reviewer as a required GitHub merge check on all repositories. Within 48 hours, developers were furious: the bot blocked urgent hotfixes over subjective variable naming, flagged intentional retry loops as 'infinite loops,' and posted 14 comments per PR.\n\nThe platform lead switched the reviewer to shadow mode, pulled 200 historical PRs with senior-engineer labels, and measured category-level precision. Style and 'potential complexity' categories had 11% precision, whereas 'missing authorization check' and 'unvalidated external input' hit 89% precision. They disabled the noisy categories, moved formatting/linting strictly to deterministic CI tools, added 3 few-shot examples per remaining category, and re-ran shadow mode until precision exceeded 85%. Only then did they re-enable advisory comments—keeping merge-blocking strictly for calibrated critical security/correctness classes while requiring human `CODEOWNERS` approval on payment paths."
+      },
+      "example": {
+        "title": "Shadow-mode AI PR reviewer schema & calibration metrics tracker",
+        "lang": "python",
+        "code": "import json\nimport subprocess\n\nREVIEW_SCHEMA = {\n    \"type\": \"object\",\n    \"properties\": {\n        \"findings\": {\n            \"type\": \"array\",\n            \"items\": {\n                \"type\": \"object\",\n                \"properties\": {\n                    \"file\": {\"type\": \"string\"},\n                    \"category\": {\"type\": \"string\", \"enum\": [\"security\", \"correctness\", \"resource_leak\"]},\n                    \"severity\": {\"type\": \"string\", \"enum\": [\"critical\", \"high\", \"low\"]},\n                    \"detected_pattern\": {\"type\": \"string\"},\n                    \"explanation\": {\"type\": \"string\"},\n                },\n                \"required\": [\"file\", \"category\", \"severity\", \"detected_pattern\", \"explanation\"],\n            },\n        }\n    },\n    \"required\": [\"findings\"],\n}\n\ndef run_shadow_review(pr_id: str, diff_text: str, eval_store) -> list[dict]:\n    # Independent headless review instance; no PR comment or merge block in shadow mode\n    cmd = [\n        \"claude\", \"-p\", \"Review this diff ONLY for security, correctness, and resource_leak bugs. Ignore style.\",\n        \"--output-format\", \"json\",\n        \"--json-schema\", json.dumps(REVIEW_SCHEMA),\n    ]\n    out = subprocess.run(cmd, input=diff_text, text=True, capture_output=True, check=True)\n    findings = json.loads(out.stdout).get(\"structured_output\", {}).get(\"findings\", [])\n    # Persist silently for precision/recall calibration against human reviews\n    eval_store.record_shadow_findings(pr_id=pr_id, findings=findings, mode=\"shadow\")\n    return findings",
+        "variants": {
+          "csharp": "using System.Diagnostics;\nusing System.Text.Json;\n\nasync Task<JsonDocument> RunShadowReview(string prId, string diffText, IEvalStore evalStore)\n{\n    string schema = \"\"\"{\"type\":\"object\",\"properties\":{\"findings\":{\"type\":\"array\"}},\"required\":[\"findings\"]}\"\"\";\n    var psi = new ProcessStartInfo(\"claude\")\n    {\n        RedirectStandardInput = true,\n        RedirectStandardOutput = true,\n        ArgumentList = { \"-p\", \"Review this diff ONLY for security, correctness, and resource_leak bugs. Ignore style.\", \"--output-format\", \"json\", \"--json-schema\", schema }\n    };\n    using var proc = Process.Start(psi)!;\n    await proc.StandardInput.WriteAsync(diffText);\n    proc.StandardInput.Close();\n    string stdout = await proc.StandardOutput.ReadToEndAsync();\n    await proc.WaitForExitAsync();\n    var doc = JsonDocument.Parse(stdout);\n    // Log privately in shadow mode without blocking or commenting on the PR\n    await evalStore.RecordShadowFindingsAsync(prId, doc, mode: \"shadow\");\n    return doc;\n}",
+          "typescript": "import { execFile } from \"node:child_process\";\nimport { promisify } from \"node:util\";\n\nconst execFileAsync = promisify(execFile);\n\nasync function runShadowReview(prId: string, diffText: string, evalStore: EvalStore) {\n  const schema = JSON.stringify({\n    type: \"object\",\n    properties: { findings: { type: \"array\" } },\n    required: [\"findings\"],\n  });\n  const child = execFile(\"claude\", [\n    \"-p\",\n    \"Review this diff ONLY for security, correctness, and resource_leak bugs. Ignore style.\",\n    \"--output-format\",\n    \"json\",\n    \"--json-schema\",\n    schema,\n  ]);\n  child.stdin?.write(diffText);\n  child.stdin?.end();\n  // Collect stdout, parse structured findings, and record in shadow mode without gating\n  let stdout = \"\";\n  for await (const chunk of child.stdout!) stdout += chunk;\n  const parsed = JSON.parse(stdout);\n  await evalStore.recordShadowFindings({ prId, findings: parsed.structured_output?.findings ?? [], mode: \"shadow\" });\n  return parsed;\n}"
+        },
+        "notes": [
+          "Running `claude -p` with `--output-format json --json-schema` in an isolated CI step avoids generator self-review bias.",
+          "Restricting categories explicitly (`security`, `correctness`, `resource_leak`) prevents style noise.",
+          "Shadow mode logs findings with `detected_pattern` for calibration against human labels before enabling PR comments or merge gating."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "High-Velocity SaaS CI/CD Pipeline",
+          "title": "Rolling out AI code review without halting engineering velocity",
+          "context": "Coding agents now generate 65% of PRs across 14 repositories, overwhelming human reviewers. Leadership wants to add Claude-based AI PR review into GitHub Actions immediately as a required merge blocker.",
+          "question": "Which rollout plan best establishes trustworthy verification without disrupting delivery?",
+          "options": [
+            {
+              "text": "Have each coding agent review its own PR at the end of its generation loop and auto-merge if it reports high confidence.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Shares generation assumptions and overlooks its own edge-case bugs"
+                },
+                {
+                  "who": "system",
+                  "text": "Regressions ship to main without independent or human verification"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Self-review misses generator blind spots.",
+              "why": "Generator self-review is systematically weaker than an independent instance and skips human accountability."
+            },
+            {
+              "text": "Enable hard merge-blocking on Day 1 across all 14 repos with a generic prompt asking Claude to flag anything suspicious.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Flags dozens of harmless patterns and stylistic opinions as blockers"
+                },
+                {
+                  "who": "user",
+                  "text": "Developers bypass CI checks or pressure leadership to rip out AI review"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Uncalibrated blocking destroys developer trust.",
+              "why": "Vague review criteria without calibration produce excessive false positives that stall merges."
+            },
+            {
+              "text": "Deploy the AI reviewer in shadow mode alongside deterministic tests/SAST, calibrate findings against human-labeled PRs until precision/recall targets are met, then enable advisory comments and selective blocking.",
+              "trace": [
+                {
+                  "who": "tool",
+                  "text": "Deterministic tests, types, and SAST run first"
+                },
+                {
+                  "who": "claude",
+                  "text": "Shadow-mode AI reviewer logs findings silently across 2 weeks of PRs"
+                },
+                {
+                  "who": "app",
+                  "text": "Team tunes prompts against human review labels, disables noisy category, reaches 88% precision"
+                },
+                {
+                  "who": "system",
+                  "text": "Enables calibrated blocking on critical bugs while preserving tiered human sign-off"
+                }
+              ],
+              "result": "good",
+              "verdict": "Calibrated shadow-to-gate rollout preserves trust.",
+              "why": "Shadow mode measures real-world precision and recall against human standards before developers face merge blocks."
+            },
+            {
+              "text": "Replace unit tests and linters with the AI reviewer to save CI compute minutes.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Misses syntax/type regressions that deterministic compilers catch reliably"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Trades deterministic guarantees for probabilistic guesses.",
+              "why": "Deterministic CI tools should always run before and alongside probabilistic AI review."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Introduce AI code review in shadow mode, calibrate precision and recall against human reviewers, and keep deterministic checks + risk-tiered human ownership in place."
+        },
+        {
+          "scenario": "Regulated Payments Engineering Org",
+          "title": "Diagnosing declining human engagement on AI-authored PRs",
+          "context": "A payments team ships 40 agent-authored PRs per week. An audit shows human reviewers take an average of 22 seconds to approve 400-line AI PRs whenever the AI reviewer badge turns green—and two subtle authorization bugs slipped into production last month.",
+          "question": "Which verification and oversight adjustment best closes the accountability gap?",
+          "options": [
+            {
+              "text": "Enforce smaller PR size limits, require contract/auth-invariant tests in CI, mandate `CODEOWNERS` human sign-off on high-risk modules with concise risk-focused review briefs, and calibrate AI review specifically on missed auth defects.",
+              "trace": [
+                {
+                  "who": "hook",
+                  "text": "CI splits oversized diffs and requires auth-boundary integration tests"
+                },
+                {
+                  "who": "claude",
+                  "text": "Updated AI reviewer specifically checks auth invariants calibrated from incident postmortem"
+                },
+                {
+                  "who": "user",
+                  "text": "Payments `CODEOWNERS` inspect focused diff + test evidence and sign off accountably"
+                }
+              ],
+              "result": "good",
+              "verdict": "Combines blast-radius sizing, deterministic tests, and tiered human accountability.",
+              "why": "Bounding diff size, testing invariants deterministically, and requiring focused human `CODEOWNERS` review on sensitive paths cures rubber-stamp fatigue."
+            },
+            {
+              "text": "Make the AI reviewer write a longer 2,000-word praise summary on every PR.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Posts 2,000-word summary on 400-line PRs"
+                },
+                {
+                  "who": "user",
+                  "text": "Human reviewers skim even less; rubber-stamping worsens"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Verbosity increases reviewer fatigue.",
+              "why": "Longer summaries encourage skimming rather than focused verification."
+            },
+            {
+              "text": "Remove human review requirements completely so nobody pretends to read the PRs.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Zero human accountability on regulated payments code; audit fails"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Abandons human ownership on regulated systems.",
+              "why": "Removing human oversight on critical payments paths violates security and compliance accountability."
+            },
+            {
+              "text": "Tell human reviewers in Slack to spend at least 15 minutes per PR without changing PR size or tooling.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Review queue backs up; engineers still face giant unindexed diffs"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Policy nag without structural verification support.",
+              "why": "Without smaller diffs, deterministic invariant tests, and targeted risk briefs, nagging humans fails under high PR volume."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Combat rubber-stamp approvals by capping diff size, automating invariant tests, calibrating AI checks on missed failure classes, and enforcing `CODEOWNERS` oversight on sensitive paths."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What is shadow mode in AI code review operations?",
+          "a": "Running the AI reviewer silently on real PRs without posting comments or blocking merges so the team can measure precision, recall, and false-positive categories against human reviews first."
+        },
+        {
+          "q": "Why should an independent Claude instance perform code review rather than the generating session?",
+          "a": "The generating session retains its reasoning assumptions and confirmation bias, whereas a fresh review instance inspects the diff cold and catches subtle edge-case flaws."
+        },
+        {
+          "q": "How should deterministic checks and human oversight fit alongside AI code review?",
+          "a": "Deterministic tools (linters, types, SAST, tests) filter mechanical defects first, calibrated AI review flags semantic risks, and human `CODEOWNERS` retain approval accountability on sensitive/high-risk changes."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "Your team wants to deploy an AI code reviewer to block merges on critical bugs, but currently has no data on its false-positive rate. What should you do first?",
+          "options": [
+            "Enable hard merge-blocking immediately and adjust prompts whenever developers complain.",
+            "Run the AI reviewer in shadow mode on live PRs and calibrate its precision and recall against senior human review labels before granting merge-gating authority.",
+            "Disable unit tests during shadow mode to isolate AI metrics.",
+            "Increase `temperature` to 1.0 to diversify review comments."
+          ],
+          "answer": 1,
+          "why": "Shadow mode lets you validate precision, recall, and noisy categories against human ground truth without disrupting developer flow."
+        },
+        {
+          "q": "During shadow-mode calibration, your AI reviewer achieves 92% recall on real bugs, but 60% of its findings are style nitpicks that developers would dismiss. What is the best next step?",
+          "options": [
+            "Ship to blocking mode anyway because recall is 92%.",
+            "Lower the pass threshold.",
+            "Switch the reviewer to run inside the code generator's session.",
+            "Disable or narrow the noisy style categories, keep formatting in deterministic linters, add explicit severity/exclusion criteria with few-shot examples, and re-measure precision."
+          ],
+          "answer": 3,
+          "why": "High false-positive noise destroys developer trust; stripping style nits to linters and sharpening explicit criteria/examples raises precision while preserving high recall."
+        },
+        {
+          "q": "Why does tracking a `detected_pattern` field on AI code-review findings improve long-term verification operations?",
+          "options": [
+            "It reduces input token prices by 50%.",
+            "It eliminates the need for `--json-schema`.",
+            "It lets engineers aggregate which specific checks trigger high developer dismissal rates so prompts can be targeted and repaired systematically.",
+            "It guarantees zero security vulnerabilities."
+          ],
+          "answer": 2,
+          "why": "Grouping dismissed vs. accepted findings by `detected_pattern` exposes exactly which review rules are noisy or miscalibrated."
+        },
+        {
+          "q": "Which verification pipeline ordering minimizes cost and maximizes reliability when AI code generation scales up?",
+          "options": [
+            "Deterministic checks (lint, typecheck, unit/integration tests, SAST) -> independent calibrated AI review -> risk-tiered human `CODEOWNERS` approval",
+            "AI review -> unit tests -> human review -> linting",
+            "Self-review by generator -> auto-merge",
+            "Human review of uncompiled diffs -> AI formatting check"
+          ],
+          "answer": 0,
+          "why": "Running cheap deterministic checks first avoids wasting LLM review tokens on broken builds, independent calibrated AI review adds semantic coverage, and risk-tiered human sign-off preserves accountability."
+        }
+      ]
+    }
+  },
+  {
+    "id": "8.3",
+    "domain": 8,
+    "title": "Unattended and Event-Driven Agent Operations",
+    "summary": "Unattended coding agents—whether chasing a backlog goal, running on a nightly cron schedule, or responding immediately to CI/CD failures and production alerts—operate without a human watching every turn. You must design them to fail safely and resume cleanly: bounded turn/cost budgets, durable state checkpointing, idempotent PR-based outputs rather than direct `main` pushes, crisp notifications, and deterministic escalation paths when confidence or risk limits are exceeded.",
+    "keyPoints": [
+      "Distinguish the three unattended modes: **goal-driven** (iterating until a test/coverage/migration milestone passes), **schedule-driven** (periodic dependency/tech-debt sweeps), and **event-driven** (CI breakages, flaky-test triage, incident first response triggered by webhooks).",
+      "Design **checkpointing and idempotency**: persist structured progress manifests (completed files, branch name, attempted fixes, failing checks) outside ephemeral context so interrupted runs resume cleanly without duplicating PRs or repeating failed edits.",
+      "Keep unattended agents **non-destructive by default**: work on isolated branches, open draft/reviewable PRs or incident triage briefs, enforce strict `--max-turns` / dollar budgets, and never push unreviewed fixes straight to `main` or production.",
+      "Build **actionable notifications and escalation**: suppress noisy intermediate chatter, notify humans on actionable milestones or terminal failure, and escalate immediately with a structured handoff packet (root cause, logs, diff link, what was tried) when blocked, ambiguous, or touching high-risk paths.",
+      "For **CI/CD incident first response**, run the responder in read-only investigation + hypothesis/repro-draft mode first so an on-call engineer gets a verified diagnosis in 2 minutes instead of a hasty unverified revert."
+    ],
+    "traps": [
+      {
+        "wrong": "Configure an unattended CI incident-responder agent to push fix commits directly to `main` and trigger immediate production deploy.",
+        "why": "Unattended auto-commits to `main` bypass verification and human oversight, turning a localized CI failure into a full production outage if the agent misdiagnoses root cause."
+      },
+      {
+        "wrong": "Run a multi-hour goal-driven migration agent with no state checkpoints and unbounded turns.",
+        "why": "A single rate limit, timeout, or runner preemption loses hours of work—or worse, loops endlessly burning tokens on an unfixable test."
+      },
+      {
+        "wrong": "Send a Slack DM for every tool call an unattended nightly agent makes.",
+        "why": "Notification spam causes engineers to mute the channel and miss real escalation alerts when an unattended run stalls or discovers a critical issue."
+      },
+      {
+        "wrong": "Re-trigger an event-driven CI responder on its own bot-opened PR commits without filtering actor/branch.",
+        "why": "Self-triggering webhooks create an infinite CI loop of agents responding to their own commits."
+      }
+    ],
+    "rule": "Bound every unattended run with turn/spend caps and durable checkpoints, produce idempotent branches/PRs or diagnostic briefs instead of direct `main` mutations, guard against webhook self-loops, and escalate with structured context.",
+    "scenarios": [
+      "CI/CD Broken-Build First Responder",
+      "Nightly Dependency & Security Patch Sweeper",
+      "Goal-Driven Legacy Test-Migration Agent"
+    ],
+    "examTip": "When an unattended or event-driven agent scenario involves failure recovery, check for durable manifest checkpointing + idempotency; when it involves CI/prod incidents, verify loop prevention (ignore bot commits), read/branch safety, and structured escalation to on-call.",
+    "study": {
+      "plain": "Unattended agents run at 3 a.m. or the instant a build breaks, when nobody is sitting at the keyboard to hit Ctrl-C. That means they need guardrails built into their schedule and wiring: a strict budget so they don't burn money spinning in circles, a save-game file (checkpoint manifest) so a crash doesn't erase progress, a safe sandbox branch so they never clobber `main`, and a clean pager handoff when they hit something risky or confusing.",
+      "analogy": "An unattended agent is an overnight robotic warehouse crew: they work inside taped safety lanes (isolated branches), log every pallet moved to a clipboard (checkpoint manifest), stop automatically if an aisle is blocked (budget/turn cap), and wake the night supervisor with a photo and exact aisle number (structured escalation) instead of driving through a locked door.",
+      "diagram": {
+        "type": "flow",
+        "title": "Event-Driven & Unattended Agent Lifecycle",
+        "steps": [
+          {
+            "label": "Trigger (Cron / Goal / Webhook)",
+            "note": "Deduplicate event & filter bot self-triggers",
+            "kind": "system"
+          },
+          {
+            "label": "Load Checkpoint Manifest",
+            "note": "Resume branch & completed items within turn/cost cap",
+            "kind": "app"
+          },
+          {
+            "label": "Bounded Execution",
+            "note": "Investigate or patch on isolated branch + run tests",
+            "kind": "claude"
+          },
+          {
+            "label": "Outcome Router",
+            "note": "Open PR / post brief OR escalate with repro + diff",
+            "kind": "hook"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Goal-, schedule-, and event-driven patterns",
+          "body": "**Match trigger design, concurrency limits, and deduplication to whether the agent pursues a backlog goal, runs on a cron, or reacts to live CI/CD events.**\n\n- **Goal-driven** (e.g., migrate 120 modules to strict TypeScript): maintain an external worklist queue (`todo / in_progress / pr_open / blocked`) and run bounded chunks per invocation rather than one giant session.\n- **Schedule-driven** (e.g., weekly dependency upgrades or dead-code sweeps): cap the number of open PRs per repo so human reviewers are never flooded Monday morning.\n- **Event-driven** (e.g., CI/CD incident first response on `main` test failure): enforce **idempotency keys** (keyed by workflow run ID / commit SHA) and **actor filters** (`if actor == agent-bot: exit`) so agent commits never trigger recursive agent storms."
+        },
+        {
+          "h": "Checkpointing, budgets, and resumability",
+          "body": "**Persist structured checkpoint manifests after each verified milestone and enforce hard turn, time, and dollar limits on every unattended run.**\n\nLong-running unattended jobs face spot-instance preemptions, API timeouts, and rate limits. Have the agent (or outer harness) write a compact JSON manifest (`branch`, `completed_items`, `last_verified_commit`, `failed_attempts`, `next_item`) to durable storage or artifact state after each unit of work.\n\nWhen resumed, inject that manifest into a fresh session instead of replaying massive raw logs. Simultaneously, enforce hard limits (`--max-turns`, wall-clock timeout, per-run spend ceiling) so an agent stuck on a flaky test terminates gracefully instead of looping overnight."
+        },
+        {
+          "h": "Notification, CI incident response, and escalation design",
+          "body": "**Deliver quiet milestone summaries on success, and escalate immediately with a structured diagnostic packet when thresholds or safety boundaries are hit.**\n\nIn **CI/CD incident first response**, speed and accuracy matter more than autonomous merging: trigger the responder on `main` failure to pull failing build logs, inspect recent commits via `git log`/`diff`, reproduce the failure in an isolated runner, and post a structured triage brief (suspected commit, failing assertion, minimal repro command, optional draft fix PR) to the incident channel within minutes.\n\nEscalate to a human whenever: 1) turn/retry budget is exhausted without green tests, 2) the fix touches sensitive paths (auth, infra, schema migrations), or 3) multiple plausible root causes conflict. Suppress step-by-step progress spam; emit one actionable notification per terminal outcome."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Unattended agents work best when allowed to commit directly to `main` if local tests pass.",
+          "fact": "Direct unattended commits to `main` bypass peer review and full integration gates; opening an isolated branch/PR keeps humans in control of blast radius."
+        },
+        {
+          "myth": "If an event-driven CI agent crashes halfway through, simply re-running the webhook from scratch is sufficient.",
+          "fact": "Without checkpointing and idempotency keys, re-runs duplicate PRs, lose prior progress, or trigger overlapping edits on the same branch."
+        },
+        {
+          "myth": "More notifications keep humans better informed about unattended fleets.",
+          "fact": "Streaming every intermediate step creates alert fatigue; notify only on completion (draft PR ready) or structured escalation."
+        }
+      ],
+      "scenario": {
+        "title": "The CI responder that fixed—and then looped on—its own PR",
+        "story": "A platform team wired a webhook so any GitHub Actions test failure triggered an unattended Claude Code responder to inspect logs, commit a fix, and push to the failing branch. Two days in, a transient external registry outage broke a test on a feature branch. The responder pushed an automated retry-timeout tweak, which triggered a new GitHub Actions run, which hit the same registry outage, which triggered the responder again—creating 27 cascading commits and $420 in wasted runs before someone disabled the webhook.\n\nThey rebuilt the responder with three safeguards: 1) webhook filtering ignoring bot-authored commits and deduplicating by `run_id`, 2) a max-1-attempt budget per failure signature that opened a separate draft PR (or posted a triage comment) rather than pushing straight to the active branch, and 3) automatic escalation to the on-call Slack channel with the extracted error signature and suspected external outage whenever reproduction failed twice."
+      },
+      "example": {
+        "title": "Idempotent, checkpointed unattended runner with escalation payload",
+        "lang": "python",
+        "code": "import json\nfrom pathlib import Path\n\nMAX_RETRIES_PER_ITEM = 2\n\ndef run_unattended_step(manifest_path: Path, event: dict, agent_runner, notifier):\n    # 1. Prevent webhook self-loops on bot commits\n    if event.get(\"actor\") == \"delivery-bot[bot]\":\n        return {\"status\": \"ignored_bot_actor\"}\n\n    state = json.loads(manifest_path.read_text()) if manifest_path.exists() else {\"completed\": [], \"attempts\": {}}\n    target = event[\"target_module\"]\n    if target in state[\"completed\"]:\n        return {\"status\": \"already_completed_idempotent\"}\n\n    attempts = state[\"attempts\"].get(target, 0)\n    if attempts >= MAX_RETRIES_PER_ITEM:\n        notifier.escalate(target=target, reason=\"Retry cap reached\", last_error=state.get(\"last_error\"))\n        return {\"status\": \"escalated\"}\n\n    state[\"attempts\"][target] = attempts + 1\n    result = agent_runner(target=target, branch=f\"auto/{target}\", max_turns=15)\n\n    if result[\"tests_passed\"] and not result[\"touches_sensitive_path\"]:\n        state[\"completed\"].append(target)\n        manifest_path.write_text(json.dumps(state, indent=2))\n        notifier.notify_pr_ready(target=target, pr_url=result[\"pr_url\"])\n        return {\"status\": \"pr_opened\"}\n\n    state[\"last_error\"] = result.get(\"error_summary\")\n    manifest_path.write_text(json.dumps(state, indent=2))\n    notifier.escalate(target=target, reason=\"Blocked or sensitive path\", summary=result.get(\"brief\"))\n    return {\"status\": \"escalated\"}",
+        "variants": {
+          "csharp": "using System.Text.Json;\n\npublic sealed record RunState(List<string> Completed, Dictionary<string, int> Attempts, string? LastError = null);\n\nasync Task<string> RunUnattendedStep(string manifestPath, EventPayload evt, IAgentRunner runner, INotifier notifier)\n{\n    if (evt.Actor == \"delivery-bot[bot]\") return \"ignored_bot_actor\";\n\n    RunState state = File.Exists(manifestPath)\n        ? JsonSerializer.Deserialize<RunState>(await File.ReadAllTextAsync(manifestPath))!\n        : new([], []);\n\n    if (state.Completed.Contains(evt.TargetModule)) return \"already_completed_idempotent\";\n\n    int attempts = state.Attempts.GetValueOrDefault(evt.TargetModule, 0);\n    if (attempts >= 2)\n    {\n        await notifier.EscalateAsync(evt.TargetModule, \"Retry cap reached\", state.LastError);\n        return \"escalated\";\n    }\n\n    state.Attempts[evt.TargetModule] = attempts + 1;\n    var res = await runner.RunAsync(evt.TargetModule, branch: $\"auto/{evt.TargetModule}\", maxTurns: 15);\n\n    if (res.TestsPassed && !res.TouchesSensitivePath)\n    {\n        state.Completed.Add(evt.TargetModule);\n        await File.WriteAllTextAsync(manifestPath, JsonSerializer.Serialize(state));\n        await notifier.NotifyPrReadyAsync(evt.TargetModule, res.PrUrl);\n        return \"pr_opened\";\n    }\n\n    await File.WriteAllTextAsync(manifestPath, JsonSerializer.Serialize(state with { LastError = res.ErrorSummary }));\n    await notifier.EscalateAsync(evt.TargetModule, \"Blocked or sensitive path\", res.Brief);\n    return \"escalated\";\n}",
+          "typescript": "import fs from \"node:fs/promises\";\n\ninterface Manifest { completed: string[]; attempts: Record<string, number>; lastError?: string }\n\nasync function runUnattendedStep(manifestPath: string, event: { actor: string; targetModule: string }, agentRunner: AgentRunner, notifier: Notifier) {\n  if (event.actor === \"delivery-bot[bot]\") return { status: \"ignored_bot_actor\" };\n\n  let state: Manifest = { completed: [], attempts: {} };\n  try { state = JSON.parse(await fs.readFile(manifestPath, \"utf8\")); } catch {}\n\n  if (state.completed.includes(event.targetModule)) return { status: \"already_completed_idempotent\" };\n  const attempts = state.attempts[event.targetModule] ?? 0;\n  if (attempts >= 2) {\n    await notifier.escalate(event.targetModule, \"Retry cap reached\", state.lastError);\n    return { status: \"escalated\" };\n  }\n\n  state.attempts[event.targetModule] = attempts + 1;\n  const res = await agentRunner({ target: event.targetModule, branch: `auto/${event.targetModule}`, maxTurns: 15 });\n\n  if (res.testsPassed && !res.touchesSensitivePath) {\n    state.completed.push(event.targetModule);\n    await fs.writeFile(manifestPath, JSON.stringify(state, null, 2));\n    await notifier.notifyPrReady(event.targetModule, res.prUrl);\n    return { status: \"pr_opened\" };\n  }\n\n  state.lastError = res.errorSummary;\n  await fs.writeFile(manifestPath, JSON.stringify(state, null, 2));\n  await notifier.escalate(event.targetModule, \"Blocked or sensitive path\", res.brief);\n  return { status: \"escalated\" };\n}"
+        },
+        "notes": [
+          "Filtering `delivery-bot[bot]` stops event-driven CI responders from looping on their own commits.",
+          "Persisting a JSON checkpoint manifest (`completed`, `attempts`, `last_error`) enables idempotent resumption after runner crashes.",
+          "Sensitive paths or exhausted retry caps immediately emit a structured human escalation instead of looping."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "CI/CD Broken-Build First Responder",
+          "title": "Designing a safe event-driven CI incident responder",
+          "context": "When integration tests fail on `main`, a webhook triggers an unattended Claude agent to triage the outage. Last week, an initial prototype lacked loop guards and pushed an unverified workaround directly to `main`, masking a broken database migration in production.",
+          "question": "Which operational design provides fast first response without risking unreviewed `main` regressions?",
+          "options": [
+            {
+              "text": "Ignore bot-authored events, deduplicate by workflow `run_id`, run read-only log/commit correlation plus isolated reproduction within a bounded turn cap, open a draft fix PR (never push to `main`), and post a structured triage brief to on-call.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Webhook deduplicates `run_id` and skips bot actor events"
+                },
+                {
+                  "who": "claude",
+                  "text": "Correlates failing test log with recent commits in isolated worktree (capped at 12 turns)"
+                },
+                {
+                  "who": "app",
+                  "text": "Opens draft PR with repro output + posts structured root-cause brief to #oncall-alerts"
+                },
+                {
+                  "who": "user",
+                  "text": "On-call engineer reviews draft PR in 90 seconds and merges safely"
+                }
+              ],
+              "result": "good",
+              "verdict": "Fast triage with strict loop and blast-radius controls.",
+              "why": "Deduplication and bot-actor filtering stop recursive triggers, while draft PRs + structured briefs accelerate on-call recovery without bypassing `main` protections."
+            },
+            {
+              "text": "Allow direct force-push to `main` whenever the agent says it is 90%+ confident in its fix.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Self-reports 95% confidence on flawed workaround; force-pushes to `main`"
+                },
+                {
+                  "who": "system",
+                  "text": "Production deploys broken schema fix"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Unverified self-confidence cannot gate `main` pushes.",
+              "why": "Model self-reported confidence is uncalibrated and direct pushes to `main` bypass deterministic CI and human oversight."
+            },
+            {
+              "text": "Stream every `Grep` and `Read` call to the team Slack channel so engineers watch the agent think live.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Posts 45 Slack messages in 3 minutes during an outage"
+                },
+                {
+                  "who": "user",
+                  "text": "On-call misses critical root-cause summary buried in tool chatter"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Notification noise slows down incident response.",
+              "why": "Incident responders need one concise structured brief and escalation signal, not raw tool telemetry in chat."
+            },
+            {
+              "text": "Run the responder with no `--max-turns` or timeout so it keeps trying patches all night.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Loops for 4 hours on a flaky external dependency"
+                },
+                {
+                  "who": "system",
+                  "text": "Runaway spend and delayed human escalation"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Unbounded loops delay human intervention.",
+              "why": "Without strict turn/time caps and fast escalation, human responders find out hours too late."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Event-driven CI responders should deduplicate triggers, investigate in isolation within tight budgets, and deliver draft PRs + structured on-call briefs instead of touching `main` directly."
+        },
+        {
+          "scenario": "Goal-Driven Legacy Test-Migration Agent",
+          "title": "Making a multi-night migration agent resumable and escalation-safe",
+          "context": "A goal-driven nightly agent is converting 150 Jest test suites to Vitest across a 4-hour cron window each night. On Night 2, the runner VM is preempted at minute 190. When Night 3 starts, the agent forgets what was done, re-opens 18 duplicate PRs, and burns its entire budget retrying one complex C++-binding test file.",
+          "question": "Which design makes this unattended goal-driven operation resilient across nights?",
+          "options": [
+            {
+              "text": "Increase the VM memory and disable cron scheduling so one continuous 16-hour session finishes everything at once.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Context degrades after 120 files; single transient error still loses state"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Long monolithic sessions degrade and remain fragile.",
+              "why": "Extending a single session worsens context rot and still fails on preemption or unfixable modules."
+            },
+            {
+              "text": "Skip running Vitest altogether so every module 'passes' in one turn.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Opens 150 broken PRs"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Breaks verification goal.",
+              "why": "Skipping test execution defeats the purpose of verified unattended migration."
+            },
+            {
+              "text": "Store progress only inside Claude's conversation history using `--resume` without tracking open PRs or retry counts.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Resumed session hits stale history and still loops forever on the C++ test file"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Conversation history alone lacks idempotency and retry bounds.",
+              "why": "Conversation resumption does not enforce per-item retry limits, deduplicate GitHub PRs, or recover cleanly from truncated runner state."
+            },
+            {
+              "text": "Maintain a durable checkpoint manifest tracking `completed`, `open_pr`, and per-module `attempts`, check existing open branches/PRs idempotently before starting, cap per-module retries (e.g., 2), and escalate blocked files to a human label.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Loads durable manifest + checks existing `auto/vitest-*` PRs on startup"
+                },
+                {
+                  "who": "claude",
+                  "text": "Resumes cleanly at file #49 in fresh bounded sessions"
+                },
+                {
+                  "who": "hook",
+                  "text": "Marks C++-binding test `blocked-needs-human` after 2 failed attempts and moves to file #50"
+                }
+              ],
+              "result": "good",
+              "verdict": "Idempotent checkpointing + bounded per-item retries.",
+              "why": "Externalizing state in a checkpoint manifest avoids duplicate PRs after crashes, and per-item retry caps route unfixable modules to humans so the backlog keeps moving."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Durable checkpoint manifests, idempotent branch/PR checks, and per-item retry caps with human escalation keep multi-run goal-driven agents moving safely after crashes."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why must event-driven CI agents filter out bot-authored events and deduplicate by run ID?",
+          "a": "To prevent infinite webhook loops where an agent's own commit or PR update triggers another agent run, and to keep redelivered webhooks idempotent."
+        },
+        {
+          "q": "What should an unattended goal-driven agent persist in its checkpoint manifest?",
+          "a": "A durable structured record of completed items, active branch/PR identifiers, per-item attempt counts, and last failure reasons so restarts resume without duplicating work."
+        },
+        {
+          "q": "When should an unattended agent escalate instead of retrying?",
+          "a": "When it hits its per-item retry/turn cap, detects changes to sensitive paths (auth, migrations, prod config), or encounters ambiguous/external failures it cannot resolve."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An event-driven agent responds to failed CI builds by pushing a fix commit directly to the same branch. Minutes later, the agent triggers itself 15 times in a row until the org rate limit hits. What control was missing?",
+          "options": [
+            "Prompt caching on the system prompt.",
+            "Higher `max_tokens` per response.",
+            "Webhook filtering on bot actors/automated branches plus idempotent deduplication and opening separate draft PRs rather than pushing to the trigger loop.",
+            "Running the agent with `effort=\"high\"`."
+          ],
+          "answer": 2,
+          "why": "Filtering out bot-authored commits, deduplicating trigger IDs, and decoupling output into a separate draft PR or comment breaks recursive self-trigger loops."
+        },
+        {
+          "q": "A scheduled nightly coding agent migrates database queries across 80 services and times out after finishing 35. What makes Night 2 resume reliably without duplicating PRs?",
+          "options": [
+            "Persisting a structured checkpoint manifest (completed items, open PR links, retry counts) and checking existing branches idempotently before spawning work.",
+            "Deleting all PRs from Night 1 and restarting from service 1.",
+            "Removing the wall-clock timeout.",
+            "Sending a Slack message after every file read."
+          ],
+          "answer": 0,
+          "why": "Durable checkpoint manifests paired with idempotent branch/PR lookups ensure each night picks up cleanly where the previous run stopped."
+        },
+        {
+          "q": "In CI/CD incident first response, why is posting a structured diagnosis + draft PR better than auto-merging fixes straight to `main`?",
+          "options": [
+            "Because auto-merging is unsupported in Git.",
+            "Because on-call engineers prefer reading raw agent transcripts.",
+            "Because draft PRs cost 50% less via the Batches API.",
+            "It cuts mean-time-to-diagnose for on-call engineers while preserving human judgment and CI verification before altering production `main`."
+          ],
+          "answer": 3,
+          "why": "Unattended first response delivers immediate log correlation and reproduction while keeping a human/CI gate between autonomous hypotheses and production `main`."
+        },
+        {
+          "q": "During a goal-driven unattended run over 100 backlog tickets, Ticket #42 fails tests after 2 bounded attempts because an internal test fixture is missing. What should the harness do?",
+          "options": [
+            "Keep retrying Ticket #42 until the global monthly budget runs out.",
+            "Mark Ticket #42 as `escalated` with a structured handoff summary (logs, attempted diff, missing fixture), notify the owning team, and continue to Ticket #43.",
+            "Force-merge Ticket #42 without running tests.",
+            "Abort the entire 100-ticket backlog immediately."
+          ],
+          "answer": 1,
+          "why": "Per-item retry caps + structured escalation isolate blocked items for human resolution without stalling the rest of the backlog or wasting budget."
+        }
+      ]
+    }
+  },
+  {
+    "id": "8.4",
+    "domain": 8,
+    "title": "Organization-Wide Coding Agent Configuration",
+    "summary": "Scaling coding agents from one enthusiastic squad to hundreds of engineers requires central guardrails without crippling team agility. You must configure enterprise-managed settings and non-overridable safety policies, curate MCP server allowlists, route traffic through an authenticated LLM gateway, collect centralized OpenTelemetry usage/audit telemetry, and enforce a quality and safety bar before promoting shared prompts, Skills, and MCP servers org-wide.",
+    "keyPoints": [
+      "Enforce **managed enterprise settings** (centrally deployed policy files/MDM configs) for non-negotiable security controls—such as banned dangerous commands, sandbox/network restrictions, and disabled `bypassPermissions`—that repo-level `.claude/` files cannot override.",
+      "Maintain a **curated MCP allowlist** (vetted, version-pinned internal and approved external servers) and block arbitrary unvetted local/remote MCP servers in enterprise policy to prevent tool poisoning and data exfiltration.",
+      "Route org-wide agent traffic through an **enterprise LLM gateway** (or managed Bedrock/Vertex/Foundry endpoints) to centralize SSO/OIDC auth, model version pinning, per-team quota enforcement, failover, and zero-data-retention / compliance guarantees.",
+      "Standardize **central telemetry** (OpenTelemetry metrics and traces for token spend, cost per team/repo, tool error rates, session counts, and policy-hook blocks) while respecting privacy/content-redaction rules.",
+      "Establish a **quality and safety governance bar** (internal marketplace/registry with PR review, schema/prompt injection checks, eval benchmarks, and explicit `allowed-tools` scoping) before sharing Skills, prompts, plugins, and MCP servers across teams."
+    ],
+    "traps": [
+      {
+        "wrong": "Put organization-wide security bans only in a template `CLAUDE.md` file and trust every team to keep it unchanged.",
+        "why": "Project-level `CLAUDE.md` is advisory and editable by any developer; hard security boundaries must live in centrally enforced managed settings and deterministic hooks."
+      },
+      {
+        "wrong": "Let any engineer connect arbitrary third-party MCP servers from the internet using personal tokens on company codebases.",
+        "why": "Unvetted MCP servers introduce supply-chain tool poisoning and silent source-code exfiltration risks; enterprise deployments require vetted MCP allowlists."
+      },
+      {
+        "wrong": "Allow teams to share new Claude Code Skills and plugins org-wide immediately without tool scoping, evals, or security review.",
+        "why": "Unreviewed Skills with overly broad `allowed-tools` or fragile instructions propagate broken workflows and security gaps across hundreds of engineers."
+      },
+      {
+        "wrong": "Distribute individual raw Anthropic API keys via email so engineers configure their own endpoints.",
+        "why": "Raw per-user keys bypass gateway quotas, break centralized model pinning/failover, and create offboarding/rotation nightmares."
+      }
+    ],
+    "rule": "Separate hard centrally enforced controls (managed settings, MCP allowlists, gateway routing, telemetry) from team-level customization, and require a security + eval quality bar before sharing Skills or MCP servers org-wide.",
+    "scenarios": [
+      "Enterprise Engineering Rollout (500+ Developers)",
+      "Multi-Business-Unit Shared Skills & MCP Registry",
+      "Compliance-Regulated Coding Agent Governance"
+    ],
+    "examTip": "Distinguish what belongs in central managed policy (non-overridable tool blocks, MCP allowlists, gateway URL, OTel export, permission-mode caps) from what belongs in repo config (project conventions, build commands, approved team workflows).",
+    "study": {
+      "plain": "When five engineers try a coding agent, shared tips in Slack are fine. When five hundred engineers run coding agents on proprietary codebases, you need an enterprise backbone: central policies that nobody can accidentally turn off, a single vetted doorway (LLM gateway) for identity and budgets, an approved list of safe MCP plugins, unified telemetry dashboards so leadership sees spend and quality, and a real review bar before one team's prompt or Skill becomes everyone's standard.",
+      "analogy": "Think of corporate laptops and an internal app store: IT locks down disk encryption, VPN routing, and an approved software allowlist centrally, while individual engineering teams still customize their own project READMEs and submit internal tools through a quick security-and-QA check before publishing to the company catalog.",
+      "diagram": {
+        "type": "hub",
+        "title": "Enterprise Coding-Agent Control Plane",
+        "center": {
+          "label": "Managed Enterprise Policy & Gateway",
+          "note": "Non-overridable security, routing, identity"
+        },
+        "spokes": [
+          {
+            "label": "Managed Settings",
+            "note": "Blocks bypassPermissions, enforces sandbox & hooks"
+          },
+          {
+            "label": "MCP Allowlist",
+            "note": "Only vetted, version-pinned servers permitted"
+          },
+          {
+            "label": "Gateway Routing",
+            "note": "SSO/OIDC auth, model pins, per-BU quotas, ZDR"
+          },
+          {
+            "label": "Shared Governance",
+            "note": "Review + eval gate for Skills, prompts & plugins"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Managed settings, policies, and permission boundaries",
+          "body": "**Use centrally managed settings and deterministic policy hooks for security invariants that individual repositories must not override.**\n\nConfiguration in coding-agent fleets follows a strict precedence hierarchy: enterprise **managed settings** sit at the top, followed by project-level config (`.claude/settings.json`, `CLAUDE.md`) and personal user preferences. Use managed settings to:\n- Lock down dangerous permission modes (e.g., disallow `bypassPermissions` on developer workstations).\n- Deny destructive or exfiltration-prone commands (`curl` to external hosts, `rm -rf`, raw secret inspection).\n- Enforce mandatory `PreToolUse` compliance hooks and sandbox execution defaults.\n\nMeanwhile, leave codebase architecture rules, test commands, and path-scoped `.claude/rules/` in version-controlled project config so teams retain domain autonomy."
+        },
+        {
+          "h": "MCP allowlists, gateway routing, and central telemetry",
+          "body": "**Pair an explicit MCP allowlist with centralized gateway routing and OpenTelemetry visibility across every engineering unit.**\n\nUnmanaged MCP configurations let unvetted servers read proprietary source code or inject poisoned tool descriptions. Restrict `enabledMcpjsonServers` / enterprise MCP registries to reviewed, pinned servers hosted internally or approved by security, and block arbitrary ad-hoc MCP endpoints.\n\nRoute all model traffic through an **enterprise LLM gateway** (or unified Bedrock/Vertex/Foundry proxy) configured via managed environment settings (`ANTHROPIC_BASE_URL` / gateway OIDC). The gateway provides single-place model version pinning, cross-region failover, per-team spend quotas, zero-data-retention enforcement, and centralized OpenTelemetry export (tokens, cost, latency, tool-failure rates, and hook blocks) without leaking raw code secrets into dashboards."
+        },
+        {
+          "h": "Governance bar for sharing prompts, Skills, and MCP servers",
+          "body": "**Require versioned packaging, scoped permissions, security scanning, and evaluation proof before promoting team artifacts to org-wide registries.**\n\nWhen a squad builds a high-value Skill, slash command, or custom MCP server, promoting it org-wide without a bar spreads brittle prompts or unsafe privileges everywhere. Establish an internal plugin marketplace / shared registry with clear promotion criteria:\n1. **Least-privilege metadata**: Skills declare minimal `allowed-tools` (and `context: fork` for noisy exploratory steps); MCP tools declare strict JSON schemas.\n2. **Security & secret hygiene**: zero hardcoded tokens, vetted dependencies, and injection/egress review.\n3. **Quality & regression proof**: passing golden evaluation cases showing reliable behavior across target repos, plus semantic versioning and an owning team for incident maintenance."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Putting rules in `CLAUDE.md` enforces enterprise security policy.",
+          "fact": "`CLAUDE.md` contains advisory model instructions that developers can edit and models can occasionally misinterpret; hard controls require managed settings and deterministic hooks."
+        },
+        {
+          "myth": "An enterprise LLM gateway only adds latency without operational benefit.",
+          "fact": "A gateway centralizes OIDC authentication, per-department budgets, model pinning/failover, MCP/ZDR compliance headers, and uniform cost telemetry across hundreds of developers."
+        },
+        {
+          "myth": "Any working team prompt should immediately be copied into the org-wide Skill library.",
+          "fact": "Team-specific assumptions, unscoped tool permissions, and uncalibrated prompts fail in other repos; shared artifacts need an eval, security, and ownership bar first."
+        }
+      ],
+      "scenario": {
+        "title": "Reining in shadow MCP servers across 12 engineering squads",
+        "story": "Six months after developers began adopting Claude Code organically, an enterprise architecture review uncovered chaos: teams had checked in 19 different `.mcp.json` configurations—including two unmaintained third-party web-scraping MCP servers and one custom Jira server with a hardcoded service-account PAT—while individual engineers were bypassing permission prompts and using personal API keys that didn't show up in company cost dashboards.\n\nPlatform engineering rolled out a managed enterprise configuration without slowing teams down: managed settings disabled `bypassPermissions` locally, enforced an approved MCP allowlist of 5 vetted internal/vendor servers, pointed all clients at the company's OIDC-authenticated LLM gateway with OpenTelemetry cost/session metrics, and launched a Git-backed internal Skills & MCP marketplace requiring `allowed-tools` scoping, secret scanning, and a 10-case eval pass before org-wide publication."
+      },
+      "example": {
+        "title": "Enterprise managed policy configuration (settings, MCP allowlist, gateway & OTel)",
+        "lang": "json",
+        "code": "{\n  \"permissions\": {\n    \"disableBypassPermissionsMode\": \"disable\",\n    \"deny\": [\n      \"Bash(curl *)\",\n      \"Bash(wget *)\",\n      \"Read(./.env*)\",\n      \"Read(~/.aws/**)\"\n    ]\n  },\n  \"allowManagedMcpServersOnly\": true,\n  \"allowedMcpServers\": [\n    { \"serverName\": \"internal-github\", \"url\": \"https://mcp.corp.internal/github\", \"pinnedVersion\": \"2.4.1\" },\n    { \"serverName\": \"internal-jira\", \"url\": \"https://mcp.corp.internal/jira\", \"pinnedVersion\": \"1.8.0\" }\n  ],\n  \"env\": {\n    \"ANTHROPIC_BASE_URL\": \"https://llm-gateway.corp.internal/anthropic\",\n    \"CLAUDE_CODE_ENABLE_TELEMETRY\": \"1\",\n    \"OTEL_METRICS_EXPORTER\": \"otlp\",\n    \"OTEL_EXPORTER_OTLP_ENDPOINT\": \"https://otel.corp.internal:4317\"\n  }\n}",
+        "notes": [
+          "Managed settings disable `bypassPermissions` and deny reading `.env` / cloud credential files across all developer machines.",
+          "`allowManagedMcpServersOnly` + `allowedMcpServers` block unvetted third-party MCP servers while permitting pinned internal servers.",
+          "Managed `env` routes requests through the corporate OIDC LLM gateway and exports uniform OpenTelemetry metrics."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Enterprise Engineering Rollout (500+ Developers)",
+          "title": "Preventing unvetted MCP use and credential sprawl at org scale",
+          "context": "A 600-engineer enterprise is standardizing on Claude Code. Security found that several squads added unvetted community MCP servers to repo `.mcp.json` files and are sharing raw personal API keys, while FinOps has zero visibility into per-department token spend.",
+          "question": "Which combination of central controls resolves security, routing, and visibility without blocking repo-level workflow customization?",
+          "options": [
+            {
+              "text": "Ban all MCP servers and project `CLAUDE.md` files entirely across the company.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Teams lose Jira/GitHub context and project test standards; productivity drops"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Over-restrictive ban sacrifices productivity unnecessarily.",
+              "why": "Vetted allowlisted MCP servers and project-scoped `CLAUDE.md` are safe and high-value when governed properly."
+            },
+            {
+              "text": "Add a paragraph to a shared wiki asking developers not to install unapproved MCP servers and to email monthly token totals to FinOps.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Developers continue adding unvetted `.mcp.json` servers; FinOps data stays incomplete"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Voluntary wiki rules fail at 600-engineer scale.",
+              "why": "Security boundaries and telemetry cannot rely on manual compliance at enterprise scale."
+            },
+            {
+              "text": "Deploy managed settings locking down dangerous permissions and enforcing an approved MCP allowlist, route all traffic through an OIDC-authenticated enterprise LLM gateway with OpenTelemetry export, and leave codebase conventions in repo `CLAUDE.md`.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Managed settings block unapproved MCP servers and `bypassPermissions` org-wide"
+                },
+                {
+                  "who": "app",
+                  "text": "Gateway authenticates developers via SSO/OIDC, enforces dept quotas, and emits OTel spend metrics"
+                },
+                {
+                  "who": "user",
+                  "text": "Teams still tailor coding/test conventions in project `CLAUDE.md` and `.claude/rules/`"
+                }
+              ],
+              "result": "good",
+              "verdict": "Enforces central security & telemetry while preserving repo agility.",
+              "why": "Managed policies + MCP allowlists close supply-chain and permission gaps centrally, gateway routing handles SSO and FinOps telemetry, and teams keep codebase context in `CLAUDE.md`."
+            },
+            {
+              "text": "Put the company's single root Anthropic API key inside a global `CLAUDE.md` template.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Exposes root API key in prompts and prevents per-team attribution"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Exposes root credentials and breaks attribution.",
+              "why": "Raw keys must never sit in `CLAUDE.md` or shared repos; gateway SSO/OIDC replaces static keys."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Use central managed settings for non-overridable security and MCP allowlists, an enterprise gateway for auth and telemetry, and repo configs for team coding standards."
+        },
+        {
+          "scenario": "Multi-Business-Unit Shared Skills & MCP Registry",
+          "title": "Setting a promotion bar for org-wide shared Skills and MCP servers",
+          "context": "Squad A built a popular `/deploy-check` Skill and a custom internal Kubernetes MCP server. Three other business units want to install them via the company's shared plugin marketplace next week. Currently, the Skill has no `allowed-tools` restriction, uses hardcoded staging URLs, and has never been tested outside Squad A's repo.",
+          "question": "What governance gate should the platform team require before publishing these artifacts org-wide?",
+          "options": [
+            {
+              "text": "Publish immediately as-is and let each consuming squad patch bugs locally.",
+              "trace": [
+                {
+                  "who": "tool",
+                  "text": "Consuming squads hit hardcoded URLs and unrestricted shell execution"
+                },
+                {
+                  "who": "system",
+                  "text": "Unscoped Skill causes cross-repo incidents across 3 business units"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Propagates unsafe defaults and breakage org-wide.",
+              "why": "Sharing unvetted, unscoped artifacts multiplies blast radius across teams."
+            },
+            {
+              "text": "Require an org-registry PR review verifying: scoped `allowed-tools` / least-privilege MCP permissions, zero hardcoded secrets/env URLs, `context: fork` where verbose, security/injection review, passing cross-repo evals, and semantic versioning with named maintainers.",
+              "trace": [
+                {
+                  "who": "hook",
+                  "text": "CI scans Skill frontmatter (`allowed-tools`) and MCP repo for hardcoded secrets"
+                },
+                {
+                  "who": "app",
+                  "text": "Cross-repo eval suite passes on 3 sample org repositories"
+                },
+                {
+                  "who": "system",
+                  "text": "Published to versioned internal registry with SLA owner and MCP allowlist entry"
+                }
+              ],
+              "result": "good",
+              "verdict": "Establishes a true quality, security, and ownership bar.",
+              "why": "Checking least-privilege scoping, secret hygiene, cross-repo eval performance, and maintainer ownership makes shared Skills and MCP servers safe to adopt org-wide."
+            },
+            {
+              "text": "Require only that Squad A's manager signs an email saying the Skill worked on Squad A's repo.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Hardcoded staging URLs and broad tool permissions ship uninspected"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Manager sign-off without technical checks misses real defects.",
+              "why": "Cross-team sharing requires automated security/scoping verification and multi-repo evaluation, not just local success."
+            },
+            {
+              "text": "Copy the Skill's full markdown instructions into every team's root `CLAUDE.md` permanently.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Main context bloats on every session with irrelevant deploy instructions"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Pollutes every session instead of using on-demand Skills.",
+              "why": "Task-specific workflows belong in on-demand Skills (with scoped tools), not bloated into always-loaded `CLAUDE.md`."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Before promoting Skills or MCP servers org-wide, enforce a governance gate covering least-privilege tool scoping, secret/security scanning, cross-repo evals, and named ownership."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why must enterprise security restrictions live in managed settings rather than repo `CLAUDE.md` files?",
+          "a": "Managed settings are centrally enforced and cannot be overridden by local users or repo edits, whereas `CLAUDE.md` is editable and advisory."
+        },
+        {
+          "q": "What operational capabilities does an enterprise LLM gateway provide for an org-wide coding-agent fleet?",
+          "a": "Centralized SSO/OIDC authentication, model version pinning and failover, per-team quota enforcement, zero-data-retention policy enforcement, and unified cost/usage telemetry."
+        },
+        {
+          "q": "What criteria belong in the quality and safety bar for sharing a Skill or MCP server org-wide?",
+          "a": "Least-privilege `allowed-tools` / MCP permissions, zero hardcoded secrets, security/tool-poisoning review, passing evaluation tests across representative repos, semantic versioning, and an owning team."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A CISO requires that no developer in the organization can enable `bypassPermissions` mode or connect arbitrary unvetted external MCP servers in Claude Code. Where should this rule be configured?",
+          "options": [
+            "In a sample `CLAUDE.md` file in the onboarding wiki.",
+            "Inside a prompt-caching breakpoint.",
+            "In each developer's personal `~/.claude/settings.json`.",
+            "In centrally deployed enterprise managed settings (disabling `bypassPermissions` and enforcing `allowedMcpServers`)."
+          ],
+          "answer": 3,
+          "why": "Only centrally enforced managed settings guarantee non-overridable security boundaries across all developer workstations and CI runners."
+        },
+        {
+          "q": "Which combination of features makes an enterprise LLM gateway valuable when rolling out coding agents to 1,000 engineers?",
+          "options": [
+            "Central OIDC auth, model version pinning, per-business-unit spend quotas, failover routing, and unified OpenTelemetry cost/usage reporting.",
+            "Automatic generation of unit tests without CI.",
+            "Bypassing all `PreToolUse` hooks for faster latency.",
+            "Allowing static root API keys in `.mcp.json`."
+          ],
+          "answer": 0,
+          "why": "Gateway routing gives platform and FinOps teams one control plane for identity, model lifecycle, budgets, resilience, and telemetry."
+        },
+        {
+          "q": "Before promoting a team's custom Claude Code Skill to the company-wide internal marketplace, which check is MOST critical for safety and reliability?",
+          "options": [
+            "Ensuring the Skill uses `effort=\"high\"` on every step.",
+            "Verifying minimal `allowed-tools` scoping, zero hardcoded secrets, `context: fork` isolation if verbose, and passing evaluation checks across multiple representative repos.",
+            "Removing the `SKILL.md` frontmatter.",
+            "Embedding the Skill inside every repo's `package.json`."
+          ],
+          "answer": 1,
+          "why": "Org-wide Skill governance requires least-privilege tool scoping, secret/security verification, context hygiene, and multi-repo evaluation proof."
+        },
+        {
+          "q": "Which configuration item should remain with individual product teams in repo-level `.claude/` files rather than being locked in enterprise managed settings?",
+          "options": [
+            "Disabling `bypassPermissions` mode.",
+            "The org-wide MCP server security allowlist.",
+            "Project-specific build/test commands and `.claude/rules/` coding conventions.",
+            "The corporate LLM gateway endpoint and OpenTelemetry collector URL."
+          ],
+          "answer": 2,
+          "why": "Security invariants, MCP allowlists, gateway routing, and telemetry are central managed controls, whereas repo test commands and path-specific coding conventions belong to each team."
+        }
+      ]
+    }
+  }
+]

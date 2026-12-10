@@ -1,11 +1,333 @@
 [
   {
+    "id": "CCAO-F",
+    "name": "Associate – Foundations",
+    "tier": 1,
+    "level": "Foundations",
+    "toughness": "Tier 1 · Easiest (No-code)",
+    "version": "1.1",
+    "effective": "December 7, 2026",
+    "items": 70,
+    "scoredItems": 60,
+    "minutes": 120,
+    "fee": 99,
+    "format": "Scenario-based multiple-choice items; each item states how many responses to select",
+    "guideUrl": "https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946609/Claude_Certified_Associate_-_Foundations_Exam_Guide_Updated_Dec_7.pdf",
+    "audience": "Business, operations, marketing, project-management, HR, education and consulting professionals who use Claude as a core productivity tool and configure repeatable Claude Projects and workflows.",
+    "blueprint": "CCAO-F.md",
+    "domains": [
+      {
+        "name": "Task Definition and Prompting",
+        "short": "Task & Prompting",
+        "weight": 15,
+        "tasks": [
+          {
+            "name": "Prompt Construction",
+            "desc": "Applying prompt structure to a business objective, its audience, constraints, and source material, including role, context, task, output format, and the context Claude does not have by default, to produce a first response that is fit for purpose."
+          },
+          {
+            "name": "Task Decomposition and Sequencing",
+            "desc": "Applying task decomposition to deliverables too large or multifaceted for a single request, including staged prompts, follow-ups, Project workflows, prompting-strategy differences by task type, and validation checkpoints between steps."
+          },
+          {
+            "name": "Prompt Diagnosis and Iteration",
+            "desc": "Analyzing an underperforming prompt and its output to attribute the deficiency to a specification gap, including missing context, ambiguous instruction, absent constraint, or wrong strategy for the task type, and judging when to iterate, restart, or change approach."
+          }
+        ]
+      },
+      {
+        "name": "Output Evaluation and Quality Control",
+        "short": "Output & Quality",
+        "weight": 20,
+        "tasks": [
+          {
+            "name": "Output Evaluation and Fitness for Purpose",
+            "desc": "Evaluating a Claude output against its requirements, source material, or professional standards, including accuracy, completeness, relevance, fitness for purpose, and classification as ready to use, requiring revision, or requiring human correction."
+          },
+          {
+            "name": "Hallucination Detection and Verification",
+            "desc": "Analyzing outputs for unsupported content, including fabricated citations, confident invented specifics, inconsistencies, and bias, and applying verification techniques such as source checking, citation review, and independent confirmation before the output is used."
+          },
+          {
+            "name": "Review Depth and Escalation",
+            "desc": "Evaluating the risk and accountability profile of an AI-assisted work product and its intended use, including consequence of error, internal-draft versus external-delivery standards, and what must be independently verified, corrected, or escalated for human review."
+          },
+          {
+            "name": "Output Adaptation and Format Selection",
+            "desc": "Applying editing, adaptation, and output-format selection to a raw Claude output for its audience or delivery channel, including inline responses, artifacts, structured data, code-executed results for computation that must be exact, and Skill-produced documents."
+          }
+        ]
+      },
+      {
+        "name": "Capability, Model, and Context Selection",
+        "short": "Capability & Model",
+        "weight": 15,
+        "tasks": [
+          {
+            "name": "Capability Selection",
+            "desc": "Analyzing a work task against the available Claude capabilities, including chat, Projects, Artifacts, research, code-executed analysis, Skills, connectors, and memory, and selecting the combination that best accomplishes the task."
+          },
+          {
+            "name": "Model and Effort Selection",
+            "desc": "Evaluating Claude model tiers and effort levels against a task’s quality, speed, and cost requirements, including matching tier to task complexity and stakes, recognizing when the faster, lower-cost option is the right choice, and defending the selection against the alternatives."
+          },
+          {
+            "name": "Context and Memory Management",
+            "desc": "Applying context and memory management to long or multi-session work, including when to restart, summarize, persist to a Project, or rely on memory, and maintaining memory quality through review, edits, deletions, and incognito chats."
+          }
+        ]
+      },
+      {
+        "name": "Workflow Design and Integration",
+        "short": "Workflow Design",
+        "weight": 18,
+        "tasks": [
+          {
+            "name": "End-to-End Deliverable Workflows",
+            "desc": "Applying Claude across the lifecycle of a research, analysis, or planning deliverable, including requirements analysis, research with cited sources, data analysis through code execution, and synthesis into an actionable plan."
+          },
+          {
+            "name": "Delegation and Workflow Redesign",
+            "desc": "Evaluating an existing business workflow using Delegation criteria, including task reversibility, stakes, need for human judgment or empathy, and accountability, to assign each step as AI-executed, human-retained, or human-reviewed, and recognizing over-delegation."
+          },
+          {
+            "name": "Repeatable Workflow Design",
+            "desc": "Applying repeatable-workflow design to a recurring task currently done manually or with unstructured prompting, including Projects, Skills, connectors, code-executed steps, consistency across runs and users, and workflows handed off to a colleague who owns them afterward."
+          },
+          {
+            "name": "Capability Communication",
+            "desc": "Applying capability communication for stakeholders with limited AI familiarity, including what Claude can and cannot reliably do for a proposed use case, the human oversight retained, and realistic expected outcomes, without overstating or understating capability."
+          }
+        ]
+      },
+      {
+        "name": "Configuration and Knowledge Management",
+        "short": "Config & Knowledge",
+        "weight": 15,
+        "tasks": [
+          {
+            "name": "Project Configuration",
+            "desc": "Applying Project configuration to a defined recurring use case, including instructions, knowledge sources, Skills, and scoped memory, and choosing among instruction, knowledge source, and Skill for each requirement while keeping unrelated work streams isolated."
+          },
+          {
+            "name": "Connector and Knowledge Management",
+            "desc": "Applying connector and knowledge management to the sources a workflow needs, including connecting sources such as Google Drive and Gmail, upload-versus-connector trade-offs, curating uploads, and keeping connected knowledge current, relevant, and free of noise."
+          },
+          {
+            "name": "Persistent-Instruction Design",
+            "desc": "Applying persistent-instruction design to repeated interactions that require consistent behavior, including Project instructions and other persistent instructions, the division of labor between persistent instructions and per-request prompts, and anticipating the use cases and constraints that keep outputs uniform."
+          },
+          {
+            "name": "Configuration Lifecycle and Degradation",
+            "desc": "Evaluating an established Claude configuration whose output quality has shifted, including instructions, knowledge freshness, Skill versions, and accumulated memory, to attribute the degradation to the responsible layer and restore performance."
+          }
+        ]
+      },
+      {
+        "name": "Responsible Use, Data Protection, and Governance",
+        "short": "Governance & Data",
+        "weight": 17,
+        "tasks": [
+          {
+            "name": "Use-Case Appropriateness",
+            "desc": "Evaluating a proposed Claude use case for appropriateness, including task suitability, delegation limits, trust in third-party Skills and connectors, and the Anthropic Usage Policy, and classifying it as appropriate, appropriate with safeguards, or inappropriate with documented rationale."
+          },
+          {
+            "name": "Data Protection in Practice",
+            "desc": "Applying data-protection practice to work involving sensitive, confidential, or regulated information, including classification, redaction and anonymization, upload judgment for code-executed analysis, and memory and incognito controls, consistent with organizational policy."
+          },
+          {
+            "name": "Policy, Ethics, and Diligence",
+            "desc": "Analyzing observed usage patterns against organizational AI policies, including compliance gaps, ethical risks such as bias and transparency failures, Diligence lapses, and the distinction between a policy gap and a training gap, and determining the corrective action that closes the gap."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CCDV-F",
+    "name": "Developer – Foundations",
+    "tier": 2,
+    "level": "Foundations",
+    "toughness": "Tier 2 · Developer Foundations",
+    "version": "1.1",
+    "effective": "December 7, 2026",
+    "items": 70,
+    "scoredItems": 60,
+    "minutes": 120,
+    "fee": 125,
+    "format": "Scenario-based multiple-choice items; each item states how many responses to select",
+    "guideUrl": "https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946771/Claude_Certified_Developer_-_Foundations_Exam_Guide_Updated_Dec_7.pdf",
+    "audience": "Software, AI/ML, full-stack, backend and solutions engineers (typically 1–5 years of software experience and 6+ months with Claude) who build, integrate and ship Claude-powered applications, agents and workflows.",
+    "blueprint": "CCDV-F.md",
+    "domains": [
+      {
+        "name": "Agents and Workflows",
+        "short": "Agents & Workflows",
+        "weight": 17,
+        "tasks": [
+          {
+            "name": "Architecture and Runtime Selection",
+            "desc": "Evaluating whether a workflow or an agentic architecture fits a set of business requirements, error tolerance, and audit constraints. This includes choosing the orchestrator and subagent decomposition and selecting the execution environment: a self-hosted harness or a managed, sandboxed agent runtime."
+          },
+          {
+            "name": "Agent SDK Construction and Hooks",
+            "desc": "Building and correcting Claude Agent SDK agent definitions, custom agent loops and harnesses, and hook configurations so that required actions execute deterministically rather than at the model’s discretion."
+          },
+          {
+            "name": "Agent Pattern Diagnosis",
+            "desc": "Analyzing a trace or description of a misbehaving agent to identify which design pattern is missing or misapplied, such as tool-use loop termination, subagent isolation, memory, or context-window management, and selecting the pattern that corrects the behavior."
+          }
+        ]
+      },
+      {
+        "name": "Applications and Integration",
+        "short": "Apps & Integration",
+        "weight": 20,
+        "tasks": [
+          {
+            "name": "Messages API Mechanics",
+            "desc": "Applying Messages API mechanics in application code and API requests, including message structure, tool use, streaming, vision, thinking, prompt caching, structured output, and stop reasons, to produce the intended behavior, and choosing between realtime and batch processing."
+          },
+          {
+            "name": "Application Boundary and Surface Behavior",
+            "desc": "Evaluating an application design for how Claude interprets instructions on different surfaces, what content crosses the application boundary, and whether its schema and session decisions meet the stated requirements."
+          },
+          {
+            "name": "Configuration and SDLC Integration",
+            "desc": "Determining the correct configuration for a Claude system from its configuration artifacts and SDLC context, including CLAUDE.md files, settings.json, model version pinning, prompt versioning, plugin dependencies, and CI integration, and assessing how a configuration change affects each environment."
+          },
+          {
+            "name": "Integration Resilience",
+            "desc": "Analyzing failing or degraded integration code and its error output to find the defect and select a correction consistent with documented API error semantics. Defects include mishandled streaming events and terminal-event semantics, retry and fallback logic that does not distinguish Anthropic’s error classes (rate limits, overloaded, invalid request, timeout), and faulty multi-format ingestion through the Files API."
+          }
+        ]
+      },
+      {
+        "name": "Claude Code",
+        "short": "Claude Code",
+        "weight": 8,
+        "tasks": [
+          {
+            "name": "Claude Code Operation",
+            "desc": "Operating Claude Code correctly across the CLI, desktop, IDE, web, and mobile surfaces, including session management, the CLAUDE.md hierarchy and precedence, settings.json, permission modes, headless and streaming modes, and built-in commands."
+          },
+          {
+            "name": "Claude Code Customization and Extension",
+            "desc": "Analyzing a repeatable team workflow to choose the extension mechanism that fits it, whether a Skill, plugin, Rules file, hook, subagent, or slash command, and authoring and packaging that extension for distribution."
+          }
+        ]
+      },
+      {
+        "name": "Eval, Testing, and Debugging",
+        "short": "Eval, Test & Debug",
+        "weight": 10,
+        "tasks": [
+          {
+            "name": "Evaluation Design",
+            "desc": "Constructing an evaluation that measures a stated quality goal for a Claude application or component, including LLM-as-judge harnesses calibrated against human-labeled data, golden sets, regression tests, and behavioral checks, and selecting defensible metrics."
+          },
+          {
+            "name": "Failure-Mode Diagnosis",
+            "desc": "Analyzing a trace excerpt or reproduction to identify the failure mode, such as hallucination, refusal, under-acting, context loss, format drift, or inconsistent output; isolating whether it originates in the integration layer or in model output; and selecting a recovery that addresses the cause rather than the symptom."
+          }
+        ]
+      },
+      {
+        "name": "Model Selection and Optimization",
+        "short": "Model Selection & Cost",
+        "weight": 12,
+        "tasks": [
+          {
+            "name": "Generation Mechanics and Model Options",
+            "desc": "Applying an understanding of tokens, context windows, sampling and non-determinism, and model options such as adaptive thinking and effort levels to predict, explain, and control an observed behavior."
+          },
+          {
+            "name": "Model Tier Selection and Release Planning",
+            "desc": "Evaluating model tier options across quality, latency, and cost against task requirements and binding constraints, justifying the selection, and planning for behavior change across model releases using regression evaluations."
+          },
+          {
+            "name": "Cost Diagnosis and Optimization",
+            "desc": "Analyzing usage or cost data to identify the dominant cost driver, selecting the optimization that addresses it, such as prompt caching (single, layered, and rolling breakpoints and checkpoint placement), batch processing, or token budgets, and quantifying the expected impact."
+          }
+        ]
+      },
+      {
+        "name": "Prompt and Context Engineering",
+        "short": "Prompt & Context Eng.",
+        "weight": 15,
+        "tasks": [
+          {
+            "name": "Context Management for Long-Running Sessions",
+            "desc": "Analyzing context bloat or drift in a long-running session or agent and selecting the management technique that restores intended behavior, such as compaction, tool-output pruning, subagent isolation, or criteria for starting a fresh session."
+          },
+          {
+            "name": "Prompt Revision",
+            "desc": "Revising a prompt to close a gap between intended and actual output that regression evaluations have exposed, using instruction clarity, system-versus-user placement, zero-, single-, or multi-shot examples, output constraints, and input sanitization, closing the gap and keeping it closed."
+          },
+          {
+            "name": "Structured Output and Defensive Parsing",
+            "desc": "Applying structured outputs with strict schema validation, response validation, and defensive parsing of free-text fallbacks to protect downstream code from malformed or unexpected model output."
+          },
+          {
+            "name": "Grounding and Source Citation",
+            "desc": "Constructing a request that grounds answers in the supplied documents, cites their source, and returns ‘not found’ when the documents do not contain the answer. This includes deciding, based on corpus size, cost, and freshness, whether to supply the full document set in context or retrieve only the relevant passages."
+          }
+        ]
+      },
+      {
+        "name": "Security and Safety",
+        "short": "Security & Safety",
+        "weight": 8,
+        "tasks": [
+          {
+            "name": "Prompt Injection and Jailbreak Defense",
+            "desc": "Analyzing the prompt-injection and jailbreak exposure of an agent that processes untrusted content, and selecting layered mitigations that prevent data leakage and unintended actions without breaking the agent’s function."
+          },
+          {
+            "name": "Deterministic Guardrails and Least Privilege",
+            "desc": "Applying guardrail layering, least privilege, and hooks as deterministic enforcement so that destructive actions cannot execute even under adversarial instruction."
+          },
+          {
+            "name": "API Key and Credential Handling",
+            "desc": "Handling Anthropic API keys and credentials correctly in development and production, including server-side proxying rather than client embedding, workspace-scoped keys versus admin keys, environment separation, rotation, and access monitoring, without exposing any key beyond its intended scope."
+          }
+        ]
+      },
+      {
+        "name": "Tools and MCP",
+        "short": "Tools & MCP",
+        "weight": 10,
+        "tasks": [
+          {
+            "name": "Tool Design and Response Shaping",
+            "desc": "Implementing a tool for an integration need: a function schema, a description that drives correct invocation, response shaping so the model receives a minimal and actionable result, error handling, the choice of execution side, and an approval pattern, and assembling the tool set for performance."
+          },
+          {
+            "name": "MCP Server Development and Integration",
+            "desc": "Building, deploying, and integrating an MCP server into Claude applications and workflows, including its resources, tools, and prompts, the choice of transport (stdio or HTTP), and authentication."
+          },
+          {
+            "name": "Capability Mechanism Selection",
+            "desc": "Evaluating built-in tools, custom tools, Skills, and MCP servers for a use case, based on where the capability must live, who maintains it, and how Claude discovers and invokes it, and justifying the selection."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "id": "CCAR-F",
     "name": "Architect – Foundations",
+    "tier": 3,
+    "level": "Foundations",
+    "toughness": "Tier 3 · Architecture Foundations",
+    "version": "1.1",
+    "effective": "November 2026",
     "items": 60,
     "minutes": 120,
     "fee": 125,
-    "guideUrl": "https://everpath-course-content.s3-accelerate.amazonaws.com/instructor%2F6nizmqk8tpzpfjvt6qmmav7rh%2Fpublic%2F1783542750%2FClaude+Certified+Architect+%E2%80%93+Foundations+Exam+Guide.pdf",
+    "format": "Multiple-choice and multiple-response items; each item states how many responses to select",
+    "guideUrl": "https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946250/Claude_Certified_Architect_-_Foundations_Exam_Guide.pdf",
     "audience": "Solution architects who design and implement production applications with Claude.",
     "scenarios": [
       {
@@ -61,25 +383,39 @@
         "weight": 27,
         "tasks": [
           {
-            "name": "Agentic loops"
+            "name": "Agentic loops",
+            "officialTitle": "Design and implement agentic loops for autonomous task execution",
+            "desc": "Design and implement agentic loops for autonomous task execution. Knowledge of: The agentic loop lifecycle: sending requests to Claude, inspecting stop_reason (\"tool_use\" vs \"end_turn\"), executing requested tools, and returning results for the next iteration; How tool results are appended to conversation history so the model can reason about the next action; The distinction between model-driven decision-making (Claude reasons about which tool to call next based on context) and pre-configured decision trees or tool sequences. Skills in: Implementing agentic loop control flow that continues when stop_reason is \"tool_use\" and terminates when stop_reason is \"end_turn\"; Adding tool results to conversation context between iterations so the model can incorporate new information into its reasoning; Avoiding anti-patterns such as parsing natural language signals to determine loop termination, setting arbitrary iteration caps as the primary stopping mechanism, or checking for assistant text content as a completion indicator."
           },
           {
-            "name": "Coordinator–subagent orchestration"
+            "name": "Coordinator–subagent orchestration",
+            "officialTitle": "Orchestrate multi-agent systems with coordinator-subagent patterns",
+            "desc": "Orchestrate multi-agent systems with coordinator-subagent patterns. Knowledge of: Hub-and-spoke architecture where a coordinator agent manages all inter-subagent communication, error handling, and information routing; How subagents operate with isolated context—they do not inherit the coordinator's conversation history automatically; The role of the coordinator in task decomposition, delegation, result aggregation, and deciding which subagents to invoke based on query complexity; Risks of overly narrow task decomposition by the coordinator, leading to incomplete coverage of broad research topics. Skills in: Designing coordinator agents that analyze query requirements and dynamically select which subagents to invoke rather than always routing through the full pipeline; Partitioning research scope across subagents to minimize duplication (e.g., assigning distinct subtopics or source types to each agent); Implementing iterative refinement loops where the coordinator evaluates synthesis output for gaps, re-delegates to search and analysis subagents with targeted queries, and re-invokes synthesis until coverage is sufficient; Routing all subagent communication through the coordinator for observability, consistent error handling, and controlled information flow."
           },
           {
-            "name": "Subagent invocation and context passing"
+            "name": "Subagent invocation and context passing",
+            "officialTitle": "Configure subagent invocation, context passing, and spawning",
+            "desc": "Configure subagent invocation, context passing, and spawning. Knowledge of: The Task tool as the mechanism for spawning subagents, and the requirement that allowedTools must include \"Task\" for a coordinator to invoke subagents; That subagent context must be explicitly provided in the prompt—subagents do not automatically inherit parent context or share memory between invocations; The AgentDefinition configuration including descriptions, system prompts, and tool restrictions for each subagent type; Fork-based session management for exploring divergent approaches from a shared analysis baseline. Skills in: Including complete findings from prior agents directly in the subagent's prompt (e.g., passing web search results and document analysis outputs to the synthesis subagent); Using structured data formats to separate content from metadata (source URLs, document names, page numbers) when passing context between agents to preserve attribution; Spawning parallel subagents by emitting multiple Task tool calls in a single coordinator response rather than across separate turns; Designing coordinator prompts that specify research goals and quality criteria rather than step- by-step procedural instructions, to enable subagent adaptability."
           },
           {
-            "name": "Multi-step workflows and handoff"
+            "name": "Multi-step workflows and handoff",
+            "officialTitle": "Implement multi-step workflows with enforcement and handoff patterns",
+            "desc": "Implement multi-step workflows with enforcement and handoff patterns. Knowledge of: The difference between programmatic enforcement (hooks, prerequisite gates) and prompt-based guidance for workflow ordering; When deterministic compliance is required (e.g., identity verification before financial operations), prompt instructions alone have a non-zero failure rate; Structured handoff protocols for mid-process escalation that include customer details, root cause analysis, and recommended actions. Skills in: Implementing programmatic prerequisites that block downstream tool calls until prerequisite steps have completed (e.g., blocking process_refund until get_customer has returned a verified customer ID); Decomposing multi-concern customer requests into distinct items, then investigating each in parallel using shared context before synthesizing a unified resolution; Compiling structured handoff summaries (customer ID, root cause, refund amount, recommended action) when escalating to human agents who lack access to the conversation transcript."
           },
           {
-            "name": "Agent SDK hooks"
+            "name": "Agent SDK hooks",
+            "officialTitle": "Apply Agent SDK hooks for tool call interception and data normalization",
+            "desc": "Apply Agent SDK hooks for tool call interception and data normalization. Knowledge of: Hook patterns (e.g., PostToolUse) that intercept tool results for transformation before the model processes them; Hook patterns that intercept outgoing tool calls to enforce compliance rules (e.g., blocking refunds above a threshold); The distinction between using hooks for deterministic guarantees versus relying on prompt instructions for probabilistic compliance. Skills in: Implementing PostToolUse hooks to normalize heterogeneous data formats (Unix timestamps, ISO 8601, numeric status codes) from different MCP tools before the agent processes them; Implementing tool call interception hooks that block policy-violating actions (e.g., refunds exceeding $500) and redirect to alternative workflows (e.g., human escalation); Choosing hooks over prompt-based enforcement when business rules require guaranteed compliance."
           },
           {
-            "name": "Task decomposition"
+            "name": "Task decomposition",
+            "officialTitle": "Design task decomposition strategies for complex workflows",
+            "desc": "Design task decomposition strategies for complex workflows. Knowledge of: When to use fixed sequential pipelines (prompt chaining) versus dynamic adaptive decomposition based on intermediate findings; Prompt chaining patterns that break reviews into sequential steps (e.g., analyze each file individually, then run a cross-file integration pass); The value of adaptive investigation plans that generate subtasks based on what is discovered at each step. Skills in: Selecting task decomposition patterns appropriate to the workflow: prompt chaining for predictable multi-aspect reviews, dynamic decomposition for open-ended investigation tasks; Splitting large code reviews into per-file local analysis passes plus a separate cross-file integration pass to avoid attention dilution; Decomposing open-ended tasks (e.g., \"add comprehensive tests to a legacy codebase\") by first mapping structure, identifying high-impact areas, then creating a prioritized plan that adapts as dependencies are discovered."
           },
           {
-            "name": "Session state, resume and fork"
+            "name": "Session state, resume and fork",
+            "officialTitle": "Manage session state, resumption, and forking",
+            "desc": "Manage session state, resumption, and forking. Knowledge of: Named session resumption using --resume <session-name> to continue a specific prior conversation; fork_session for creating independent branches from a shared analysis baseline to explore divergent approaches; The importance of informing the agent about changes to previously analyzed files when resuming sessions after code modifications; Why starting a new session with a structured summary is more reliable than resuming with stale tool results. Skills in: Using --resume with session names to continue named investigation sessions across work sessions; Using fork_session to create parallel exploration branches (e.g., comparing two testing strategies or refactoring approaches from a shared codebase analysis); Choosing between session resumption (when prior context is mostly valid) and starting fresh with injected summaries (when prior tool results are stale); Informing a resumed session about specific file changes for targeted re-analysis rather than requiring full re-exploration."
           }
         ]
       },
@@ -89,19 +425,29 @@
         "weight": 18,
         "tasks": [
           {
-            "name": "Tool interfaces and descriptions"
+            "name": "Tool interfaces and descriptions",
+            "officialTitle": "Design effective tool interfaces with clear descriptions and boundaries",
+            "desc": "Design effective tool interfaces with clear descriptions and boundaries. Knowledge of: Tool descriptions as the primary mechanism LLMs use for tool selection; minimal descriptions lead to unreliable selection among similar tools; The importance of including input formats, example queries, edge cases, and boundary explanations in tool descriptions; How ambiguous or overlapping tool descriptions cause misrouting (e.g., analyze_content vs analyze_document with near-identical descriptions); The impact of system prompt wording on tool selection: keyword-sensitive instructions can create unintended tool associations. Skills in: Writing tool descriptions that clearly differentiate each tool's purpose, expected inputs, outputs, and when to use it versus similar alternatives; Renaming tools and updating descriptions to eliminate functional overlap (e.g., renaming analyze_content to extract_web_results with a web-specific description); Splitting generic tools into purpose-specific tools with defined input/output contracts (e.g., splitting a generic analyze_document into extract_data_points, summarize_content, and verify_claim_against_source); Reviewing system prompts for keyword-sensitive instructions that might override well-written tool descriptions."
           },
           {
-            "name": "Structured MCP error responses"
+            "name": "Structured MCP error responses",
+            "officialTitle": "Implement structured error responses for MCP tools",
+            "desc": "Implement structured error responses for MCP tools. Knowledge of: The MCP isError flag pattern for communicating tool failures back to the agent; The distinction between transient errors (timeouts, service unavailability), validation errors (invalid input), business errors (policy violations), and permission errors; Why uniform error responses (generic \"Operation failed\") prevent the agent from making appropriate recovery decisions; The difference between retryable and non-retryable errors, and how returning structured metadata prevents wasted retry attempts. Skills in: Returning structured error metadata including errorCategory (transient/validation/permission), isRetryable boolean, and human-readable descriptions; Including retriable: false flags and customer-friendly explanations for business rule violations so the agent can communicate appropriately; Implementing local error recovery within subagents for transient failures, propagating to the coordinator only errors that cannot be resolved locally along with partial results and what was attempted; Distinguishing between access failures (needing retry decisions) and valid empty results (representing successful queries with no matches)."
           },
           {
-            "name": "Tool distribution and tool_choice"
+            "name": "Tool distribution and tool_choice",
+            "officialTitle": "Distribute tools appropriately across agents and configure tool choice",
+            "desc": "Distribute tools appropriately across agents and configure tool choice. Knowledge of: The principle that giving an agent access to too many tools (e.g., 18 instead of 4-5) degrades tool selection reliability by increasing decision complexity; Why agents with tools outside their specialization tend to misuse them (e.g., a synthesis agent attempting web searches); Scoped tool access: giving agents only the tools needed for their role, with limited cross-role tools for specific high-frequency needs; tool_choice configuration options: \"auto\", \"any\", and forced tool selection ({\"type\": \"tool\", \"name\": \"...\"}). Skills in: Restricting each subagent's tool set to those relevant to its role, preventing cross-specialization misuse; Replacing generic tools with constrained alternatives (e.g., replacing fetch_url with load_document that validates document URLs); Providing scoped cross-role tools for high-frequency needs (e.g., a verify_fact tool for the synthesis agent) while routing complex cases through the coordinator; Using tool_choice forced selection to ensure a specific tool is called first (e.g., forcing extract_metadata before enrichment tools), then processing subsequent steps in follow-up turns; Setting tool_choice: \"any\" to guarantee the model calls a tool rather than returning conversational text."
           },
           {
-            "name": "MCP servers"
+            "name": "MCP servers",
+            "officialTitle": "Integrate MCP servers into Claude Code and agent workflows",
+            "desc": "Integrate MCP servers into Claude Code and agent workflows. Knowledge of: MCP server scoping: project-level (.mcp.json) for shared team tooling vs user-level (~/.claude.json) for personal/experimental servers; Environment variable expansion in .mcp.json (e.g., ${GITHUB_TOKEN}) for credential management without committing secrets; That tools from all configured MCP servers are discovered at connection time and available simultaneously to the agent; MCP resources as a mechanism for exposing content catalogs (e.g., issue summaries, documentation hierarchies, database schemas) to reduce exploratory tool calls. Skills in: Configuring shared MCP servers in project-scoped .mcp.json with environment variable expansion for authentication tokens; Configuring personal/experimental MCP servers in user-scoped ~/.claude.json; Enhancing MCP tool descriptions to explain capabilities and outputs in detail, preventing the agent from preferring built-in tools (like Grep) over more capable MCP tools; Choosing existing community MCP servers over custom implementations for standard integrations (e.g., Jira), reserving custom servers for team-specific workflows; Exposing content catalogs as MCP resources to give agents visibility into available data without requiring exploratory tool calls."
           },
           {
-            "name": "Built-in tools"
+            "name": "Built-in tools",
+            "officialTitle": "Select and apply built-in tools (Read, Write, Edit, Bash, Grep, Glob) effectively",
+            "desc": "Select and apply built-in tools (Read, Write, Edit, Bash, Grep, Glob) effectively. Knowledge of: Grep for content search (searching file contents for patterns like function names, error messages, or import statements); Glob for file path pattern matching (finding files by name or extension patterns); Read/Write for full file operations; Edit for targeted modifications using unique text matching; When Edit fails due to non-unique text matches, using Read + Write as a fallback for reliable file modifications. Skills in: Selecting Grep for searching code content across a codebase (e.g., finding all callers of a function, locating error messages); Selecting Glob for finding files matching naming patterns (e.g., **/*.test.tsx); Using Read to load full file contents followed by Write when Edit cannot find unique anchor text; Building codebase understanding incrementally: starting with Grep to find entry points, then using Read to follow imports and trace flows, rather than reading all files upfront; Tracing function usage across wrapper modules by first identifying all exported names, then searching for each name across the codebase."
           }
         ]
       },
@@ -111,22 +457,34 @@
         "weight": 20,
         "tasks": [
           {
-            "name": "CLAUDE.md hierarchy"
+            "name": "CLAUDE.md hierarchy",
+            "officialTitle": "Configure CLAUDE.md files with appropriate hierarchy, scoping, and modular organization",
+            "desc": "Configure CLAUDE.md files with appropriate hierarchy, scoping, and modular organization. Knowledge of: The CLAUDE.md configuration hierarchy: user-level (~/.claude/CLAUDE.md), project-level (.claude/CLAUDE.md or root CLAUDE.md), and directory-level (subdirectory CLAUDE.md files); That user-level settings apply only to that user—instructions in ~/.claude/CLAUDE.md are not shared with teammates via version control; The @import syntax for referencing external files to keep CLAUDE.md modular (e.g., importing specific standards files relevant to each package); .claude/rules/ directory for organizing topic-specific rule files as an alternative to a monolithic CLAUDE.md. Skills in: Diagnosing configuration hierarchy issues (e.g., a new team member not receiving instructions because they're in user-level rather than project-level configuration); Using @import to selectively include relevant standards files in each package's CLAUDE.md based on maintainer domain knowledge; Splitting large CLAUDE.md files into focused topic-specific files in .claude/rules/ (e.g., testing.md, api-conventions.md, deployment.md); Using the /memory command to verify which memory files are loaded and diagnose inconsistent behavior across sessions."
           },
           {
-            "name": "Slash commands and skills"
+            "name": "Slash commands and skills",
+            "officialTitle": "Create and configure custom slash commands and skills",
+            "desc": "Create and configure custom slash commands and skills. Knowledge of: Project-scoped commands in .claude/commands/ (shared via version control) vs user-scoped commands in ~/.claude/commands/ (personal); Skills in .claude/skills/ with SKILL.md files that support frontmatter configuration including context: fork, allowed-tools, and argument-hint; The context: fork frontmatter option for running skills in an isolated sub-agent context, preventing skill outputs from polluting the main conversation; Personal skill customization: creating personal variants in ~/.claude/skills/ with different names to avoid affecting teammates. Skills in: Creating project-scoped slash commands in .claude/commands/ for team-wide availability via version control; Using context: fork to isolate skills that produce verbose output (e.g., codebase analysis) or exploratory context (e.g., brainstorming alternatives) from the main session; Configuring allowed-tools in skill frontmatter to restrict tool access during skill execution (e.g., limiting to file write operations to prevent destructive actions); Using argument-hint frontmatter to prompt developers for required parameters when they invoke the skill without arguments; Choosing between skills (on-demand invocation for task-specific workflows) and CLAUDE.md (always-loaded universal standards)."
           },
           {
-            "name": "Path-specific rules"
+            "name": "Path-specific rules",
+            "officialTitle": "Apply path-specific rules for conditional convention loading",
+            "desc": "Apply path-specific rules for conditional convention loading. Knowledge of: .claude/rules/ files with YAML frontmatter paths fields containing glob patterns for conditional rule activation; How path-scoped rules load only when editing matching files, reducing irrelevant context and token usage; The advantage of glob-pattern rules over directory-level CLAUDE.md files for conventions that span multiple directories (e.g., test files spread throughout a codebase). Skills in: Creating .claude/rules/ files with YAML frontmatter path scoping (e.g., paths: [\"terraform/**/*\"]) so rules load only when editing matching files; Using glob patterns in path-specific rules to apply conventions to files by type regardless of directory location (e.g., **/*.test.tsx for all test files); Choosing path-specific rules over subdirectory CLAUDE.md files when conventions must apply to files spread across the codebase."
           },
           {
-            "name": "Plan mode vs direct execution"
+            "name": "Plan mode vs direct execution",
+            "officialTitle": "Determine when to use plan mode vs direct execution",
+            "desc": "Determine when to use plan mode vs direct execution. Knowledge of: Plan mode is designed for complex tasks involving large-scale changes, multiple valid approaches, architectural decisions, and multi-file modifications; Direct execution is appropriate for simple, well-scoped changes (e.g., adding a single validation check to one function); Plan mode enables safe codebase exploration and design before committing to changes, preventing costly rework; The Explore subagent for isolating verbose discovery output and returning summaries to preserve main conversation context. Skills in: Selecting plan mode for tasks with architectural implications (e.g., microservice restructuring, library migrations affecting 45+ files, choosing between integration approaches with different infrastructure requirements); Selecting direct execution for well-understood changes with clear scope (e.g., a single-file bug fix with a clear stack trace, adding a date validation conditional); Using the Explore subagent for verbose discovery phases to prevent context window exhaustion during multi-phase tasks; Combining plan mode for investigation with direct execution for implementation (e.g., planning a library migration, then executing the planned approach)."
           },
           {
-            "name": "Iterative refinement"
+            "name": "Iterative refinement",
+            "officialTitle": "Apply iterative refinement techniques for progressive improvement",
+            "desc": "Apply iterative refinement techniques for progressive improvement. Knowledge of: Concrete input/output examples as the most effective way to communicate expected transformations when prose descriptions are interpreted inconsistently; Test-driven iteration: writing test suites first, then iterating by sharing test failures to guide progressive improvement; The interview pattern: having Claude ask questions to surface considerations the developer may not have anticipated before implementing; When to provide all issues in a single message (interacting problems) versus fixing them sequentially (independent problems). Skills in: Providing 2-3 concrete input/output examples to clarify transformation requirements when natural language descriptions produce inconsistent results; Writing test suites covering expected behavior, edge cases, and performance requirements before implementation, then iterating by sharing test failures; Using the interview pattern to surface design considerations (e.g., cache invalidation strategies, failure modes) before implementing solutions in unfamiliar domains; Providing specific test cases with example input and expected output to fix edge case handling (e.g., null values in migration scripts); Addressing multiple interacting issues in a single detailed message when fixes interact, versus sequential iteration for independent issues."
           },
           {
-            "name": "Claude Code in CI/CD"
+            "name": "Claude Code in CI/CD",
+            "officialTitle": "Integrate Claude Code into CI/CD pipelines",
+            "desc": "Integrate Claude Code into CI/CD pipelines. Knowledge of: The -p (or --print) flag for running Claude Code in non-interactive mode in automated pipelines; --output-format json and --json-schema CLI flags for enforcing structured output in CI contexts; CLAUDE.md as the mechanism for providing project context (testing standards, fixture conventions, review criteria) to CI-invoked Claude Code; Session context isolation: why the same Claude session that generated code is less effective at reviewing its own changes compared to an independent review instance. Skills in: Running Claude Code in CI with the -p flag to prevent interactive input hangs; Using --output-format json with --json-schema to produce machine-parseable structured findings for automated posting as inline PR comments; Including prior review findings in context when re-running reviews after new commits, instructing Claude to report only new or still-unaddressed issues to avoid duplicate comments; Providing existing test files in context so test generation avoids suggesting duplicate scenarios already covered by the test suite; Documenting testing standards, valuable test criteria, and available fixtures in CLAUDE.md to improve test generation quality and reduce low-value test output."
           }
         ]
       },
@@ -136,22 +494,34 @@
         "weight": 20,
         "tasks": [
           {
-            "name": "Explicit criteria"
+            "name": "Explicit criteria",
+            "officialTitle": "Design prompts with explicit criteria to improve precision and reduce false positives",
+            "desc": "Design prompts with explicit criteria to improve precision and reduce false positives. Knowledge of: The importance of explicit criteria over vague instructions (e.g., \"flag comments only when claimed behavior contradicts actual code behavior\" vs \"check that comments are accurate\"); How general instructions like \"be conservative\" or \"only report high-confidence findings\" fail to improve precision compared to specific categorical criteria; The impact of false positive rates on developer trust: high false positive categories undermine confidence in accurate categories. Skills in: Writing specific review criteria that define which issues to report (bugs, security) versus skip (minor style, local patterns) rather than relying on confidence-based filtering; Temporarily disabling high false-positive categories to restore developer trust while improving prompts for those categories; Defining explicit severity criteria with concrete code examples for each severity level to achieve consistent classification."
           },
           {
-            "name": "Few-shot prompting"
+            "name": "Few-shot prompting",
+            "officialTitle": "Apply few-shot prompting to improve output consistency and quality",
+            "desc": "Apply few-shot prompting to improve output consistency and quality. Knowledge of: Few-shot examples as the most effective technique for achieving consistently formatted, actionable output when detailed instructions alone produce inconsistent results; The role of few-shot examples in demonstrating ambiguous-case handling (e.g., tool selection for ambiguous requests, branch-level test coverage gaps); How few-shot examples enable the model to generalize judgment to novel patterns rather than matching only pre-specified cases; The effectiveness of few-shot examples for reducing hallucination in extraction tasks (e.g., handling informal measurements, varied document structures). Skills in: Creating 2-4 targeted few-shot examples for ambiguous scenarios that show reasoning for why one action was chosen over plausible alternatives; Including few-shot examples that demonstrate specific desired output format (location, issue, severity, suggested fix) to achieve consistency; Providing few-shot examples distinguishing acceptable code patterns from genuine issues to reduce false positives while enabling generalization; Using few-shot examples to demonstrate correct handling of varied document structures (inline citations vs bibliographies, methodology sections vs embedded details); Adding few-shot examples showing correct extraction from documents with varied formats to address empty/null extraction of required fields."
           },
           {
-            "name": "Structured output and schemas"
+            "name": "Structured output and schemas",
+            "officialTitle": "Enforce structured output using tool use and JSON schemas",
+            "desc": "Enforce structured output using tool use and JSON schemas. Knowledge of: Tool use (tool_use) with JSON schemas as the most reliable approach for guaranteed schema- compliant structured output, eliminating JSON syntax errors; The distinction between tool_choice: \"auto\" (model may return text instead of calling a tool), \"any\" (model must call a tool but can choose which), and forced tool selection (model must call a specific named tool); That strict JSON schemas via tool use eliminate syntax errors but do not prevent semantic errors (e.g., line items that don't sum to total, values in wrong fields); Schema design considerations: required vs optional fields, enum fields with \"other\" + detail string patterns for extensible categories. Skills in: Defining extraction tools with JSON schemas as input parameters and extracting structured data from the tool_use response; Setting tool_choice: \"any\" to guarantee structured output when multiple extraction schemas exist and the document type is unknown; Forcing a specific tool with tool_choice: {\"type\": \"tool\", \"name\": \"extract_metadata\"} to ensure a particular extraction runs before enrichment steps; Designing schema fields as optional (nullable) when source documents may not contain the information, preventing the model from fabricating values to satisfy required fields; Adding enum values like \"unclear\" for ambiguous cases and \"other\" + detail fields for extensible categorization; Including format normalization rules in prompts alongside strict output schemas to handle inconsistent source formatting."
           },
           {
-            "name": "Validation and retry loops"
+            "name": "Validation and retry loops",
+            "officialTitle": "Implement validation, retry, and feedback loops for extraction quality",
+            "desc": "Implement validation, retry, and feedback loops for extraction quality. Knowledge of: Retry-with-error-feedback: appending specific validation errors to the prompt on retry to guide the model toward correction; The limits of retry: retries are ineffective when the required information is simply absent from the source document (vs format or structural errors); Feedback loop design: tracking which code constructs trigger findings (detected_pattern field) to enable systematic analysis of dismissal patterns; The difference between semantic validation errors (values don't sum, wrong field placement) and schema syntax errors (eliminated by tool use). Skills in: Implementing follow-up requests that include the original document, the failed extraction, and specific validation errors for model self-correction; Identifying when retries will be ineffective (e.g., information exists only in an external document not provided) versus when they will succeed (format mismatches, structural output errors); Adding detected_pattern fields to structured findings to enable analysis of false positive patterns when developers dismiss findings; Designing self-correction validation flows: extracting \"calculated_total\" alongside \"stated_total\" to flag discrepancies, adding \"conflict_detected\" booleans for inconsistent source data."
           },
           {
-            "name": "Batch processing"
+            "name": "Batch processing",
+            "officialTitle": "Design efficient batch processing strategies",
+            "desc": "Design efficient batch processing strategies. Knowledge of: The Message Batches API: 50% cost savings, up to 24-hour processing window, no guaranteed latency SLA; Batch processing is appropriate for non-blocking, latency-tolerant workloads (overnight reports, weekly audits, nightly test generation) and inappropriate for blocking workflows (pre-merge checks); The batch API does not support multi-turn tool calling within a single request (cannot execute tools mid-request and return results); custom_id fields for correlating batch request/response pairs. Skills in: Matching API approach to workflow latency requirements: synchronous API for blocking pre- merge checks, batch API for overnight/weekly analysis; Calculating batch submission frequency based on SLA constraints (e.g., 4-hour windows to guarantee 30-hour SLA with 24-hour batch processing); Handling batch failures: resubmitting only failed documents (identified by custom_id) with appropriate modifications (e.g., chunking documents that exceeded context limits); Using prompt refinement on a sample set before batch-processing large volumes to maximize first-pass success rates and reduce iterative resubmission costs."
           },
           {
-            "name": "Multi-instance and multi-pass review"
+            "name": "Multi-instance and multi-pass review",
+            "officialTitle": "Design multi-instance and multi-pass review architectures",
+            "desc": "Design multi-instance and multi-pass review architectures. Knowledge of: Self-review limitations: a model retains reasoning context from generation, making it less likely to question its own decisions in the same session; Independent review instances (without prior reasoning context) are more effective at catching subtle issues than self-review instructions or extended thinking; Multi-pass review: splitting large reviews into per-file local analysis passes plus cross-file integration passes to avoid attention dilution and contradictory findings. Skills in: Using a second independent Claude instance to review generated code without the generator's reasoning context; Splitting large multi-file reviews into focused per-file passes for local issues plus separate integration passes for cross-file data flow analysis; Running verification passes where the model self-reports confidence alongside each finding to enable calibrated review routing."
           }
         ]
       },
@@ -161,366 +531,209 @@
         "weight": 15,
         "tasks": [
           {
-            "name": "Preserving critical information"
+            "name": "Preserving critical information",
+            "officialTitle": "Manage conversation context to preserve critical information across long interactions",
+            "desc": "Manage conversation context to preserve critical information across long interactions. Knowledge of: Progressive summarization risks: condensing numerical values, percentages, dates, and customer-stated expectations into vague summaries; The \"lost in the middle\" effect: models reliably process information at the beginning and end of long inputs but may omit findings from middle sections; How tool results accumulate in context and consume tokens disproportionately to their relevance (e.g., 40+ fields per order lookup when only 5 are relevant); The importance of passing complete conversation history in subsequent API requests to maintain conversational coherence. Skills in: Extracting transactional facts (amounts, dates, order numbers, statuses) into a persistent \"case facts\" block included in each prompt, outside summarized history; Extracting and persisting structured issue data (order IDs, amounts, statuses) into a separate context layer for multi-issue sessions; Trimming verbose tool outputs to only relevant fields before they accumulate in context (e.g., keeping only return-relevant fields from order lookups); Placing key findings summaries at the beginning of aggregated inputs and organizing detailed results with explicit section headers to mitigate position effects; Requiring subagents to include metadata (dates, source locations, methodological context) in structured outputs to support accurate downstream synthesis; Modifying upstream agents to return structured data (key facts, citations, relevance scores) instead of verbose content and reasoning chains when downstream agents have limited context budgets."
           },
           {
-            "name": "Escalation and ambiguity"
+            "name": "Escalation and ambiguity",
+            "officialTitle": "Design effective escalation and ambiguity resolution patterns",
+            "desc": "Design effective escalation and ambiguity resolution patterns. Knowledge of: Appropriate escalation triggers: customer requests for a human, policy exceptions/gaps (not just complex cases), and inability to make meaningful progress; The distinction between escalating immediately when a customer explicitly demands it versus offering to resolve when the issue is straightforward; Why sentiment-based escalation and self-reported confidence scores are unreliable proxies for actual case complexity; How multiple customer matches require clarification (requesting additional identifiers) rather than heuristic selection. Skills in: Adding explicit escalation criteria with few-shot examples to the system prompt demonstrating when to escalate versus resolve autonomously; Honoring explicit customer requests for human agents immediately without first attempting investigation; Acknowledging frustration while offering resolution when the issue is within the agent's capability, escalating only if the customer reiterates their preference; Escalating when policy is ambiguous or silent on the customer's specific request (e.g., competitor price matching when policy only addresses own-site adjustments); Instructing the agent to ask for additional identifiers when tool results return multiple matches, rather than selecting based on heuristics."
           },
           {
-            "name": "Error propagation across agents"
+            "name": "Error propagation across agents",
+            "officialTitle": "Implement error propagation strategies across multi-agent systems",
+            "desc": "Implement error propagation strategies across multi-agent systems. Knowledge of: Structured error context (failure type, attempted query, partial results, alternative approaches) as enabling intelligent coordinator recovery decisions; The distinction between access failures (timeouts needing retry decisions) and valid empty results (successful queries with no matches); Why generic error statuses (\"search unavailable\") hide valuable context from the coordinator; Why silently suppressing errors (returning empty results as success) or terminating entire workflows on single failures are both anti-patterns. Skills in: Returning structured error context including failure type, what was attempted, partial results, and potential alternatives to enable coordinator recovery; Distinguishing access failures from valid empty results in error reporting so the coordinator can make appropriate decisions; Having subagents implement local recovery for transient failures and only propagate errors they cannot resolve, including what was attempted and partial results; Structuring synthesis output with coverage annotations indicating which findings are well- supported versus which topic areas have gaps due to unavailable sources."
           },
           {
-            "name": "Context in large codebases"
+            "name": "Context in large codebases",
+            "officialTitle": "Manage context effectively in large codebase exploration",
+            "desc": "Manage context effectively in large codebase exploration. Knowledge of: Context degradation in extended sessions: models start giving inconsistent answers and referencing \"typical patterns\" rather than specific classes discovered earlier; The role of scratchpad files for persisting key findings across context boundaries; Subagent delegation for isolating verbose exploration output while the main agent coordinates high-level understanding; Structured state persistence for crash recovery: each agent exports state to a known location, and the coordinator loads a manifest on resume. Skills in: Spawning subagents to investigate specific questions (e.g., \"find all test files,\" \"trace refund flow dependencies\") while the main agent preserves high-level coordination; Having agents maintain scratchpad files recording key findings, referencing them for subsequent questions to counteract context degradation; Summarizing key findings from one exploration phase before spawning sub-agents for the next phase, injecting summaries into initial context; Designing crash recovery using structured agent state exports (manifests) that the coordinator loads on resume and injects into agent prompts; Using /compact to reduce context usage during extended exploration sessions when context fills with verbose discovery output."
           },
           {
-            "name": "Human review and confidence"
+            "name": "Human review and confidence",
+            "officialTitle": "Design human review workflows and confidence calibration",
+            "desc": "Design human review workflows and confidence calibration. Knowledge of: The risk that aggregate accuracy metrics (e.g., 97% overall) may mask poor performance on specific document types or fields; Stratified random sampling for measuring error rates in high-confidence extractions and detecting novel error patterns; Field-level confidence scores calibrated using labeled validation sets for routing review attention; The importance of validating accuracy by document type and field segment before automating high-confidence extractions. Skills in: Implementing stratified random sampling of high-confidence extractions for ongoing error rate measurement and novel pattern detection; Analyzing accuracy by document type and field to verify consistent performance across all segments before reducing human review; Having models output field-level confidence scores, then calibrating review thresholds using labeled validation sets; Routing extractions with low model confidence or ambiguous/contradictory source documents to human review, prioritizing limited reviewer capacity."
           },
           {
-            "name": "Provenance in multi-source synthesis"
+            "name": "Provenance in multi-source synthesis",
+            "officialTitle": "Preserve information provenance and handle uncertainty in multi-source synthesis",
+            "desc": "Preserve information provenance and handle uncertainty in multi-source synthesis. Knowledge of: How source attribution is lost during summarization steps when findings are compressed without preserving claim-source mappings; The importance of structured claim-source mappings that the synthesis agent must preserve and merge when combining findings; How to handle conflicting statistics from credible sources: annotating conflicts with source attribution rather than arbitrarily selecting one value; Temporal data: requiring publication/collection dates in structured outputs to prevent temporal differences from being misinterpreted as contradictions. Skills in: Requiring subagents to output structured claim-source mappings (source URLs, document names, relevant excerpts) that downstream agents preserve through synthesis; Structuring reports with explicit sections distinguishing well-established findings from contested ones, preserving original source characterizations and methodological context; Completing document analysis with conflicting values included and explicitly annotated, letting the coordinator decide how to reconcile before passing to synthesis; Requiring subagents to include publication or data collection dates in structured outputs to enable correct temporal interpretation; Rendering different content types appropriately in synthesis outputs—financial data as tables, news as prose, technical findings as structured lists—rather than converting everything to a uniform format."
           }
         ]
       }
     ]
   },
   {
-    "id": "CCDV-F",
-    "name": "Developer – Foundations",
-    "items": 53,
+    "id": "CCDV-P",
+    "name": "Developer – Professional",
+    "tier": 4,
+    "level": "Professional",
+    "toughness": "Tier 4 · Production & SRE",
+    "version": "1.0",
+    "effective": "November 2026",
+    "items": 70,
+    "scoredItems": 60,
     "minutes": 120,
-    "fee": 125,
-    "guideUrl": "https://everpath-course-content.s3-accelerate.amazonaws.com/instructor%2F6nizmqk8tpzpfjvt6qmmav7rh%2Fpublic%2F1783542875%2FClaude+Certified+Developer+%E2%80%93+Foundations+Exam+Guide.pdf",
-    "blueprint": "CCDV-F.md",
-    "audience": "Engineers with 1–5 years of software experience and 6+ months with Claude who build, integrate and ship Claude applications, agents and workflows.",
+    "fee": 175,
+    "format": "Scenario-based multiple-choice and multiple-response items; each item states how many responses to select",
+    "guideUrl": "https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794947325/Claude_Certified_Developer-Professional_Exam_Guide.pdf",
+    "audience": "Senior and staff software engineers, platform and site reliability engineers, and solutions engineers who operate production Claude applications, tool-using agents and coding-agent fleets at scale.",
+    "blueprint": "CCDV-P.md",
     "domains": [
       {
-        "name": "Agents and Workflows",
-        "short": "Agents & Workflows",
-        "weight": 14.7,
+        "name": "Advanced Agent Architecture and Orchestration",
+        "short": "Advanced Agent Arch.",
+        "weight": 17,
         "tasks": [
           {
-            "name": "Agent Architecture",
-            "weight": 4.5,
-            "desc": "Principles, patterns, and tradeoffs of agent and workflow architecture, including the decision criteria for using a workflow versus an agent, the structure of manager/supervisor hierarchies, and the role of subagents in improving task execution."
+            "name": "Multi-Agent Orchestration",
+            "desc": "Evaluating orchestration patterns for production multi-agent designs and inter-agent failures, including supervisor/worker hierarchies, parallel subagent dispatch, delegation and context-isolation boundaries, inter-agent communication, and human-in-the-loop and approval flows."
           },
           {
-            "name": "Agent Construction with Claude",
-            "weight": 5.3,
-            "desc": "Methods, tools, and platforms for constructing Claude agents, including the Claude Agent SDK, custom agent loops and harnesses, managed agent deployment models (self-hosted vs. Anthropic-hosted), and hooks for deterministic actions."
+            "name": "Durable Execution and State Management",
+            "desc": "Applying session persistence, checkpointing, resumability, and memory architecture patterns to long- running agents that must survive interruption, restart, and model version change."
           },
           {
-            "name": "Agent Patterns and Frameworks",
-            "weight": 4.9,
-            "desc": "Common agent design patterns (tool-use loops, sub-agents, memory, context-window management) and agentic abstraction frameworks (e.g., Strands, LangGraph, PydanticAI) for building agents and workflows for multi-step tasks."
+            "name": "Architecture Selection at Scale",
+            "desc": "Evaluating production cost, reliability, and quality data to decide whether to evolve a running system between workflow and agentic patterns, and selecting the agent harness, framework, and reusable- pattern standards a team should adopt."
+          },
+          {
+            "name": "Context and Memory Architecture",
+            "desc": "Evaluating context-policy options for long-running agents approaching context limits or cost ceilings, including context compaction and editing, persistent memory, cache-safe instruction changes mid- conversation, and tool-use techniques that keep large tool catalogs out of the context window."
           }
         ]
       },
       {
-        "name": "Applications and Integration",
-        "short": "Apps & Integration",
-        "weight": 33.1,
+        "name": "Production Integration, Reliability, and Knowledge Grounding",
+        "short": "Prod. Integration & RAG",
+        "weight": 20,
         "tasks": [
           {
-            "name": "Understanding Requirements",
-            "weight": 3.4,
-            "desc": "Functional and infrastructure requirements based on business requirements and solution architecture."
+            "name": "Reliability Engineering for Claude Services",
+            "desc": "Evaluating and applying resilience patterns for production Claude integrations, including retry and backoff design, circuit breakers, graceful degradation, and cross-model, cross-region, and cross- platform fallbacks that distinguish rate limits from safety refusals from context-window stops while respecting per-platform feature parity."
           },
           {
-            "name": "Systems Life Cycle",
-            "weight": 2.8,
-            "desc": "Systems life cycle management concepts and frameworks used to develop, implement, operate, and maintain IT systems."
+            "name": "Scale and Throughput Management",
+            "desc": "Analyzing rate-limit strategy, queueing and backpressure, batch pipeline design, multi-tenant quota and isolation, and capacity planning for high-volume Claude workloads, and identifying whether rate limits, token throughput, or batch economics is the binding constraint."
           },
           {
-            "name": "Claude API Mechanics",
-            "weight": 6.8,
-            "desc": "Claude API behavior and mechanics, including messages, tools, streaming, vision, thinking, caching, invoking Claude through third-party vendors, Messages API data access patterns, batch API use, and tradeoffs between realtime and batch API selection."
+            "name": "Production MCP and Change Management",
+            "desc": "Applying production MCP operation and change-management practice to MCP server deployments, model version migrations, and prompt updates, including remote MCP deployment and authentication, tool and schema versioning, migration testing against breaking behavior changes, platform-specific configuration parity and gateway/routing architectures, prompt versioning, and progressive rollout with rollback."
           },
           {
-            "name": "Software Engineering Foundations",
-            "weight": 7.4,
-            "desc": "Core software engineering principles and practices, including REST APIs, JSON, asynchronous programming, version control, SDLC integration, code review, and small- and large-scale refactoring."
-          },
-          {
-            "name": "Claude Application Design",
-            "weight": 8.6,
-            "desc": "Design considerations for building Claude applications, including how Claude interprets instructions across interfaces (Claude Code, Desktop, claude.ai, API, SDKs), content boundaries, schema design, session hygiene, and plugin management."
-          },
-          {
-            "name": "Configuration Management",
-            "weight": 4.1,
-            "desc": "Configuration management for Claude system components, including CLAUDE.md files, settings.json, model version pinning, prompt versioning, and plugin dependencies."
+            "name": "Retrieval and Knowledge Grounding at Scale",
+            "desc": "Evaluating retrieval architecture for knowledge-grounded production applications, including agentic search versus RAG tradeoffs, chunking and embedding strategy, hybrid search, and reranking, and designing grounding practices such as source citation, uncertainty declaration, and confidence signals, and diagnosing retrieval-quality failures by stage."
           }
         ]
       },
       {
-        "name": "Claude Code",
-        "short": "Claude Code",
-        "weight": 3.1,
-        "tasks": [
-          {
-            "name": "Claude Code Operation",
-            "weight": 3.1,
-            "desc": "Claude Code core components (Rules, Skills, Commands, Agents, Agent Memory), features (session management, built-in and custom slash commands, headless mode, streaming mode, auto-mode), the CLAUDE.md hierarchy, repository initialization, and settings.json configuration."
-          }
-        ]
-      },
-      {
-        "name": "Eval, Testing, and Debugging",
-        "short": "Eval, Test & Debug",
-        "weight": 2.6,
-        "tasks": [
-          {
-            "name": "Debugging and Error Handling",
-            "weight": 2.6,
-            "desc": "Debugging and error handling techniques for Claude applications, including error type identification, recovery strategy selection, trace analysis to identify failure modes, and problem origin isolation between the integration layer and model output."
-          }
-        ]
-      },
-      {
-        "name": "Model Selection and Optimization",
-        "short": "Model Selection & Cost",
-        "weight": 16.8,
-        "tasks": [
-          {
-            "name": "LLM Fundamentals",
-            "weight": 5.2,
-            "desc": "Basic understanding of LLMs (tokens, context windows, sampling, non-determinism, next-token generation), model options (fast mode, extended thinking, adaptive thinking, effort levels), and fundamental prompting techniques (zero-shot, single-shot, multi-shot)."
-          },
-          {
-            "name": "Technical Fundamentals",
-            "weight": 6.1,
-            "desc": "Foundational technical concepts supporting AI application development, including basic engineering practices (integrating with SDKs that wrap REST APIs, websockets)."
-          },
-          {
-            "name": "Model Selection and Tradeoffs",
-            "weight": 2.7,
-            "desc": "Claude model capabilities (Opus vs. Sonnet vs. Haiku use cases, adaptive thinking support), tradeoffs across quality/latency/cost parameters, and breaking behavior changes across model releases when selecting models for tasks."
-          },
-          {
-            "name": "Cost and Token Management",
-            "weight": 2.8,
-            "desc": "Token budgeting and cost management techniques for Claude applications, including token usage tracking, cost modeling, and caching techniques (prompt caching, cache check-pointing) for cost optimization."
-          }
-        ]
-      },
-      {
-        "name": "Prompt and Context Engineering",
-        "short": "Prompt & Context Eng.",
-        "weight": 11,
-        "tasks": [
-          {
-            "name": "Context Engineering",
-            "weight": 3.8,
-            "desc": "Context and memory management techniques for Claude applications, including context window management, prevention of context drift and bloat (tool output pruning, compaction), and context isolation through subagents or multi-step agentic workflows."
-          },
-          {
-            "name": "Prompt Engineering",
-            "weight": 4.6,
-            "desc": "Prompt engineering principles and methods (instruction clarity, few-shot examples, system versus user placement, output constraints, prompt and instruction placement across components, iterative refinement, prompt adjustment, input sanitization) when writing and iterating on prompts for Claude."
-          },
-          {
-            "name": "Output Handling",
-            "weight": 2.6,
-            "desc": "Established patterns and techniques for producing, validating, and consuming Claude output, including structured output patterns, response validation, defensive parsing, and skepticism toward confident output."
-          }
-        ]
-      },
-      {
-        "name": "Security and Safety",
-        "short": "Security & Safety",
-        "weight": 8.1,
-        "tasks": [
-          {
-            "name": "AI Application Security",
-            "weight": 3.2,
-            "desc": "Data privacy and security best practices, including prompt injection awareness and mitigation, jailbreak defense, untrusted input handling, data leakage prevention, PII handling, and ensuring authentication, authorization, confidentiality, privacy, and integrity."
-          },
-          {
-            "name": "Guardrails and Safe Deployment",
-            "weight": 2.3,
-            "desc": "Safe and responsible deployment practices (content policy, guardrail layering) and secure-by-design principles (privacy, identity and access management, least privilege)."
-          },
-          {
-            "name": "Claude Hooks",
-            "weight": 1,
-            "desc": "Leveraging hooks for guardrails and safety controls to prevent destructive actions within Claude applications."
-          },
-          {
-            "name": "Identity, Secrets, and Key Management",
-            "weight": 1.6,
-            "desc": "Managing secrets, credentials, and API keys across Claude development and production environments, including identity validation and authentication, access approval and level verification, and authorized access monitoring."
-          }
-        ]
-      },
-      {
-        "name": "Tools and MCPs",
-        "short": "Tools & MCPs",
-        "weight": 10.6,
-        "tasks": [
-          {
-            "name": "Tool Implementation",
-            "weight": 4.4,
-            "desc": "Tool implementation practices for Claude applications, including tool use and function calling, configuration for external system interaction, tool description writing, error handling, tool usage patterns (agentic harness dispatch, client-side vs. server-side tools, approval patterns), and tool set construction best practices."
-          },
-          {
-            "name": "MCP Server Development",
-            "weight": 2.1,
-            "desc": "MCP server development practices, including server authoring, deployment, integration with Claude applications, MCP resources, tools, and prompts, and communication patterns (stdio, sockets, client vs. server)."
-          },
-          {
-            "name": "Agentic Customization",
-            "weight": 4.1,
-            "desc": "Tradeoffs among built-in Tools, custom Tools, Skills, and MCPs for selecting and applying the appropriate approach for a given use case."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "CCAO-F",
-    "name": "Associate – Foundations",
-    "items": 60,
-    "minutes": 120,
-    "fee": 99,
-    "guideUrl": "https://everpath-course-content.s3-accelerate.amazonaws.com/instructor%2F6nizmqk8tpzpfjvt6qmmav7rh%2Fpublic%2F1783542847%2FClaude+Certified+Associate+%E2%80%93+Foundations+Exam+Guide.pdf",
-    "blueprint": "CCAO-F.md",
-    "audience": "Professionals who use Claude as a productivity tool and build Claude Projects in their day-to-day roles; not developers.",
-    "domains": [
-      {
-        "name": "Prompting and Task Execution",
-        "short": "Prompting & Tasks",
-        "weight": 14,
-        "tasks": [
-          {
-            "name": "Create effective prompts for business and technical tasks"
-          },
-          {
-            "name": "Apply task decomposition techniques to structure complex requests"
-          },
-          {
-            "name": "Iterate prompts to improve output quality"
-          },
-          {
-            "name": "Adapt prompting strategies based on task type (analysis, research, drafting, brainstorming)"
-          }
-        ]
-      },
-      {
-        "name": "Output Evaluation and Validation",
-        "short": "Output Evaluation",
-        "weight": 21,
-        "tasks": [
-          {
-            "name": "Evaluate Claude-generated outputs for accuracy and completeness"
-          },
-          {
-            "name": "Identify hallucinations, inconsistencies, and biases in responses"
-          },
-          {
-            "name": "Apply fact-checking and validation techniques"
-          },
-          {
-            "name": "Determine when human review or additional verification is required"
-          },
-          {
-            "name": "Edit, adapt, refine, and compare outputs for the intended audience"
-          },
-          {
-            "name": "Organize and curate information and select appropriate output formats (artifacts, inline, structured data)"
-          }
-        ]
-      },
-      {
-        "name": "Product and Model Selection",
-        "short": "Product & Model Choice",
+        "name": "Observability and Production Monitoring",
+        "short": "Observability & Monitoring",
         "weight": 12,
         "tasks": [
           {
-            "name": "Select appropriate Claude product features (Projects, research mode, chat, artifacts)"
+            "name": "Telemetry and Instrumentation",
+            "desc": "Applying instrumentation practice to production Claude systems under debuggability and privacy requirements, including distributed traces for agent loops and tool calls, token and cost metrics, cache-performance diagnostics, grounding and reasoning traceability, structured log events, and content-capture configuration under privacy constraints such as zero-data-retention."
           },
           {
-            "name": "Differentiate between Claude model types (Haiku, Sonnet, Opus)"
+            "name": "Production Monitoring and Alerting",
+            "desc": "Analyzing production signals from LLM-backed services to define service level indicators (SLIs) and SLOs, design alerting and dashboards (including token and cost telemetry), and detect quality drift, behavioral regressions, and anomalous usage, including drift after model updates."
           },
           {
-            "name": "Align model selection with task requirements (cost, speed, quality)"
-          },
-          {
-            "name": "Understand and manage context limitations and memory considerations (when to restart, summarize, or persist)"
+            "name": "Trace Analysis at Scale",
+            "desc": "Analyzing high-volume trace data using sampling strategies, aggregation, and failure-cohort analysis to surface and quantify systemic issues that are not visible in individual traces."
           }
         ]
       },
       {
-        "name": "Workflow Integration and Solution Design",
-        "short": "Workflow & Solution Design",
-        "weight": 16,
-        "tasks": [
-          {
-            "name": "Apply Claude to analyze requirements and use cases"
-          },
-          {
-            "name": "Leverage Claude for research, planning, and process optimization"
-          },
-          {
-            "name": "Use Claude to support solution design, development, and iteration"
-          },
-          {
-            "name": "Integrate Claude into existing workflows to augment or redesign them"
-          },
-          {
-            "name": "Communicate Claude's value and limitations to stakeholders"
-          }
-        ]
-      },
-      {
-        "name": "Configuration and Knowledge Management",
-        "short": "Config & Knowledge",
-        "weight": 12,
-        "tasks": [
-          {
-            "name": "Configure Claude Projects with instructions and knowledge sources"
-          },
-          {
-            "name": "Manage uploaded knowledge and connectors (e.g., Google Drive, Gmail)"
-          },
-          {
-            "name": "Create effective system-level instructions"
-          },
-          {
-            "name": "Inform, maintain, and update Claude configurations, knowledge sources, and instructions"
-          }
-        ]
-      },
-      {
-        "name": "Governance, Risk, and Responsible Use",
-        "short": "Governance & Risk",
-        "weight": 15,
-        "tasks": [
-          {
-            "name": "Identify appropriate and inappropriate use cases"
-          },
-          {
-            "name": "Apply data sensitivity, regulatory, and privacy considerations"
-          },
-          {
-            "name": "Follow organizational AI policies and governance standards"
-          },
-          {
-            "name": "Understand the ethical implications of AI usage"
-          }
-        ]
-      },
-      {
-        "name": "Troubleshooting and Optimization",
-        "short": "Troubleshooting",
+        "name": "Advanced Debugging and Incident Response",
+        "short": "Debugging & Incidents",
         "weight": 10,
         "tasks": [
           {
-            "name": "Identify, diagnose, and resolve issues with underperforming prompts or poor outputs"
+            "name": "Complex Failure Diagnosis",
+            "desc": "Analyzing evidence from complex production failures, including multi-turn, multi-agent, and non- deterministic failures, to isolate the problem origin among model output, agent harness, tools, and data, including model refusals as a failure class and retrieval-grounding failures."
           },
           {
-            "name": "Adjust approach based on feedback and results"
+            "name": "Incident Response and Learning Loops",
+            "desc": "Evaluating incident-response options during an LLM-system outage or quality regression, including triage, mitigation, rollback, and communication, and converting the incident into regression evaluations, monitoring coverage, and postmortem findings."
+          }
+        ]
+      },
+      {
+        "name": "Evaluation Engineering and Quality Assurance",
+        "short": "Evaluation Engineering",
+        "weight": 12,
+        "tasks": [
+          {
+            "name": "Evaluation System Design",
+            "desc": "Evaluating and designing offline evaluation systems for Claude applications, including golden sets, regression suites, behavioral checks, CI/CD evaluation gates, retrieval precision and groundedness metrics, and release criteria for prompt, model, and agent changes, and maintaining suite validity over time against contamination, saturation, and coverage gaps."
           },
           {
-            "name": "Optimize workflows for efficiency and effectiveness"
+            "name": "LLM-as-Judge Engineering",
+            "desc": "Analyzing LLM-as-judge evaluator quality against human-labeled data, including calibration, rubric design, bias and position effects, inter-rater reliability, and judge drift across model versions."
+          },
+          {
+            "name": "Online Quality Measurement",
+            "desc": "Analyzing quality on live production traffic using online evaluation techniques, including live-traffic sampling, A/B testing, feedback loops, and metric selection matched to task type (extraction, generation, agentic, retrieval-grounded)."
+          }
+        ]
+      },
+      {
+        "name": "Cost and Latency Optimization at Scale",
+        "short": "Cost & Latency at Scale",
+        "weight": 8,
+        "tasks": [
+          {
+            "name": "Cost Architecture at Scale",
+            "desc": "Evaluating fleet-level optimization strategies using usage and cost data, including cost modeling and forecasting, model routing and cascades across the Claude model family, caching strategy and cache diagnostics, batch-versus-realtime economics, and per-tenant budget enforcement."
+          },
+          {
+            "name": "Latency Engineering",
+            "desc": "Analyzing the latency profile of a Claude application against a latency target, distinguishing time-to- first-token from total latency, and applying streaming, parallel tool execution, cache checkpointing, and effort-level tuning."
+          }
+        ]
+      },
+      {
+        "name": "Runtime Guardrails and Production Security",
+        "short": "Guardrails & Security",
+        "weight": 11,
+        "tasks": [
+          {
+            "name": "Runtime Guardrail Systems",
+            "desc": "Evaluating layered guardrail architectures against a production agent’s risk profile, including input/output filtering, PII redactors, hook-based policy enforcement, destructive-action prevention, sandboxing that grants tool and web access without exposing production systems, approval gates, refusal handling and safety fallbacks, deterministic enforcement for irreversible actions, and false- positive/false-negative tuning."
+          },
+          {
+            "name": "Threat Defense and Adversarial Testing for Agentic Systems",
+            "desc": "Analyzing the attack surface of tool-using agents that process untrusted content, including prompt injection, tool and memory poisoning, data exfiltration paths, unsafe-autonomy conditions, and the high-risk combination of private data access, untrusted input, and external communication, and applying defense-in-depth mitigations, red-team exercise design, and secure MCP configuration, drawing on the OWASP Top 10 for LLM Applications and the NIST AI Risk Management Framework and its Generative AI Profile."
+          },
+          {
+            "name": "Identity, Secrets, and Audit at Scale",
+            "desc": "Applying enterprise identity and secrets practice to production Claude deployments, including agent identity, workload identity federation replacing static API keys, credential and secrets management, least-privilege tool permissioning, and audit logging of security-relevant agent actions."
+          }
+        ]
+      },
+      {
+        "name": "Agent Fleet Operations for Software Delivery",
+        "short": "Agent Fleet Operations",
+        "weight": 10,
+        "tasks": [
+          {
+            "name": "Parallel Agent Orchestration for Engineering Work",
+            "desc": "Evaluating parallel fan-out patterns for large engineering tasks, including parallel agents on isolated worktrees, task decomposition, and merge and conflict strategy, and diagnosing fleet-level failure modes from fleet telemetry."
+          },
+          {
+            "name": "Verification and AI Code Review Operations",
+            "desc": "Analyzing verification operations in delivery pipelines where generation outpaces review, including AI code review introduced in shadow mode, calibration against human review before merge gating, and human oversight design."
+          },
+          {
+            "name": "Unattended and Event-Driven Agent Operations",
+            "desc": "Applying unattended-operation patterns to goal- or schedule-driven engineering tasks, including agents running toward goals, on schedules, or as event-driven responders such as CI/CD incident first response, with checkpointing, notification, and escalation design."
+          },
+          {
+            "name": "Organization-Wide Coding Agent Configuration",
+            "desc": "Applying enterprise configuration for organizations adopting coding agents, including managed settings and policies, MCP allowlists, telemetry, gateway routing, and governance with a quality and safety bar for sharing prompts, Skills, and MCP servers across teams."
           }
         ]
       }
@@ -529,173 +742,222 @@
   {
     "id": "CCAR-P",
     "name": "Architect – Professional",
-    "items": 63,
+    "tier": 5,
+    "level": "Professional",
+    "toughness": "Tier 5 · Toughest (Enterprise)",
+    "version": "1.1",
+    "effective": "December 7, 2026",
+    "items": 70,
+    "scoredItems": 60,
     "minutes": 120,
     "fee": 175,
-    "guideUrl": "https://everpath-course-content.s3-accelerate.amazonaws.com/instructor%2F6nizmqk8tpzpfjvt6qmmav7rh%2Fpublic%2F1783542810%2FClaude+Certified+Architect+%E2%80%93+Professional+Exam+Guide.pdf",
+    "format": "Scenario-based multiple-choice items; each item states how many responses to select",
+    "guideUrl": "https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946420/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf",
+    "audience": "Mid- to senior-level solution architects, AI/ML engineers, technical leads and senior software engineers (3+ years in systems/platform architecture, 6+ months with Claude in production) who own the full lifecycle of production Claude solutions.",
     "blueprint": "CCAR-P.md",
-    "audience": "Mid- to senior-level technical professionals who design, build and deliver production-grade AI solutions with Claude.",
     "domains": [
       {
-        "name": "Solution Design & Architecture",
+        "name": "Solution Design and Architecture",
         "short": "Solution Design",
-        "weight": 17,
+        "weight": 18,
         "tasks": [
           {
-            "name": "Translate business problems into Claude-based AI solutions"
+            "name": "Task Delegation Between Claude and Humans",
+            "desc": "Determining which components of a described business process should be delegated to Claude, retained by humans, or handled collaboratively, and justifying each assignment against reversibility, stakes, and accountability."
           },
           {
-            "name": "Design end-to-end architectures (input → processing → output → feedback loops)"
+            "name": "End-to-End Architecture Evaluation",
+            "desc": "Evaluating whether a proposed end-to-end architecture (input, processing, output, feedback) satisfies stated scalability, maintainability, and access-control requirements, and identifying the component that fails first under a specified load or trust condition."
           },
           {
-            "name": "Select appropriate architectural patterns (workflow, agentic, augmented LLM)"
+            "name": "Architectural Pattern Selection",
+            "desc": "Selecting among workflow, agentic, augmented-LLM, and Skills-based architectural patterns for a use case with stated reuse, governance, and risk-profile constraints, and justifying the delegation boundary the selected pattern establishes."
           },
           {
-            "name": "Design multi-agent systems and orchestration strategies"
+            "name": "Orchestrator and Subagent Decomposition",
+            "desc": "Evaluating a proposed orchestrator/subagent decomposition for a multi-step workload against stated observability and error-recovery requirements, and identifying where task boundaries, control flow, or result synthesis will fail."
           },
           {
-            "name": "Apply decomposition techniques for complex problem solving"
+            "name": "Value-Based Architectural Decisions",
+            "desc": "Selecting the architectural option that maximizes measurable business outcome under a stated cost or SLA ceiling, weighing competing feature proposals against stated business value pillars such as efficiency, transformation, productivity, solution cost, and performance SLAs."
           },
           {
-            "name": "Align solutions to business value pillars (efficiency, transformation, productivity, cost, performance SLAs)"
+            "name": "Deployment Surface and Agent Runtime Selection",
+            "desc": "Selecting a deployment surface (Anthropic API, Amazon Bedrock, Google Vertex AI, Microsoft Foundry) and an agent runtime (Messages API loop, self-hosted Agent SDK or headless Claude Code, Claude Managed Agents) under data residency, compliance, model-availability, and operational-ownership constraints, and justifying the trade-offs the selection imposes on latency, feature availability, hosting, session state, sandboxing, and data custody."
           }
         ]
       },
       {
-        "name": "Claude Models, Prompting & Context Engineering",
+        "name": "Claude Models, Prompting, and Context Engineering",
         "short": "Models, Prompts & Context",
         "weight": 13,
         "tasks": [
           {
-            "name": "Select appropriate Claude models based on trade-offs"
+            "name": "Model Tier Selection",
+            "desc": "Selecting the Claude model tier that satisfies all binding latency, cost, and quality constraints for a stated workload profile, and identifying why each rejected alternative fails."
           },
           {
-            "name": "Design system prompts, templates, and guardrails"
+            "name": "System Prompt Diagnosis and Revision",
+            "desc": "Diagnosing the underspecification in a system prompt that produces degraded or inconsistent output, and selecting the revision that constrains scope, format, and behavior without over- constraining legitimate variation."
           },
           {
-            "name": "Apply prompt engineering techniques (zero-shot, few-shot, chain-of-thought)"
+            "name": "Prompting Technique Selection",
+            "desc": "Applying the prompting technique (zero-shot, few-shot, prompted reasoning versus native thinking, structured output) that addresses an observed failure pattern for a task of stated complexity without unnecessary token cost."
           },
           {
-            "name": "Optimize context windows and manage token usage"
+            "name": "Context Composition and Token Economics",
+            "desc": "Analyzing context composition and caching behavior against a token budget and a defined call volume to determine where token consumption can be reduced without loss of task-relevant information."
           },
           {
-            "name": "Implement prompt reuse strategies (caching, modular prompts, Skills)"
+            "name": "Cache Breakpoints and Reusable Packaging",
+            "desc": "Applying cache breakpoints and modular or Skill-based packaging to a repeated prompt sequence so that stable content precedes dynamic content and reuse is maximized across the stated call pattern."
+          },
+          {
+            "name": "Reasoning Effort and Context Lifecycle",
+            "desc": "Allocating reasoning effort and selecting a context lifecycle strategy (context editing, memory tool, compaction) that sustains task performance across the stated session length for a long-running agent workload with stated latency and accuracy requirements."
           }
         ]
       },
       {
         "name": "Integration",
         "short": "Integration",
-        "weight": 19,
+        "weight": 21,
         "tasks": [
           {
-            "name": "Evaluate tool/agent configuration for capability bloat"
+            "name": "Least-Privilege Tool Configuration",
+            "desc": "Evaluating an agent or subagent tool configuration against least-privilege and minimal-footprint principles, and determining which tool connections to remove, scope down, or replace with a context-efficient access pattern."
           },
           {
-            "name": "Analyze authentication and authorization requirements to identify security gaps"
+            "name": "Authentication and Authorization Posture",
+            "desc": "Analyzing the authentication and authorization posture of an integration design to identify credential exposure and privilege escalation risks, and specifying the mitigation for each."
           },
           {
-            "name": "Evaluate accuracy-latency trade-offs and justify configuration decisions"
+            "name": "Relieving the Binding Performance Constraint",
+            "desc": "Evaluating candidate configuration changes (retrieval depth, model tier, caching, call pattern) for a system whose dominant constraint is accuracy or latency, and selecting the change that relieves the binding constraint at least cost to the other."
           },
           {
-            "name": "Analyze observability challenges and select monitoring strategies at scale"
+            "name": "Instrumentation and Monitoring Gaps",
+            "desc": "Analyzing the instrumentation gap in a scaled agentic architecture where a described failure went undetected, and selecting the monitoring strategy that would have surfaced it."
           },
           {
-            "name": "Design a RAG pipeline with appropriate chunking and indexing strategies"
+            "name": "Retrieval Architecture Selection",
+            "desc": "Selecting among retrieval architectures (pre-built RAG pipeline, agentic search with tools, full-corpus context) based on corpus characteristics, query pattern, and latency and cost limits, and, when indexing is chosen, specifying the contextual-retrieval and fallback configuration that maximizes retrieval quality within those limits."
           },
           {
-            "name": "Apply retrieval strategies matched to data shape and query pattern"
+            "name": "Connection Mechanism Selection",
+            "desc": "Evaluating MCP, direct API/CLI, and agent-to-agent handoff against scenario constraints on latency, security, and statefulness, and selecting the connection mechanism the constraints favor."
           },
           {
-            "name": "Evaluate connection protocols and select the appropriate integration mechanism (MCP, API/CLI, agent-to-agent)"
+            "name": "Progressive Discovery vs. Monolithic Context Loading",
+            "desc": "Evaluating progressive discovery against loading everything into context up front for a task with stated context demands and latency tolerance, and selecting the strategy whose context economics fit the workload."
           },
           {
-            "name": "Evaluate progressive discovery vs. monolithic context strategy"
+            "name": "Production Reliability Controls",
+            "desc": "Analyzing the failure pattern in error traces or throughput data from a production integration, and specifying the reliability control (rate-limit handling, retry and backoff, idempotency for side-effecting tools, or fallback routing) that addresses it without introducing duplicate effects."
           }
         ]
       },
       {
-        "name": "Evaluation, Testing & Optimization",
+        "name": "Evaluation, Testing, and Optimization",
         "short": "Eval & Optimization",
+        "weight": 17,
+        "tasks": [
+          {
+            "name": "Evaluation Coverage Gaps",
+            "desc": "Analyzing an existing evaluation suite after a failure reached production to determine which metric dimension (accuracy, groundedness, latency, cost, safety, security) or grading target was missing, and specifying the metric that would have detected the failure pre-release."
+          },
+          {
+            "name": "Deriving Evaluations from Business Processes",
+            "desc": "Determining which portion of a business process constitutes a valid evaluation for a decision it must support (model change, prompt change, release gate), deriving the success criterion from the business outcome, and selecting the test-methodology mix that covers the deployed distribution."
+          },
+          {
+            "name": "LLM-as-Judge Design and Bias",
+            "desc": "Evaluating the design of an LLM-as-judge or rubric-based evaluation whose results are inconsistent with human review, and selecting the correction that addresses the responsible bias (position, verbosity, self-preference, judge drift)."
+          },
+          {
+            "name": "Experimental Design for Configuration Comparison",
+            "desc": "Applying an experimental design that, within a stated sample and cost budget, yields an interpretable comparison of two candidate prompt or model configurations, including the number of trials per case needed to separate the configuration effect from run-to-run variance."
+          },
+          {
+            "name": "Root-Cause Isolation from Logs and Traces",
+            "desc": "Isolating the root cause of a failing Claude system from its logs or traces among prompt failure, retrieval failure, hallucination, tool or subagent error, and model mismatch, and specifying the corrective action."
+          },
+          {
+            "name": "Cost and Latency Optimization",
+            "desc": "Analyzing cost and latency telemetry, including cache hit rates, to determine where spend or latency is concentrated, and specifying the optimization that reduces it without violating the stated quality floor."
+          },
+          {
+            "name": "Model Version Migration",
+            "desc": "Evaluating migration readiness from a model deprecation timeline and regression results for a candidate version, and selecting the response (pin, re-tune prompts, re-baseline evaluations, or defer) that manages behavioral drift within the timeline."
+          }
+        ]
+      },
+      {
+        "name": "Governance, Safety, and Risk Management",
+        "short": "Governance & Safety",
         "weight": 16,
         "tasks": [
           {
-            "name": "Define evaluation metrics (accuracy, latency, cost, safety, security)"
+            "name": "Guardrail Placement",
+            "desc": "Analyzing guardrail placement in a system design against a described misuse path, and selecting the control that closes the path without degrading a stated legitimate use case."
           },
           {
-            "name": "Design evaluation datasets and test frameworks using mixed methodologies"
+            "name": "Prompt Injection Surface and Controls",
+            "desc": "Analyzing the injection surface of an architecture whose model context includes retrieved documents, tool results, MCP server responses, or third-party Skills, and specifying the controls that prevent untrusted content from being treated as instruction."
           },
           {
-            "name": "Conduct A/B testing and iterative improvements"
+            "name": "Risk Assessment and Ranking",
+            "desc": "Analyzing a proposed deployment for risk categories (attack surface, failure modes, token and quota exhaustion, dependency and supply-chain risk) and ranking them by exposure."
           },
           {
-            "name": "Diagnose system issues (prompt failure, hallucinations, model mismatch)"
+            "name": "Human-in-the-Loop Checkpoints",
+            "desc": "Analyzing where human-in-the-loop checkpoints must sit in an agentic workflow containing irreversible or high-stakes actions, and specifying gates that pause execution without stalling acceptable-risk paths."
           },
           {
-            "name": "Optimize token usage, latency, and cost-performance trade-offs"
+            "name": "Architectural Controls for Compliance Obligations",
+            "desc": "Evaluating candidate architectural controls (data residency and deployment surface, retention and zero-data-retention configuration, PII detection and redaction, audit logging, tenant isolation) against a stated compliance obligation, and selecting the control set that evidences the obligation."
           },
           {
-            "name": "Monitor system performance using logging and observability tools"
+            "name": "Bias Source Identification and Mitigation",
+            "desc": "Evaluating the evidence for bias when outputs or a dataset show disparate results across groups, and selecting the mitigation appropriate to its source, distinguishing data bias from prompt-framing and evaluation-design bias."
           }
         ]
       },
       {
-        "name": "Governance, Safety & Risk Management",
-        "short": "Governance & Safety",
-        "weight": 14,
-        "tasks": [
-          {
-            "name": "Implement guardrails and safety controls"
-          },
-          {
-            "name": "Identify risks, limitations, and failure modes of LLM systems"
-          },
-          {
-            "name": "Apply human-in-the-loop validation strategies"
-          },
-          {
-            "name": "Ensure compliance with regulations (e.g., GDPR, HIPAA, FedRAMP)"
-          },
-          {
-            "name": "Address ethical AI considerations (bias, fairness, transparency)"
-          }
-        ]
-      },
-      {
-        "name": "Stakeholder Communication & Lifecycle Management",
+        "name": "Stakeholder Communication and Lifecycle Management",
         "short": "Stakeholders & Lifecycle",
-        "weight": 14,
-        "tasks": [
-          {
-            "name": "Conduct structured discovery and requirement gathering"
-          },
-          {
-            "name": "Communicate architectural decisions and trade-offs"
-          },
-          {
-            "name": "Manage stakeholder feedback loops and expectation alignment (including SLAs)"
-          },
-          {
-            "name": "Document architectures and provide implementation guidance"
-          },
-          {
-            "name": "Support lifecycle phases (discovery, design, handoff, monitoring, iteration)"
-          }
-        ]
-      },
-      {
-        "name": "Developer Productivity & Operational Enablement",
-        "short": "Dev Productivity & Ops",
         "weight": 7,
         "tasks": [
           {
-            "name": "Configure Claude tools and environments for teams (e.g., Claude Code)"
+            "name": "Unsupportable Commitments in Requirements and SLAs",
+            "desc": "Identifying a commitment in discovery notes or a draft SLA that the proposed Claude architecture cannot meet, and specifying the requirement clarification or architectural change that resolves it."
           },
           {
-            "name": "Improve developer workflows using AI-assisted tooling"
+            "name": "Architecture Decision Records",
+            "desc": "Evaluating a draft architecture decision record against a stakeholder constraint it fails to address, and selecting the revision that makes the trade-off and its residual risk explicit without overstating certainty about model behavior."
           },
           {
-            "name": "Support debugging and operational issue resolution"
+            "name": "Operational Handoff Completeness",
+            "desc": "Identifying the missing assumption, dependency, or runbook element in a handoff package that would block the team receiving a Claude system entering operation, and specifying the documentation that closes the gap."
+          }
+        ]
+      },
+      {
+        "name": "Developer Productivity and Operational Enablement",
+        "short": "Dev Productivity & Ops",
+        "weight": 8,
+        "tasks": [
+          {
+            "name": "Packaging and Distributing Claude Code Workflows",
+            "desc": "Evaluating how to package and distribute a Claude Code workflow proven on one team across an organization, including plugin contents (skills, hooks, subagents, commands, MCP configuration), marketplace, and managed settings, and deciding which controls are enforced centrally versus left to teams so the workflow stays safe when it runs unattended."
+          },
+          {
+            "name": "Agent SDK and Claude Code Configuration",
+            "desc": "Configuring the Claude Agent SDK or Claude Code (permission modes such as default, acceptEdits, plan, auto, dontAsk, and bypassPermissions; hooks; subagent definitions; headless or CI operation) to support a team workflow within stated safety and automation guardrails."
+          },
+          {
+            "name": "Accountability for AI-Generated Code",
+            "desc": "Analyzing the review and accountability process of a team adopting AI-assisted development, and identifying the control that preserves human ownership of AI-generated code."
           }
         ]
       }

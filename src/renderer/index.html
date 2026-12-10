@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="app-booting">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,24 +11,77 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <img class="logo" src="../assets/icon.svg" alt="" width="22" height="22" />
-      <span>Claude Cert Coach Pro</span>
+      <span class="logo-wrap"><img class="logo" src="../assets/icon.svg" alt="" width="22" height="22" /></span>
+      <span class="brand-name">Claude Cert Coach</span>
+      <span class="pro-tag">Pro</span>
       <span id="appVer" class="ver" title="App version"></span>
     </div>
-    <span id="modelBadge" class="badge" title="Model in use"></span>
+    <div class="top-center">
+      <button id="openSearch" class="top-search" type="button" title="Search lessons, rules, glossary and questions (Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span class="top-search-ph">Search lessons, rules, glossary, questions…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+    </div>
+    <div class="top-actions">
+      <div class="top-exam-wrap" id="topExamWrap">
+        <button id="topExamBtn" class="top-exam-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="topExamMenu" title="Switch active certification">
+          <span id="topExamCode" class="top-exam-code"></span>
+          <span id="topExamLabel" class="top-exam-label"></span>
+          <svg class="top-exam-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div id="topExamMenu" class="top-exam-menu" role="listbox" aria-label="Switch active certification" hidden></div>
+      </div>
+      <div class="top-scale-wrap" id="topScaleWrap">
+        <button id="openScale" class="top-icon-btn top-aa-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="topScaleMenu" title="Text size &amp; font (Ctrl+/Ctrl-)" aria-label="Text size and font">Aa</button>
+        <div id="topScaleMenu" class="top-scale-menu" role="dialog" aria-label="Display scale and font" hidden>
+          <div class="ts-head">
+            <span>Display &amp; text scale</span>
+            <button type="button" class="linkish ts-reset" data-scale-set="1">Reset</button>
+          </div>
+          <div class="ts-stepper">
+            <button type="button" class="secondary ts-step" data-scale-step="-0.05" aria-label="Decrease scale">−</button>
+            <b id="topScaleVal" class="ts-val">100%</b>
+            <button type="button" class="secondary ts-step" data-scale-step="0.05" aria-label="Increase scale">+</button>
+          </div>
+          <div class="ts-presets">
+            <button type="button" class="ts-pill" data-scale-set="0.9">90%</button>
+            <button type="button" class="ts-pill" data-scale-set="1">100%</button>
+            <button type="button" class="ts-pill" data-scale-set="1.1">110%</button>
+            <button type="button" class="ts-pill" data-scale-set="1.2">120%</button>
+            <button type="button" class="ts-pill" data-scale-set="1.3">130%</button>
+          </div>
+          <div class="ts-head ts-subhead"><span>Reading font</span></div>
+          <div class="ts-fonts" role="radiogroup" aria-label="Reading font">
+            <button type="button" class="ts-font" role="radio" data-font-pick="sans"><b>Sans</b><span>Inter · crisp UI</span></button>
+            <button type="button" class="ts-font ts-serif" role="radio" data-font-pick="serif"><b>Serif</b><span>Editorial prose</span></button>
+          </div>
+          <div class="ts-hint muted tiny"><kbd>Ctrl +</kbd> <kbd>Ctrl −</kbd> <kbd>Ctrl 0</kbd> or <kbd>Ctrl</kbd>+scroll</div>
+        </div>
+      </div>
+      <button id="quickThemeBtn" class="top-icon-btn top-theme-btn" type="button" title="Toggle Light / Dark theme" aria-label="Toggle Light or Dark theme">
+        <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+      </button>
+      <button id="openKeys" class="top-icon-btn" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>
+      </button>
+      <span id="modelBadge" class="badge" title="Model in use"></span>
+    </div>
   </header>
 
   <div class="shell">
   <nav id="nav" class="rail" aria-label="App">
-    <button data-go="home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
-    <button data-go="train" title="Train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg><span>Train</span></button>
-    <button data-go="learn" title="Learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11c.6 0 1 .4 1 1v15c0-.6-.4-1-1-1H5.5c-.8 0-1.5-.7-1.5-1.5v-12Z"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13c-.6 0-1 .4-1 1v15c0-.6.4-1 1-1h5.5c.8 0 1.5-.7 1.5-1.5v-12Z"/></svg><span>Learn</span></button>
-    <button data-go="browse" title="Question bank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6"/><path d="M5 12v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/></svg><span>Bank</span></button>
-    <button data-go="chat" id="navSession" title="Current session" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4h13c.8 0 1.5.7 1.5 1.5v9c0 .8-.7 1.5-1.5 1.5H10l-4.5 4v-4h0c-.8 0-1.5-.7-1.5-1.5v-9C4 4.7 4.7 4 5.5 4Z"/><path d="M8 9h8M8 12h5"/></svg><span>Session</span><i class="live-dot"></i></button>
-    <button data-go="exam" id="navExam" title="Exam in progress" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 3.5V5h6V3.5M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg><span>Exam</span><i class="live-dot"></i></button>
-    <button data-go="history" title="Progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6" rx="1"/><rect x="10.5" y="6" width="3" height="11" rx="1"/><rect x="15.5" y="9" width="3" height="8" rx="1"/></svg><span>Progress</span></button>
+    <button data-go="home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+    <button data-go="learn" title="Learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11c.6 0 1 .4 1 1v15c0-.6-.4-1-1-1H5.5c-.8 0-1.5-.7-1.5-1.5v-12Z"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13c-.6 0-1 .4-1 1v15c0-.6.4-1 1-1h5.5c.8 0 1.5-.7 1.5-1.5v-12Z"/></svg><span>Learn</span></button>
+    <button data-go="train" title="Train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg><span>Train</span></button>
+    <button data-go="browse" title="Question bank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6"/><path d="M5 12v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/></svg><span>Bank</span></button>
+    <button data-go="history" title="Progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6" rx="1"/><rect x="10.5" y="6" width="3" height="11" rx="1"/><rect x="15.5" y="9" width="3" height="8" rx="1"/></svg><span>Progress</span></button>
+    <button data-go="chat" id="navSession" title="Current session" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4h13c.8 0 1.5.7 1.5 1.5v9c0 .8-.7 1.5-1.5 1.5H10l-4.5 4v-4h0c-.8 0-1.5-.7-1.5-1.5v-9C4 4.7 4.7 4 5.5 4Z"/><path d="M8 9h8M8 12h5"/></svg><span>Session</span><i class="live-dot"></i></button>
+    <button data-go="exam" id="navExam" title="Exam in progress" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 3.5V5h6V3.5M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg><span>Exam</span><i class="live-dot"></i></button>
     <span class="rail-spacer"></span>
-    <button data-go="settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg><span>Settings</span></button>
+    <button data-go="settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg><span>Settings</span></button>
+    <button id="railToggle" class="rail-toggle" type="button" title="Collapse or expand sidebar" aria-label="Toggle sidebar width"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg><span>Collapse</span></button>
   </nav>
 
   <main>
@@ -54,7 +107,7 @@
             <section class="set-card" id="set-exam">
               <div class="set-card-h">
                 <span class="set-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M7 11.2V16c0 1.4 2.2 3 5 3s5-1.6 5-3v-4.8"/><path d="M21 9v5"/></svg></span>
-                <div><h2>Exam</h2><p class="muted small">Pick the certification you're studying for. Each exam keeps its own domains, questions and progress.</p></div>
+                <div><h2>Exam</h2><p class="muted small">Ordered from easiest (Tier 1 · Associate) to toughest (Tier 5 · Architect Professional). Each exam keeps its own domains, questions and progress.</p></div>
               </div>
               <select id="examSelect" hidden></select>
               <div id="guideList" class="exam-cards"></div>
@@ -63,7 +116,7 @@
 
             <section class="set-card fit-wiz" id="set-fit" hidden>
                 <div class="set-card-h"><span class="set-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/></svg></span>
-                  <div><h2>Which exam?</h2><p class="muted small">Compare the four exams in plain words and get a recommendation.</p></div></div>
+                  <div><h2>Which exam?</h2><p class="muted small">Compare all five exams in plain words and get a recommendation.</p></div></div>
                 <div id="fitCompare"></div>
                 <div id="fitQs"></div>
                 <div id="fitResult" aria-live="polite"></div>
@@ -160,6 +213,36 @@
                 <button type="button" role="radio" data-theme-pick="dark"><span class="th-prev th-dark"><i></i><i></i></span><span>Dark</span></button>
                 <button type="button" role="radio" data-theme-pick="system"><span class="th-prev th-system"><i></i><i></i></span><span>Match system</span></button>
               </div>
+              <div class="set-subsec">
+                <div class="set-sub-h">
+                  <div><b>Display &amp; text scale</b><div class="muted small">Scales text, cards, and spacing together from 85% to 140%.</div></div>
+                  <button type="button" class="linkish" data-scale-set="1">Reset to 100%</button>
+                </div>
+                <div class="set-scale-row">
+                  <div class="ts-stepper set-stepper">
+                    <button type="button" class="secondary ts-step" data-scale-step="-0.05" aria-label="Decrease scale">−</button>
+                    <b id="setScaleVal" class="ts-val">100%</b>
+                    <button type="button" class="secondary ts-step" data-scale-step="0.05" aria-label="Increase scale">+</button>
+                  </div>
+                  <div class="ts-presets set-presets">
+                    <button type="button" class="ts-pill" data-scale-set="0.9">90%</button>
+                    <button type="button" class="ts-pill" data-scale-set="1">100%</button>
+                    <button type="button" class="ts-pill" data-scale-set="1.1">110%</button>
+                    <button type="button" class="ts-pill" data-scale-set="1.2">120%</button>
+                    <button type="button" class="ts-pill" data-scale-set="1.3">130%</button>
+                  </div>
+                </div>
+                <div class="muted tiny">Shortcut: <kbd>Ctrl +</kbd>, <kbd>Ctrl −</kbd>, <kbd>Ctrl 0</kbd>, or <kbd>Ctrl</kbd> + mouse wheel.</div>
+              </div>
+              <div class="set-subsec">
+                <div class="set-sub-h">
+                  <div><b>Reading font</b><div class="muted small">Applies to long-form lessons, scenarios, and exam questions while keeping UI controls crisp.</div></div>
+                </div>
+                <div class="set-font-pick" role="radiogroup" aria-label="Reading font">
+                  <button type="button" class="ts-font" role="radio" data-font-pick="sans"><b>Modern Sans</b><span>Clean technical clarity (Inter)</span></button>
+                  <button type="button" class="ts-font ts-serif" role="radio" data-font-pick="serif"><b>Editorial Serif</b><span>Book-like reading comfort for deep study</span></button>
+                </div>
+              </div>
             </section>
 
             <section class="set-card" id="set-sync" hidden>
@@ -176,6 +259,13 @@
               <div class="set-card-h">
                 <span class="set-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5"/></svg></span>
                 <div><h2>Your data</h2><p class="muted small">Progress is stored on this device, and in your GitHub gist when Sync is on.</p></div>
+              </div>
+              <div class="backup-zone">
+                <div><b>Backup &amp; restore</b><div class="muted small">Export or restore a single portable JSON file with all progress, notes, flashcards, saved questions, and generated banks across all five exams.</div></div>
+                <div class="row wrap">
+                  <button id="exportBackup" class="secondary">Export backup</button>
+                  <button id="importBackup" class="ghost">Import backup</button>
+                </div>
               </div>
               <div class="danger-zone">
                 <div><b>Reset progress</b><div class="muted small">Deletes all session results and the question log, and clears curriculum progress (lessons read, quiz and lab scores, drill cards, lesson notes): readiness, level, weak areas and time stats start over. Your exam date and settings are kept.</div></div>
@@ -223,7 +313,7 @@
             <div class="stat"><span class="stat-ico t-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></span><div class="stat-txt"><b id="statAccuracy">—</b><span class="muted small">accuracy</span></div></div>
             <div class="stat"><span class="stat-ico t-teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg></span><div class="stat-txt"><b id="statSessions">0</b><span class="muted small">sessions finished</span></div></div>
             <div class="stat"><span class="stat-ico t-gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><div class="stat-txt"><b id="statTime">—</b><span class="muted small">time trained</span></div></div>
-            <div class="stat"><span class="stat-ico t-berry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.1 0-2-.4-2.5-1.2M12 6.5V8m0 8v1.5"/></svg></span><div class="stat-txt"><b id="statSpend">—</b><span class="muted small">spent on training</span></div></div>
+            <div class="stat" hidden><span class="stat-ico t-berry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.1 0-2-.4-2.5-1.2M12 6.5V8m0 8v1.5"/></svg></span><div class="stat-txt"><b id="statSpend">—</b><span class="muted small">spent on training</span></div></div>
           </div>
         </div>
 
@@ -265,7 +355,8 @@
             <h2 class="card-h"><span class="h-ico t-purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M16 5v4M4 12h4M12 12h8M10 10v4M4 17h10M18 17h2M16 15v4"/></svg></span>Build your own session</h2>
 
             <div class="choices compact source" data-group="source">
-              <button class="choice sel" data-value="bank"><b>⚡ Question bank</b><span id="sourceBankText">Instant, offline, no API cost</span></button>
+              <button class="choice sel" data-value="curriculum"><b>📚 Curriculum pool</b><span id="sourceCurText">Built-in quizzes &amp; labs · offline</span></button>
+              <button class="choice" data-value="bank"><b>⚡ Custom bank</b><span id="sourceBankText">Generated or imported questions</span></button>
               <button class="choice" data-value="live"><b>✨ Live with Claude</b><span id="sourceLiveText">Fresh questions, uses the API</span></button>
             </div>
 
@@ -440,7 +531,14 @@
         <div id="insights"></div>
         <div id="usageBox"></div>
         <div class="overview prog-sess">
-          <h2 class="card-h"><span class="h-ico t-berry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>Sessions <span class="muted small" id="sessCount"></span></h2>
+          <div class="row between wrap">
+            <h2 class="card-h"><span class="h-ico t-berry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>Sessions <span class="muted small" id="sessCount"></span></h2>
+            <div id="histFilters" class="row wrap">
+              <button class="ghost small-btn on" data-histf="all">All</button>
+              <button class="ghost small-btn" data-histf="exam">Exam simulations</button>
+              <button class="ghost small-btn" data-histf="practice">Drills &amp; quizzes</button>
+            </div>
+          </div>
           <div id="historyList"></div>
         </div>
       </div>
@@ -450,6 +548,62 @@
 
   <script src="../../node_modules/marked/lib/marked.umd.js"></script>
   <script src="../../node_modules/dompurify/dist/purify.js"></script>
+  <div id="cmdModal" class="cmd-modal" hidden role="dialog" aria-modal="true" aria-label="Search curriculum and actions">
+    <div class="cmd-box">
+      <div class="cmd-head">
+        <svg class="cmd-head-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="cmdInput" class="cmd-input" placeholder="Search lessons, decision rules, traps, glossary, or questions…" autocomplete="off" />
+        <button id="cmdClear" class="search-clear" type="button" hidden aria-label="Clear search">✕</button>
+        <button id="closeCmd" class="cmd-esc" type="button" aria-label="Close">Esc</button>
+      </div>
+      <div id="cmdTabs" class="cmd-tabs" role="tablist" aria-label="Search scope"></div>
+      <div id="cmdList" class="cmd-list" role="listbox"></div>
+      <div class="cmd-foot">
+        <span class="cmd-hints"><span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>↵</kbd> Open</span><span><kbd>Tab</kbd> Scope</span><span><kbd>Esc</kbd> Close</span></span>
+        <span id="cmdCount" class="muted tiny"></span>
+      </div>
+    </div>
+  </div>
+  <div id="keysModal" class="cmd-modal" hidden role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+    <div class="cmd-box keys-box">
+      <div class="row between">
+        <h2>⌨ Keyboard shortcuts</h2>
+        <button id="closeKeys" class="ghost small-btn" type="button">Close</button>
+      </div>
+      <div class="keys-grid">
+        <div>
+          <h3>Everywhere</h3>
+          <ul>
+            <li><kbd>Ctrl+K</kbd> / <kbd>/</kbd> Search lessons, rules &amp; glossary</li>
+            <li><kbd>Ctrl +</kbd> / <kbd>Ctrl −</kbd> / <kbd>Ctrl 0</kbd> Scale text &amp; interface</li>
+            <li><kbd>?</kbd> Show keyboard shortcuts</li>
+            <li><kbd>Esc</kbd> Close dialog</li>
+          </ul>
+          <h3>Learn, Drill &amp; Flashcards</h3>
+          <ul>
+            <li><kbd>[</kbd> / <kbd>]</kbd> Previous / next step inside a lesson</li>
+            <li><kbd>Space</kbd> Reveal rule-drill or flip flashcard</li>
+            <li><kbd>1</kbd> / <kbd>2</kbd> Grade missed vs got it</li>
+            <li><kbd>←</kbd> / <kbd>→</kbd> Browse flashcards</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Practice Sessions</h3>
+          <ul>
+            <li><kbd>A</kbd>–<kbd>D</kbd> / <kbd>1</kbd>–<kbd>4</kbd> Pick option</li>
+            <li><kbd>Shift+A</kbd>–<kbd>D</kbd> or Right-click Cross out distractor</li>
+            <li><kbd>S</kbd> Skip · <kbd>Enter</kbd> Submit / Next · <kbd>E</kbd> Explain</li>
+          </ul>
+          <h3>Exam Simulation</h3>
+          <ul>
+            <li><kbd>A</kbd>–<kbd>D</kbd> / <kbd>1</kbd>–<kbd>4</kbd> Pick option · <kbd>F</kbd> Flag</li>
+            <li><kbd>Shift+A</kbd>–<kbd>D</kbd> or Right-click Cross out option</li>
+            <li><kbd>←</kbd> / <kbd>→</kbd> Prev / Next · <kbd>R</kbd> Review · <kbd>P</kbd> Pause</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
   <div id="toast" class="toast" hidden></div>
   <script src="app.js"></script>
   <script src="bank.js"></script>

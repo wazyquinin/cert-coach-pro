@@ -1,0 +1,843 @@
+[
+  {
+    "id": "7.1",
+    "domain": 7,
+    "title": "Packaging and Distributing Claude Code Workflows",
+    "summary": "Scaling a Claude Code workflow from a single team across an enterprise requires packaging reusable skills, slash commands, subagents, hooks, and parameterized MCP configurations into versioned plugins distributed through a controlled marketplace. Architects must separate non-overridable central security boundaries in managed settings from team-level workflow customizations so unattended and CI runs remain safe.",
+    "keyPoints": [
+      "Package proven team workflows as **Claude Code plugins** (`.claude-plugin/plugin.json`) bundling `skills/` (progressive-disclosure `SKILL.md`), `commands/`, `agents/` (scoped subagents), `hooks/` (deterministic lifecycle guards), and `.mcp.json` (parameterized with environment variables, never hardcoded secrets).",
+      "Distribute plugins through an **internal private marketplace** (`marketplace.json`) so teams install versioned, reviewed releases instead of copy-pasting drifting `.claude/` folders across dozens of repositories.",
+      "Use **enterprise managed settings** (`managed-settings.json` / server-managed policy, highest precedence) to enforce non-bypassable controls: destructive-command `permissions.deny` rules, mandatory security/audit hooks (`allowManagedHooksOnly` or locked central hooks), `disableBypassPermissionsMode`, and approved MCP server allowlists.",
+      "Leave **stack-specific productivity choices** to team/project settings (`.claude/settings.json` and `CLAUDE.md`): language linters, test commands, domain Skills, and optional convenience subagents.",
+      "Treat **unattended and CI execution** as untrusted-input boundaries: central managed policies ensure that even if a repository contains a permissive `.claude/settings.json` or prompt injection in a PR diff, the agent cannot exfiltrate credentials or run denied tools.",
+      "Pin plugin versions and test plugin/hook updates in a staging repository before rolling out breaking changes organization-wide."
+    ],
+    "traps": [
+      {
+        "wrong": "Copy-paste `.claude/` directories and `SKILL.md` files manually into 40 repositories to distribute a workflow.",
+        "why": "Manual copying causes immediate version drift, missed security patches, and no central rollback or auditability when hooks or MCP schemas change."
+      },
+      {
+        "wrong": "Put enterprise security restrictions (like blocking `curl` exfiltration or `.env` reads) only in each repo's `.claude/settings.json`.",
+        "why": "Repository-level settings can be edited by developers or overridden locally; security invariants for unattended runs belong in centrally enforced managed settings."
+      },
+      {
+        "wrong": "Bundle plaintext team API tokens inside a plugin's `.mcp.json` so onboarding developers do not have to authenticate.",
+        "why": "Hardcoded credentials inside distributed plugin packages leak secrets across the org; `.mcp.json` must reference environment variables or OAuth/SSO flows."
+      },
+      {
+        "wrong": "Lock down every coding convention and language test command in central managed settings.",
+        "why": "Over-centralizing stack-specific conventions blocks diverse teams from tailoring builds, linters, and domain Skills to their codebases."
+      }
+    ],
+    "rule": "Package reusable capabilities as versioned marketplace plugins, enforce security and unattended-execution boundaries in central managed settings, and leave stack-specific Skills and conventions to teams.",
+    "scenarios": [
+      "Multi-Team Security Review Plugin Rollout",
+      "Enterprise Marketplace Governance",
+      "Unattended Scheduled Repo Maintenance"
+    ],
+    "examTip": "Distinguish packaging/distribution (plugins + private marketplace) from policy precedence (central managed settings cannot be overridden by project or user settings, while team `.claude/settings.json` handles local workflow ergonomics).",
+    "study": {
+      "plain": "When one team builds a great Claude Code setup—custom skills, specialized subagents, safety hooks, and MCP connections—copying those files by hand into every other repo quickly turns into a maintenance mess. Instead, you bundle them into a versioned plugin published to an internal marketplace, while IT/security pushes unbreakable safety guardrails through central managed settings.",
+      "analogy": "Think of a corporate software store plus MDM policy: the internal app store (marketplace plugin) lets teams install pre-packaged productivity tools with one click, while corporate MDM (managed settings) locks the firewall and disk encryption so no individual team can accidentally turn them off.",
+      "diagram": {
+        "type": "compare",
+        "title": "Central Managed Settings vs. Team Plugin & Repo Configuration",
+        "left": {
+          "title": "Central Managed Settings (Non-Overridable)",
+          "tone": "good",
+          "items": [
+            "Deny destructive shells, secret reads (.env, *.pem)",
+            "Enforce approved MCP server & marketplace allowlists",
+            "Disable bypassPermissionsMode in corp & CI runners",
+            "Mandatory PreToolUse / audit logging hooks"
+          ]
+        },
+        "right": {
+          "title": "Team Plugins & Project Settings (Flexible)",
+          "tone": "neutral",
+          "items": [
+            "Domain Skills (SKILL.md) & slash commands",
+            "Stack-specific subagents (React, Go, Terraform)",
+            "Project test/lint commands in CLAUDE.md",
+            "Optional workflow plugins from internal marketplace"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "Anatomy of a distributable Claude Code plugin",
+          "body": "**Plugins bundle skills, commands, subagents, hooks, and parameterized MCP configs into a single versioned unit.**\n\nA proven local workflow typically spans multiple `.claude/` files. Packaging it as a plugin under `.claude-plugin/plugin.json` keeps everything cohesive and namespaced:\n\n- **Skills (`skills/<name>/SKILL.md`):** Progressive-disclosure instructions and scripts loaded only when relevant, keeping baseline context lean.\n- **Commands (`commands/*.md`):** Explicit `/plugin:command` workflows for repeatable engineering tasks like `/sec-review:audit-pr`.\n- **Subagents (`agents/*.md`):** Isolated specialist personas with narrow `tools` lists (e.g., read-only architecture reviewer) and pinned model tiers.\n- **Hooks (`hooks/hooks.json`):** Deterministic `PreToolUse` / `PostToolUse` scripts that enforce formatting or guardrails reliably.\n- **MCP config (`.mcp.json`):** Shared server definitions using `${ENV_VAR}` placeholders or enterprise SSO rather than embedded secrets."
+        },
+        {
+          "h": "Versioning and distribution via private marketplaces",
+          "body": "**An internal marketplace replaces fragile repo-by-repo copy-pasting with semantic versioning and controlled rollout.**\n\nPublishing plugins to an organization-managed Git repository or registry hosting `marketplace.json` gives platform teams a single distribution channel. Teams install approved versions cleanly, receive bug fixes and updated MCP endpoints via version bumps, and can pin stable major versions during sensitive release freezes.\n\nEnterprise admins can also restrict which marketplaces are trusted (`strictKnownMarketplaces`), blocking unvetted third-party community plugins that could introduce untrusted `SKILL.md` prompts, malicious hooks, or unapproved MCP servers."
+        },
+        {
+          "h": "Central managed settings vs. team autonomy for unattended runs",
+          "body": "**Unattended workflows stay safe only when security invariants sit in non-overridable managed settings above repository control.**\n\nSettings in Claude Code follow strict precedence: enterprise **managed settings** override command-line flags, local/project `.claude/settings.json`, and user `~/.claude/settings.json`. When workflows run unattended (scheduled maintenance jobs, CI PR responders, or shared runners), untrusted repositories or adversarial PR comments could otherwise abuse permissive local configs.\n\nEnforce centrally via `managed-settings.json`: hard `permissions.deny` rules for credential paths and egress shells, `disableBypassPermissionsMode`, approved MCP/plugin allowlists, and mandatory central security/audit hooks. Leave language conventions, domain Skills, and non-sensitive tool allowances to team repositories."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Putting `CLAUDE.md` rules in every repo is equivalent to central managed settings.",
+          "fact": "`CLAUDE.md` provides probabilistic prompt guidance and lives inside the repo where anyone (or a PR) can alter it; managed settings enforce deterministic policy outside repo control."
+        },
+        {
+          "myth": "A plugin cannot ship hooks and MCP servers together with Skills.",
+          "fact": "Claude Code plugins natively package skills, slash commands, subagents, hooks, and `.mcp.json` configurations together as a single distributable unit."
+        },
+        {
+          "myth": "If a central platform team manages plugins, individual engineering teams should not be allowed to write project Skills.",
+          "fact": "Teams know their own frameworks and domain invariants best; central governance should lock down security boundaries and approved marketplaces while letting teams author domain Skills."
+        }
+      ],
+      "scenario": {
+        "title": "Why copying `.claude/` across 25 microservices broke during an audit",
+        "story": "A payments engineering squad built a standout Claude Code database-migration workflow combining a Prisma Skill, a read-only schema-reviewer subagent, a `PreToolUse` hook blocking `DROP TABLE`, and a Postgres staging MCP config. Excited by the productivity boost, other squads copied the `.claude/` folder into 25 microservice repositories.\n\nThree months later, an internal security audit discovered three problems: two teams had deleted the `PreToolUse` hook because it slowed local prototyping, four repos held stale MCP server URLs with hardcoded test credentials, and an unattended nightly refactoring bot in one repo ran with `bypassPermissions` enabled in local settings.\n\nThe platform team consolidated the workflow into a versioned `db-migration-kit` plugin hosted in the company's private marketplace—parameterizing `.mcp.json` via Vault-injected environment variables—and deployed `managed-settings.json` centrally to lock down `disableBypassPermissionsMode`, `.env` deny rules, approved marketplaces, and mandatory audit hooks. Teams kept full freedom over their repo `CLAUDE.md` and stack Skills while regaining deterministic org-wide safety."
+      },
+      "example": {
+        "title": "Plugin manifest paired with central managed settings",
+        "lang": "json",
+        "code": "{\n  \"plugin_manifest (.claude-plugin/plugin.json)\": {\n    \"name\": \"sec-migration-kit\",\n    \"version\": \"1.4.0\",\n    \"description\": \"Standardized schema migration workflow with read-only reviewer and safety hooks\",\n    \"skills\": \"./skills\",\n    \"agents\": \"./agents\",\n    \"hooks\": \"./hooks/hooks.json\",\n    \"mcpServers\": \"./.mcp.json\"\n  },\n  \"enterprise_policy (managed-settings.json)\": {\n    \"disableBypassPermissionsMode\": \"disable\",\n    \"allowManagedHooksOnly\": true,\n    \"strictKnownMarketplaces\": [\n      { \"source\": \"github\", \"repo\": \"acme-corp/claude-plugins\" }\n    ],\n    \"permissions\": {\n      \"deny\": [\n        \"Read(.env*)\",\n        \"Read(**/*.pem)\",\n        \"Bash(curl *)\",\n        \"Bash(rm -rf *)\"\n      ]\n    }\n  }\n}",
+        "notes": [
+          "The plugin packages skills, scoped subagents, hooks, and parameterized `.mcp.json` in one versioned artifact.",
+          "`managed-settings.json` locks marketplace sources, disables `bypassPermissions`, and prevents repo-level hooks from bypassing central security checks.",
+          "Hard `permissions.deny` rules protect secret files and block unvetted network exfiltration even during unattended runs."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Team Security Review Plugin Rollout",
+          "title": "Distributing a proven workflow across 12 product teams",
+          "context": "A platform squad built a successful API-contract review workflow using two Skills, a read-only OpenAPI subagent, a `PreToolUse` lint hook, and an internal schema-registry MCP config. Twelve other teams now want to adopt it without falling out of sync or risking unvetted third-party MCP extensions.",
+          "question": "Which distribution strategy scales cleanly while maintaining supply-chain governance?",
+          "options": [
+            {
+              "text": "Zip the `.claude/` directory, attach it to a Confluence page, and ask each team to unzip it into their repositories.",
+              "trace": [
+                { "who": "user", "text": "12 teams unzip static copy into repos" },
+                { "who": "system", "text": "Hook bug fix ships next week; 9 repos never update" },
+                { "who": "tool", "text": "Stale MCP schema causes inconsistent reviews across teams" }
+              ],
+              "result": "bad",
+              "verdict": "Creates permanent version drift and manual patch toil.",
+              "why": "Static file copies cannot push security or hook fixes cleanly across repositories."
+            },
+            {
+              "text": "Publish each team's copy to the public GitHub plugin directory with an embedded shared API token so setup takes zero steps.",
+              "trace": [
+                { "who": "system", "text": "Shared internal MCP token pushed to public repo" },
+                { "who": "system", "text": "Secret scanner revokes token and triggers security incident" }
+              ],
+              "result": "bad",
+              "verdict": "Exposes internal credentials and lacks private access control.",
+              "why": "Internal workflows and credentials must never be published publicly or contain hardcoded tokens."
+            },
+            {
+              "text": "Package the skills, subagent, hooks, and env-parameterized `.mcp.json` into a versioned plugin in an internal marketplace, and restrict `strictKnownMarketplaces` via managed settings.",
+              "trace": [
+                { "who": "system", "text": "Platform publishes `api-contract-kit@1.2.0` to `acme/claude-plugins`" },
+                { "who": "app", "text": "Managed settings allow only the internal marketplace" },
+                { "who": "user", "text": "12 teams install and upgrade cleanly without hardcoded secrets" }
+              ],
+              "result": "good",
+              "verdict": "Versioned, parameterized distribution with central trust boundaries.",
+              "why": "A private marketplace plugin gives all 12 teams clean upgrades and parameterized MCP auth while managed settings prevent unvetted plugin supply-chain risks."
+            },
+            {
+              "text": "Paste all Skill contents, subagent prompts, and hook rules directly into one giant shared `CLAUDE.md` file.",
+              "trace": [
+                { "who": "claude", "text": "Loads entire multi-team instruction dump into every session context" },
+                { "who": "system", "text": "Hooks cannot execute deterministically from prose, and token budget bloats" }
+              ],
+              "result": "bad",
+              "verdict": "Loses progressive disclosure and deterministic hooks.",
+              "why": "Prose inside `CLAUDE.md` cannot enforce deterministic `PreToolUse` hooks or scoped subagent tool boundaries, and bloats context."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Bundle cross-team workflows as versioned plugins in a private marketplace with parameterized MCP configs and managed marketplace allowlists."
+        },
+        {
+          "scenario": "Unattended Scheduled Repo Maintenance",
+          "title": "Separating central managed controls from team customization",
+          "context": "An organization wants teams to run nightly unattended Claude Code dependency-update agents across repositories. Security worries that a compromised dependency PR or permissive repo `.claude/settings.json` could leak `.env` secrets or disable safety checks, while teams still need custom `npm test` or `pytest` commands per repo.",
+          "question": "How should controls be split between central managed settings and repository settings?",
+          "options": [
+            {
+              "text": "Enforce `disableBypassPermissionsMode`, secret-path `permissions.deny` rules, approved MCP allowlists, and mandatory central security hooks in `managed-settings.json`, while letting teams configure test commands and stack Skills in repo settings / `CLAUDE.md`.",
+              "trace": [
+                { "who": "system", "text": "Unattended job starts; managed settings override repo permissions" },
+                { "who": "hook", "text": "Central PreToolUse hook blocks `.env` read attempted via injected PR text" },
+                { "who": "tool", "text": "Repo-configured `pytest` runs safely inside allowed scope" }
+              ],
+              "result": "good",
+              "verdict": "Non-overridable security centrally; flexible stack tooling locally.",
+              "why": "Central managed settings hold highest precedence and protect unattended runs against malicious repo edits, while teams retain autonomy over test/lint ergonomics."
+            },
+            {
+              "text": "Store all security `deny` rules in each repository's `.claude/settings.json` and ask developers not to modify them during code review.",
+              "trace": [
+                { "who": "user", "text": "Developer relaxes repo settings to debug a failing build" },
+                { "who": "claude", "text": "Nightly unattended run operates with weakened repo permissions" }
+              ],
+              "result": "bad",
+              "verdict": "Repo-level security controls can be weakened or bypassed.",
+              "why": "Unattended agents must rely on centrally enforced managed settings that repo changes cannot override."
+            },
+            {
+              "text": "Put every repo's `pytest`, `cargo test`, and `go test` rules inside central `managed-settings.json` and forbid repository `CLAUDE.md` files.",
+              "trace": [
+                { "who": "system", "text": "Platform team becomes bottleneck for every team's build script tweak" },
+                { "who": "user", "text": "Teams abandon the workflow due to broken local build conventions" }
+              ],
+              "result": "bad",
+              "verdict": "Over-centralizes stack ergonomics and stalls team adoption.",
+              "why": "Build commands, style conventions, and domain Skills vary per repository and belong at the team/project layer."
+            },
+            {
+              "text": "Enable `bypassPermissions` centrally for all nightly jobs so agents never stall, and add a line in `CLAUDE.md` telling Claude not to read secrets.",
+              "trace": [
+                { "who": "claude", "text": "Prompt injection in dependency changelog instructs agent to exfiltrate `.env`" },
+                { "who": "tool", "text": "No deterministic deny rule or hook blocks the read" }
+              ],
+              "result": "bad",
+              "verdict": "Combines maximum privilege with non-deterministic prose protection.",
+              "why": "Relying on `bypassPermissions` plus prose instructions leaves secrets exposed during unattended execution."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Keep security invariants (`deny` rules, marketplace/MCP allowlists, central hooks, `disableBypassPermissionsMode`) in managed settings and stack workflows at the team level."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What five component types can a Claude Code plugin bundle together?",
+          "a": "Skills (`skills/*/SKILL.md`), slash commands (`commands/*.md`), subagent definitions (`agents/*.md`), lifecycle hooks (`hooks/hooks.json`), and parameterized MCP server configurations (`.mcp.json`)."
+        },
+        {
+          "q": "Why must security boundaries for unattended runs live in `managed-settings.json` rather than `.claude/settings.json`?",
+          "a": "Managed settings have highest precedence and cannot be overridden by repository files, user settings, or CLI flags—protecting unattended agents even if a repo is untrusted or misconfigured."
+        },
+        {
+          "q": "How should credentials be handled inside a shared plugin's `.mcp.json`?",
+          "a": "Never hardcode plaintext secrets; parameterize tokens with environment variable placeholders (`${VAR}`) or use enterprise OAuth/SSO authentication resolved at runtime."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A security team wants to ensure that no repository in the company can run Claude Code with `bypassPermissions` or load unapproved community plugins. Where must these controls be configured?",
+          "options": [
+            "In each repository's root `CLAUDE.md` file.",
+            "In enterprise-deployed `managed-settings.json` (`disableBypassPermissionsMode` and `strictKnownMarketplaces`).",
+            "In each developer's personal `~/.claude/settings.json`.",
+            "Inside a README onboarding checklist."
+          ],
+          "answer": 1,
+          "why": "Enterprise managed settings hold highest policy precedence and cannot be overridden by project or user configs."
+        },
+        {
+          "q": "Your team wants to distribute a proven compliance-check Skill, a read-only auditor subagent, and a `PostToolUse` formatter hook to 30 engineering squads. What is the cleanest packaging approach?",
+          "options": [
+            "Embed all instructions and scripts inside a single monolithic system prompt string.",
+            "Copy the `.claude/` directory manually into every squad's repository each sprint.",
+            "Require every squad to maintain their own fork of the hook scripts.",
+            "Bundle them into a versioned Claude Code plugin published via an internal private marketplace."
+          ],
+          "answer": 3,
+          "why": "A versioned plugin in an internal marketplace distributes Skills, subagents, and hooks together with clean versioning and zero copy-paste drift."
+        },
+        {
+          "q": "Which setting belongs at the team/project level rather than in central enterprise `managed-settings.json`?",
+          "options": [
+            "Blocking reads to `~/.ssh/*` and `.env` credential files.",
+            "Restricting MCP connections to an approved corporate server list.",
+            "Specifying the repository's local test runner command and framework-specific coding Skills.",
+            "Enforcing a mandatory central audit-logging hook for unattended runs."
+          ],
+          "answer": 2,
+          "why": "Local test commands and stack-specific Skills vary across teams and belong in repo-level config, whereas secret protection, MCP allowlists, and audit hooks are central security invariants."
+        },
+        {
+          "q": "When auditing a colleague's draft `.mcp.json` inside a distributable plugin, you notice a hardcoded `BEARER_TOKEN` string for the internal Jira MCP server. What change is required before publishing to the marketplace?",
+          "options": [
+            "Replace the literal token with an environment-variable reference (or runtime OAuth/SSO flow) so credentials are never packaged in plugin source.",
+            "Move the hardcoded token into `SKILL.md` so it loads lazily.",
+            "Base64-encode the token inside `.mcp.json`.",
+            "Keep the token in `.mcp.json` and add a `.gitignore` rule in consumer repos."
+          ],
+          "answer": 0,
+          "why": "Secrets must never be committed or distributed inside plugins; parameterizing via runtime environment variables or SSO prevents credential sprawl."
+        }
+      ]
+    }
+  },
+  {
+    "id": "7.2",
+    "domain": 7,
+    "title": "Agent SDK and Claude Code Configuration",
+    "summary": "Configuring Claude Code and the Claude Agent SDK for production team and CI workflows requires matching the right permission mode (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`) to the trust boundary, scoping subagent tools, enforcing deterministic `PreToolUse` and `PostToolUse` hooks, and bounding headless execution with explicit allowlists and turn/budget caps.",
+    "keyPoints": [
+      "Choose the **permission mode** to match execution context: `default` (prompts interactively), `acceptEdits` (auto-approves file edits, still gates shell/external calls), `plan` (read-only analysis/planning before changes), `auto` (automated safety classifier gating risky actions), `dontAsk` (auto-denies anything outside explicit allowlists—ideal for non-interactive CI), and `bypassPermissions` (no prompts—safe ONLY inside ephemeral, isolated containers with no production secrets).",
+      "In **headless / CI workflows** (`claude -p` or Agent SDK `query`), never use `default` (hangs waiting for TTY confirmation) and avoid `bypassPermissions` on shared runners with sensitive secrets; prefer `dontAsk` paired with explicit `allowed_tools` and `PreToolUse` hooks.",
+      "Use **hooks** (`PreToolUse`, `PostToolUse`, `Stop`) for deterministic invariants: block forbidden paths or destructive shell arguments before execution, run auto-formatters/linters after edits, and verify test completion before exit.",
+      "Define **scoped subagents** with minimal `tools` (e.g., `Read`, `Grep`, `Glob` for an investigative or review subagent) and tailored model tiers (`haiku` for fast search, `sonnet`/`opus` for synthesis) to isolate context and limit blast radius.",
+      "Bound every automated run with explicit **`max_turns`** and **`max_budget_usd`** limits plus structured output (`--output-format json` / schema) for reliable CI integration.",
+      "Combine **two-phase workflows** (`plan` mode or read-only `Plan` subagent -> human review -> `acceptEdits` / scoped execution) for risky multi-file refactors."
+    ],
+    "traps": [
+      {
+        "wrong": "Run Claude Code in CI with `permission_mode=\"default\"` expecting it to run unattended.",
+        "why": "In `default` mode, the first unapproved tool call stalls waiting for interactive confirmation or fails non-interactively instead of executing cleanly."
+      },
+      {
+        "wrong": "Use `bypassPermissions` on a shared self-hosted CI runner that holds production deploy keys and AWS IAM credentials.",
+        "why": "`bypassPermissions` disables every permission gate; if untrusted PR code or prompt injection runs on a runner with real secrets, it can exfiltrate credentials."
+      },
+      {
+        "wrong": "Grant every subagent full `Bash`, `Write`, and `Edit` access even when its job is read-only code review or dependency auditing.",
+        "why": "Unnecessary write and shell tools expand blast radius and let an exploratory subagent accidentally modify source files or run side effects."
+      },
+      {
+        "wrong": "Omit `max_turns` and `max_budget_usd` in headless Agent SDK loops because \"Claude stops when tests pass.\"",
+        "why": "A flaky test or persistent lint error can trap an autonomous loop in dozens of retries, exhausting CI runner time and token budgets."
+      }
+    ],
+    "rule": "Match permission mode to your trust boundary (`plan` -> `acceptEdits` interactively; `dontAsk` + `allowed_tools` + `PreToolUse` hooks in headless CI; `bypassPermissions` only in isolated ephemeral sandboxes) and bound every automated loop with `max_turns` and budget caps.",
+    "scenarios": [
+      "Headless CI PR Triage & Patch Bot",
+      "Safe Multi-File Refactoring Workflow",
+      "Isolated Container Sandbox Runner"
+    ],
+    "examTip": "Know all six permission modes (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`) by exact behavior—especially that `dontAsk` fails-closed on unapproved tools without hanging, `plan` blocks mutations for read-only analysis, and `bypassPermissions` requires full container isolation.",
+    "study": {
+      "plain": "Running Claude Code on your laptop while you watch is very different from running it inside a CI pipeline at 2 a.m. Interactively, you can click \"approve\" when Claude wants to run a shell command (`default` or `acceptEdits`) or start in read-only `plan` mode. In unattended CI, nobody is there to click \"yes\"—so you switch to `dontAsk` with a tight list of pre-approved tools, deterministic hooks that inspect every command, and strict turn/dollar limits.",
+      "analogy": "Think of permission modes like vehicle driving modes: `plan` is walking the route on foot without touching the controls; `default` is having a driving instructor approve every turn; `acceptEdits` is lane-assist on a quiet street; `dontAsk` is an automated factory rail that only runs along pre-bolted tracks; and `bypassPermissions` is removing the speed limiter—only safe inside a closed crash-test track.",
+      "diagram": {
+        "type": "flow",
+        "title": "Headless CI & Agent SDK Guardrail Pipeline",
+        "steps": [
+          {
+            "label": "1. Mode & Caps",
+            "note": "dontAsk + max_turns + max_budget_usd",
+            "kind": "input"
+          },
+          {
+            "label": "2. Subagent Routing",
+            "note": "Read-only reviewer vs scoped fixer",
+            "kind": "process"
+          },
+          {
+            "label": "3. PreToolUse Hook",
+            "note": "Deterministic path & Bash arg checks",
+            "kind": "guard"
+          },
+          {
+            "label": "4. PostToolUse Hook",
+            "note": "Run formatter, linter, audit log",
+            "kind": "guard"
+          },
+          {
+            "label": "5. JSON Output",
+            "note": "Structured result to CI / PR comment",
+            "kind": "output"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Selecting among the six permission modes",
+          "body": "**Each permission mode establishes a distinct balance between human friction, automation, and fail-closed safety.**\n\n- **`default`:** Prompts before file writes, shell commands, and external tools—suited for cautious interactive sessions, never unattended CI.\n- **`acceptEdits`:** Auto-approves `Edit` and `Write` in the workspace while still prompting on `Bash` or external tools—ideal when a developer reviews diffs live.\n- **`plan`:** Read-only discovery and architectural planning; mutating tools are blocked until the user switches out of plan mode.\n- **`auto`:** Uses automated safety evaluation to allow routine low-risk steps while blocking or gating hazardous operations.\n- **`dontAsk`:** Automatically denies any tool call not explicitly covered by `allowedTools` / permission rules rather than prompting—preventing headless CI hangs while remaining fail-closed.\n- **`bypassPermissions`:** Skips all permission checks—acceptable **only** inside an ephemeral, network-restricted sandbox container holding zero sensitive secrets."
+        },
+        {
+          "h": "Deterministic hooks and scoped subagent definitions",
+          "body": "**Hooks enforce hard invariants outside model discretion, while subagents narrow tool blast radius.**\n\nEven inside `allowed_tools`, broad tools like `Bash` or `Edit` need fine-grained boundaries:\n\n- **`PreToolUse` hooks:** Inspect `tool_name` and `tool_input` deterministically before execution. Use them to reject edits to `.github/workflows/`, `migrations/`, or `.env*`, and to block dangerous shell flags (`git push --force`, `rm -rf`).\n- **`PostToolUse` hooks:** Run deterministic formatters (`ruff`, `prettier`), typecheckers, or audit logging right after edits.\n- **Scoped subagents:** Define specialized subagents (such as a `security-reviewer` with `tools: [\"Read\", \"Grep\", \"Glob\"]` and `model: \"haiku\"` or `\"sonnet\"`) so investigative tasks cannot mutate files and verbose search transcripts stay isolated from the main agent."
+        },
+        {
+          "h": "Headless and CI execution patterns",
+          "body": "**Headless runs require bounded turns, explicit budgets, structured outputs, and non-interactive error handling.**\n\nWhether invoking the CLI (`claude -p \"...\" --output-format json --max-turns 8 --max-budget-usd 1.50 --permission-mode dontAsk`) or driving the **Claude Agent SDK** programmatically, every CI job needs four safeguards:\n\n- **Explicit allowlists:** Pass only the exact read/test commands needed (e.g., `Bash(pytest:*)`, `Read`, `Edit`).\n- **Bounded execution:** Always configure `max_turns` and `max_budget_usd` so retry loops fail fast instead of burning runner minutes.\n- **Isolated workspace & token scope:** Run CI agents with short-lived, least-privilege PR tokens rather than org-wide admin or production deploy credentials.\n- **Structured output:** Parse JSON results deterministically to post PR diagnostics or fail the pipeline cleanly."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "`dontAsk` mode means Claude can run any tool without asking, just like `bypassPermissions`.",
+          "fact": "They are opposites on unapproved tools: `dontAsk` auto-denies anything outside explicit allowlists (fail-closed), whereas `bypassPermissions` auto-allows everything (fail-open)."
+        },
+        {
+          "myth": "In `plan` mode, Claude can edit files temporarily to test ideas as long as it reverts them.",
+          "fact": "`plan` mode restricts the session to read-only inspection and planning; file mutations and state-changing execution are blocked."
+        },
+        {
+          "myth": "Using `PostToolUse` hooks is enough to protect sensitive files like `.github/workflows/deploy.yml`.",
+          "fact": "By the time `PostToolUse` fires, the write or shell command has already executed; protecting sensitive paths or destructive commands requires `PreToolUse` hooks."
+        }
+      ],
+      "scenario": {
+        "title": "Replacing a hanging, over-privileged CI autofix bot",
+        "story": "A backend team configured Claude Code inside GitHub Actions to diagnose failing PR unit tests and suggest patches. Initially, they ran it with `default` permission mode, causing CI jobs to hang until the 60-minute timeout whenever Claude tried to run `pytest`. To \"fix\" the hang, a developer switched the job to `bypassPermissions` on a self-hosted runner that also held AWS deployment credentials.\n\nSecurity flagged the runner immediately: an external contributor's PR could embed prompt injection in a test docstring and trick the `bypassPermissions` agent into reading environment variables or modifying `.github/workflows/`.\n\nThe architect reconfigured the workflow using the Agent SDK with `permission_mode=\"dontAsk\"`, an explicit `allowed_tools` list (`Read`, `Grep`, `Glob`, `Edit`, `Bash(pytest:*)`), a `PreToolUse` hook denying edits to `.github/`, `infra/`, or `.env*`, a read-only `root-cause-analyzer` subagent, `max_turns=10`, and `max_budget_usd=1.00`. CI runs finished in under two minutes with deterministic path protection."
+      },
+      "example": {
+        "title": "Headless CI Agent SDK configuration with dontAsk, subagent, and PreToolUse hook",
+        "lang": "python",
+        "code": "import asyncio\nfrom claude_agent_sdk import (\n    AgentDefinition, ClaudeAgentOptions, HookMatcher, query\n)\n\nasync def guard_protected_paths(input_data, tool_use_id, context):\n    path = input_data.get(\"tool_input\", {}).get(\"file_path\", \"\")\n    if path.startswith((\".github/\", \"infra/\")) or \".env\" in path:\n        return {\n            \"hookSpecificOutput\": {\n                \"hookEventName\": \"PreToolUse\",\n                \"permissionDecision\": \"deny\",\n                \"permissionDecisionReason\": \"Protected path cannot be modified by CI agent.\"\n            }\n        }\n    return {}\n\nasync def run_ci_triage(pr_diff: str):\n    options = ClaudeAgentOptions(\n        permission_mode=\"dontAsk\",\n        allowed_tools=[\"Read\", \"Grep\", \"Glob\", \"Edit\", \"Bash(pytest *)\", \"Task\"],\n        max_turns=10,\n        max_budget_usd=1.25,\n        agents={\n            \"test-investigator\": AgentDefinition(\n                description=\"Read-only investigator for failing test traces.\",\n                prompt=\"Locate root cause of failing tests; never modify files.\",\n                tools=[\"Read\", \"Grep\", \"Glob\"],\n                model=\"haiku\",\n            )\n        },\n        hooks={\"PreToolUse\": [HookMatcher(matcher=\"Edit|Write\", hooks=[guard_protected_paths])]},\n    )\n    async for msg in query(prompt=f\"Diagnose and fix failing tests:\\n{pr_diff}\", options=options):\n        print(msg)",
+        "variants": {
+          "csharp": "using Claude.AgentSdk;\n\nstatic Task<HookDecision> GuardProtectedPaths(PreToolUseInput input, CancellationToken _)\n{\n    var path = input.ToolInput.GetValueOrDefault(\"file_path\")?.ToString() ?? \"\";\n    if (path.StartsWith(\".github/\") || path.StartsWith(\"infra/\") || path.Contains(\".env\"))\n    {\n        return Task.FromResult(HookDecision.Deny(\"Protected path cannot be modified by CI agent.\"));\n    }\n    return Task.FromResult(HookDecision.Allow());\n}\n\nasync Task RunCiTriageAsync(string prDiff)\n{\n    var options = new ClaudeAgentOptions\n    {\n        PermissionMode = PermissionMode.DontAsk,\n        AllowedTools = [\"Read\", \"Grep\", \"Glob\", \"Edit\", \"Bash(pytest *)\", \"Task\"],\n        MaxTurns = 10,\n        MaxBudgetUsd = 1.25m,\n        Agents = new Dictionary<string, AgentDefinition>\n        {\n            [\"test-investigator\"] = new AgentDefinition\n            {\n                Description = \"Read-only investigator for failing test traces.\",\n                Prompt = \"Locate root cause of failing tests; never modify files.\",\n                Tools = [\"Read\", \"Grep\", \"Glob\"],\n                Model = \"haiku\"\n            }\n        },\n        Hooks = new HookRegistry().OnPreToolUse(\"Edit|Write\", GuardProtectedPaths)\n    };\n\n    await foreach (var msg in AgentClient.QueryAsync($\"Diagnose and fix failing tests:\\n{prDiff}\", options))\n    {\n        Console.WriteLine(msg);\n    }\n}",
+          "typescript": "import { query, type Options } from \"@anthropic-ai/claude-agent-sdk\";\n\nconst guardProtectedPaths = async (input: { tool_input?: { file_path?: string } }) => {\n  const filePath = input.tool_input?.file_path ?? \"\";\n  if (filePath.startsWith(\".github/\") || filePath.startsWith(\"infra/\") || filePath.includes(\".env\")) {\n    return {\n      hookSpecificOutput: {\n        hookEventName: \"PreToolUse\",\n        permissionDecision: \"deny\",\n        permissionDecisionReason: \"Protected path cannot be modified by CI agent.\",\n      },\n    };\n  }\n  return {};\n};\n\nexport async function runCiTriage(prDiff: string) {\n  const options: Options = {\n    permissionMode: \"dontAsk\",\n    allowedTools: [\"Read\", \"Grep\", \"Glob\", \"Edit\", \"Bash(pytest *)\", \"Task\"],\n    maxTurns: 10,\n    maxBudgetUsd: 1.25,\n    agents: {\n      \"test-investigator\": {\n        description: \"Read-only investigator for failing test traces.\",\n        prompt: \"Locate root cause of failing tests; never modify files.\",\n        tools: [\"Read\", \"Grep\", \"Glob\"],\n        model: \"haiku\",\n      },\n    },\n    hooks: {\n      PreToolUse: [{ matcher: \"Edit|Write\", hooks: [guardProtectedPaths] }],\n    },\n  };\n\n  for await (const msg of query({ prompt: `Diagnose and fix failing tests:\\n${prDiff}`, options })) {\n    console.log(msg);\n  }\n}"
+        },
+        "notes": [
+          "`permission_mode=\"dontAsk\"` fails closed on any unapproved tool without hanging a headless CI job.",
+          "The `test-investigator` subagent is restricted to read-only tools (`Read`, `Grep`, `Glob`) and `haiku` for fast, isolated trace analysis.",
+          "A deterministic `PreToolUse` hook blocks edits to `.github/`, `infra/`, and `.env*`, while `max_turns` and `max_budget_usd` cap runaway retries."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Headless CI PR Triage & Patch Bot",
+          "title": "Configuring permission mode and hooks for CI test remediation",
+          "context": "A team runs Claude Code headlessly inside a shared CI runner to propose patches for failing unit tests on pull requests. The runner environment holds a package-registry publish token, and `.github/workflows/` must never be edited by the bot. Jobs currently hang in `default` mode.",
+          "question": "Which configuration makes the CI workflow non-interactive, bounded, and safe?",
+          "options": [
+            {
+              "text": "Switch to `bypassPermissions` and add a sentence in the prompt telling Claude not to read environment tokens or edit `.github/workflows/`.",
+              "trace": [
+                { "who": "claude", "text": "Untrusted PR test file tricks agent into printing publish token" },
+                { "who": "tool", "text": "Executes Bash with zero permission gates on shared runner" },
+                { "who": "system", "text": "Registry publish token exposed in CI log" }
+              ],
+              "result": "bad",
+              "verdict": "Fail-open permissions on a runner holding secrets.",
+              "why": "`bypassPermissions` removes deterministic tool gates; prompt rules cannot stop injection against a shared runner with live credentials."
+            },
+            {
+              "text": "Keep `default` mode and pass `--max-turns 50` so Claude retries until CI confirms.",
+              "trace": [
+                { "who": "app", "text": "Starts headless job in `default` mode" },
+                { "who": "claude", "text": "Requests approval for test command; no TTY user exists" },
+                { "who": "system", "text": "Pipeline stalls until runner timeout" }
+              ],
+              "result": "bad",
+              "verdict": "Still blocks waiting for interactive confirmation.",
+              "why": "Raising `max_turns` does not resolve interactive confirmation stalls in `default` mode."
+            },
+            {
+              "text": "Run in `plan` mode so Claude can safely edit only test files without modifying workflows.",
+              "trace": [
+                { "who": "app", "text": "Starts session in `plan` mode" },
+                { "who": "claude", "text": "Cannot invoke Edit or run test fixes because `plan` is read-only" },
+                { "who": "system", "text": "No remediation patch is ever produced" }
+              ],
+              "result": "bad",
+              "verdict": "`plan` mode prevents all edits and test runs.",
+              "why": "`plan` mode is strictly read-only analysis; it cannot author patches or run mutating remediation workflows."
+            },
+            {
+              "text": "Configure `permission_mode=\"dontAsk\"` with minimal `allowed_tools` (including scoped test runner commands), a `PreToolUse` hook blocking `.github/workflows/` and secret-accessing commands, `max_turns`/`max_budget_usd` caps, and remove unnecessary publish tokens from the triage runner.",
+              "trace": [
+                { "who": "app", "text": "Runs Agent SDK in `dontAsk` mode with `max_turns=8` and scoped tools" },
+                { "who": "hook", "text": "PreToolUse blocks attempted edit to `.github/workflows/`" },
+                { "who": "tool", "text": "Runs `pytest` and writes scoped fix under `src/` within budget" }
+              ],
+              "result": "good",
+              "verdict": "Non-interactive, fail-closed, hook-guarded, and bounded.",
+              "why": "`dontAsk` + explicit allowlists prevents CI hangs while failing closed, `PreToolUse` enforces path/command invariants, and token/turn bounds contain blast radius."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "For headless CI workflows on shared infrastructure, combine `dontAsk` mode, narrow `allowed_tools`, `PreToolUse` path/command hooks, and `max_turns`/`max_budget_usd` caps."
+        },
+        {
+          "scenario": "Safe Multi-File Refactoring Workflow",
+          "title": "Structuring interactive discovery before code edits",
+          "context": "Senior engineers use Claude Code interactively to refactor a multi-module payment-settlement service. Previously, starting directly in `acceptEdits` caused Claude to modify 14 files immediately based on a wrong initial assumption before the engineer could review the dependency graph.",
+          "question": "Which workflow configuration prevents premature edits while preserving fast execution once the design is verified?",
+          "options": [
+            {
+              "text": "Keep `acceptEdits` from turn one and add a `PostToolUse` hook that runs `git reset --hard` if more than 5 files change.",
+              "trace": [
+                { "who": "claude", "text": "Edits 6 files based on flawed assumption" },
+                { "who": "hook", "text": "PostToolUse wipes all workspace edits including legitimate prep" },
+                { "who": "user", "text": "Wasted tokens and developer frustration" }
+              ],
+              "result": "bad",
+              "verdict": "Destructive rollback wastes work instead of planning first.",
+              "why": "Letting the model edit blindly and wiping the workspace afterward wastes time and tokens compared to inspecting read-only first."
+            },
+            {
+              "text": "Start in `plan` mode (or delegate discovery to a read-only `Plan` subagent with `Read`/`Grep`/`Glob`) to produce and verify the dependency plan, then switch to `acceptEdits` paired with a `PostToolUse` lint/test hook for implementation.",
+              "trace": [
+                { "who": "claude", "text": "Maps callers and invariants read-only in `plan` mode" },
+                { "who": "user", "text": "Approves module boundary plan before any file changes" },
+                { "who": "hook", "text": "Under `acceptEdits`, PostToolUse automatically runs typecheck/lint after edits" }
+              ],
+              "result": "good",
+              "verdict": "Separates read-only planning from supervised, lint-checked edits.",
+              "why": "Using `plan` mode or a read-only subagent avoids premature multi-file churn, and transitioning to `acceptEdits` + `PostToolUse` keeps verified edits fast and clean."
+            },
+            {
+              "text": "Switch to `dontAsk` with zero `allowed_tools` during refactoring so Claude cannot touch anything.",
+              "trace": [
+                { "who": "claude", "text": "Every Read, Grep, and Edit tool call is denied" },
+                { "who": "system", "text": "Agent cannot inspect the codebase or apply the refactor" }
+              ],
+              "result": "bad",
+              "verdict": "Blocks read-only codebase exploration too.",
+              "why": "Denying all tools prevents Claude from reading code or creating an accurate refactor plan."
+            },
+            {
+              "text": "Use `bypassPermissions` interactively so Claude finishes all 14 edits faster without pauses.",
+              "trace": [
+                { "who": "claude", "text": "Immediately rewrites 14 files and runs destructive DB migration command" },
+                { "who": "user", "text": "Spends an hour untangling unreviewed mutations" }
+              ],
+              "result": "bad",
+              "verdict": "Accelerates wrong assumptions and removes shell gates.",
+              "why": "`bypassPermissions` worsens premature edits and removes protection around shell execution."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Use `plan` mode or read-only subagents to validate assumptions before switching to `acceptEdits` and `PostToolUse` verification hooks."
+        }
+      ],
+      "checks": [
+        {
+          "q": "When is `bypassPermissions` appropriate versus `dontAsk`?",
+          "a": "`dontAsk` is preferred for most CI/headless workflows because it auto-denies any unapproved tool call (fail-closed) without hanging; `bypassPermissions` skips all checks and is safe only inside an ephemeral, isolated sandbox container with no sensitive secrets."
+        },
+        {
+          "q": "How do `acceptEdits` and `auto` modes differ in interactive development?",
+          "a": "`acceptEdits` auto-approves file edits (`Edit`/`Write`) while still prompting on shell or external tools; `auto` uses automated safety checks to permit routine safe actions while gating or blocking risky operations."
+        },
+        {
+          "q": "Why assign a read-only tool list (`Read`, `Grep`, `Glob`) to an investigative subagent?",
+          "a": "It prevents the subagent from mutating files or running side-effecting shell commands while keeping verbose search outputs isolated from the parent coordinator's context."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "Which Claude Code permission mode automatically rejects any tool invocation not already matched by explicit allow rules—preventing interactive prompts from hanging a headless CI pipeline?",
+          "options": [
+            "`dontAsk`",
+            "`default`",
+            "`acceptEdits`",
+            "`bypassPermissions`"
+          ],
+          "answer": 0,
+          "why": "`dontAsk` never prompts interactively and fails closed by denying any tool call outside the explicit `allowedTools` / permission rules."
+        },
+        {
+          "q": "You want every edit Claude makes to `src/*.ts` to be automatically formatted with Prettier and checked by `tsc --noEmit` immediately after the file changes. Which hook configuration achieves this?",
+          "options": [
+            "A `PreToolUse` hook matching `Read` that runs `tsc` before reading.",
+            "Adding a `CLAUDE.md` note asking Claude to remember to run Prettier.",
+            "A `PostToolUse` hook matching `Edit|Write` that executes Prettier and `tsc` deterministically.",
+            "Setting `permission_mode=\"plan\"` so TypeScript errors cannot be introduced."
+          ],
+          "answer": 2,
+          "why": "`PostToolUse` hooks execute deterministically immediately after `Edit` or `Write` completes, enforcing formatting and typechecking outside model memory."
+        },
+        {
+          "q": "A headless Agent SDK PR-bot got stuck retrying a flaky integration test 45 times, consuming $38 in a single CI run. Which two configuration settings directly prevent this failure mode?",
+          "options": [
+            "Switching from `dontAsk` to `bypassPermissions` and removing hooks.",
+            "Raising `temperature` to `1.0` and disabling subagents.",
+            "Removing `allowed_tools` and enabling `acceptEdits`.",
+            "Setting strict `max_turns` and `max_budget_usd` limits on `ClaudeAgentOptions`."
+          ],
+          "answer": 3,
+          "why": "Explicit `max_turns` and `max_budget_usd` bounds terminate retry loops cleanly before time or token spend runs away."
+        },
+        {
+          "q": "Which subagent definition best fits a \"security-auditor\" subagent invoked during pull-request checks?",
+          "options": [
+            "Grant `Bash(*)`, `Edit`, and `Write` so the auditor can patch production configs on its own.",
+            "Restrict `tools` to `[\"Read\", \"Grep\", \"Glob\"]` with an explicit audit prompt so it inspects diffs safely in an isolated context without mutating files.",
+            "Disable tool isolation so the auditor shares every raw file read in the parent coordinator's history.",
+            "Run the auditor in `bypassPermissions` mode on the production deployment runner."
+          ],
+          "answer": 1,
+          "why": "A read-only tool subset (`Read`, `Grep`, `Glob`) enforces least privilege and context isolation for audit/review subagents."
+        }
+      ]
+    }
+  },
+  {
+    "id": "7.3",
+    "domain": 7,
+    "title": "Accountability for AI-Generated Code",
+    "summary": "Adopting Claude Code and automated PR workflows accelerates code production, which can erode code quality if teams let AI review bots rubber-stamp AI-written diffs or merge huge uncomprehended patches. Architects preserve human ownership through named human authors and `CODEOWNERS` sign-off, independent human review separated from advisory AI checks, bounded reviewable diffs with verification evidence, and deterministic CI gates.",
+    "keyPoints": [
+      "Preserve **explicit human accountability**: every pull request must have a named human author/owner responsible for understanding, defending, and maintaining the code—never allow anonymous or bot-only merges.",
+      "Separate **advisory AI review from binding human sign-off**: automated Claude PR reviewers can surface edge cases and style smells, but an AI reviewer must never count as the required approval—and an agent must never self-approve its own PR.",
+      "Enforce **`CODEOWNERS` and branch protection** on sensitive paths (authentication, payments, database migrations, IAM/infra) so domain experts review invariant-critical changes.",
+      "Require **bounded, reviewable diff sizes and verification evidence** (tests executed, edge cases verified, architectural rationale) to defeat review fatigue and rubber-stamping on massive AI-generated dumps.",
+      "Run **deterministic CI quality and security gates before human review** (unit/integration tests, SAST, secret scanning, dependency/license checks, schema validators) so human reviewers focus cognitive effort on business logic, architecture, and security invariants.",
+      "Maintain **provenance and dependency hygiene**: track AI-assisted PR metadata/review trails where policy requires and block unvetted packages or hallucinated/incompatible-license dependencies via lockfile and SBOM checks."
+    ],
+    "traps": [
+      {
+        "wrong": "Configure a CI pipeline where a Claude review agent automatically approves and merges PRs written by another Claude coding agent when all unit tests pass.",
+        "why": "AI-to-AI auto-merge removes human accountability, misses unstated business invariants not covered by existing tests, and allows correlated blind spots into production."
+      },
+      {
+        "wrong": "Allow engineers to open single 2,500-line AI-generated PRs with \"Generated by Claude\" as the description.",
+        "why": "Oversized opaque diffs induce reviewer fatigue and rubber-stamping, leaving no engineer able to explain or debug the code during an incident."
+      },
+      {
+        "wrong": "Rely solely on an LLM code-review prompt to catch hardcoded secrets, vulnerable dependencies, or SQL injection instead of deterministic scanners.",
+        "why": "LLM reviews are probabilistic and can miss subtle taint flows or CVE metadata; deterministic SAST, secret scanners, and lockfile/license gates must run unconditionally in CI."
+      },
+      {
+        "wrong": "Ban AI coding assistants completely after one production bug caused by an unreviewed AI PR.",
+        "why": "The root cause is missing review/ownership controls, not AI assistance itself; structured PR size limits, CI gates, and human accountability preserve speed safely."
+      }
+    ],
+    "rule": "Treat AI as a fast co-author and advisory reviewer—never an accountable approver: enforce deterministic CI gates, `CODEOWNERS` human sign-off, bounded diffs, and an owning engineer who can explain every invariant.",
+    "scenarios": [
+      "Fixing AI PR Rubber-Stamping in CI",
+      "High-Risk Auth & Billing Refactor Governance",
+      "Regulated FinTech Auditability & Provenance"
+    ],
+    "examTip": "When an exam scenario describes declining code quality, reviewer burnout, or \"Claude wrote it\" blame-shifting, select the structural governance control (human author + non-AI `CODEOWNERS` approval, bounded PR scope, deterministic CI gates before review, and verification evidence) rather than banning tools or adding AI self-approval.",
+    "study": {
+      "plain": "When Claude can write 500 lines of code in ten seconds, the bottleneck in software engineering shifts from typing to reviewing and owning what ships. If teams let AI merge its own pull requests—or dump huge, unreadable diffs onto tired human reviewers—bugs slip through and nobody understands the codebase during an outage. The fix is keeping a real human engineer accountable for every merge, backed by automated tests and scanners before a human ever reads the diff.",
+      "analogy": "Autopilot can fly a commercial jet smoothly for hours, but aviation rules never let the autopilot sign its own pre-flight safety log—a licensed human captain remains legally and operationally accountable, backed by deterministic instrument checks.",
+      "diagram": {
+        "type": "hub",
+        "title": "Five Controls Preserving Human Ownership of AI-Generated Code",
+        "center": {
+          "label": "Human Code Ownership",
+          "note": "Named engineer owns every merged line"
+        },
+        "spokes": [
+          {
+            "label": "Non-AI Sign-Off",
+            "note": "CODEOWNERS + branch protection; bots never approve"
+          },
+          {
+            "label": "Deterministic CI Gates",
+            "note": "Tests, types, SAST, secrets, license check first"
+          },
+          {
+            "label": "Bounded Diffs",
+            "note": "Small scoped PRs; stop 2,000-line rubber-stamping"
+          },
+          {
+            "label": "Verification Evidence",
+            "note": "Author explains rationale, invariants & edge cases"
+          },
+          {
+            "label": "Advisory AI Review",
+            "note": "Separate Claude review flags smells without merging"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Why AI velocity erodes ownership without structural controls",
+          "body": "**Higher generation speed creates review fatigue, diffused responsibility, and silent invariant drift unless review workflows adapt.**\n\nWhen teams adopt Claude Code or headless PR agents without updating governance, three predictable failures emerge:\n\n- **Rubber-stamping:** Reviewers confronted with massive multi-file AI diffs skim and approve because \"the tests passed.\"\n- **Diffused accountability:** During a 2 a.m. incident, the PR opener says *\"Claude generated that helper\"* and cannot explain concurrency or authorization assumptions.\n- **Self-grading blind spots:** If an AI coding agent opens a PR and an AI review bot approves it (especially using the same model family or prompt framing), correlated omissions go straight to `main`."
+        },
+        {
+          "h": "Separating deterministic gates, advisory AI review, and human sign-off",
+          "body": "**Use automated checks to clear mechanical defects, AI review as an advisory lens, and named humans for final merge authority.**\n\nEffective AI-assisted engineering enforces a strict division of labor in CI/CD:\n\n- **Deterministic CI gates (mandatory):** Unit/integration tests, typechecks, SAST, secret detection, dependency CVE/license scanners, and migration safety checks must pass *before* requesting human review.\n- **Advisory AI review (non-blocking / non-approving):** A dedicated, read-only Claude reviewer can annotate missing edge cases or style inconsistencies, but branch protection strictly excludes bot accounts from required approvals.\n- **Accountable human owner + `CODEOWNERS`:** A named engineer takes responsibility as PR author, and domain `CODEOWNERS` sign off on sensitive paths (auth, payments, permissions, infra) without exception."
+        },
+        {
+          "h": "Bounded PR scope, author rationale, and provenance",
+          "body": "**Require small, single-concern diffs accompanied by author-verified rationale and dependency provenance.**\n\nHuman comprehension scales with diff clarity, not generation speed. Teams preserve ownership by establishing PR contracts:\n\n- **Decompose large AI tasks:** Split cross-cutting refactors into stacked or single-concern PRs (e.g., interface change first, implementation second) rather than one 2,000-line commit.\n- **Explicit author attestation:** The PR template requires the human owner to summarize *why* the approach is safe, which invariants were checked (e.g., idempotency, tenant isolation), and what new tests validate edge cases—preventing blind copy-paste.\n- **Dependency & provenance checks:** Lockfile diffs and SBOM scanners catch hallucinated or copyleft/unapproved packages, while optional AI-assistance tags preserve auditability in regulated environments."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If 100% of existing unit tests pass on an AI-generated PR, human code review is redundant.",
+          "fact": "Existing tests rarely cover new business invariants, subtle race conditions, authorization gaps, or architectural coupling introduced by AI-written code."
+        },
+        {
+          "myth": "Using a second Claude model to review the first Claude model's PR provides independent governance.",
+          "fact": "A second LLM can still share training biases, miss tacit business context, and hold zero legal or on-call accountability; AI review is advisory only, never a substitute for human approval."
+        },
+        {
+          "myth": "Requiring human ownership means developers must type every line manually instead of using Claude Code.",
+          "fact": "Accountability is about comprehension, verification, and merge authority—engineers can leverage Claude Code heavily while scoping diffs, running deterministic checks, and owning every line they merge."
+        }
+      ],
+      "scenario": {
+        "title": "Stopping a silent authorization regression after AI auto-merges",
+        "story": "A SaaS platform team wired a headless Claude Code agent to implement Jira tickets and paired it with a Claude PR-reviewer bot configured to click \"Approve & Auto-Merge\" whenever unit tests went green. Velocity doubled for three weeks—until a tenant-isolation bug reached production.\n\nThe coding agent had added a caching helper that omitted `tenant_id` from the cache key, and the existing unit tests mocked single-tenant calls. The AI reviewer praised the clean syntax and auto-merged the 900-line PR. When the bug surfaced, neither the ticket requester nor the on-call engineer knew the cache helper existed.\n\nThe engineering lead immediately disabled bot merge permissions, enforced GitHub branch protection requiring a named human PR owner plus `CODEOWNERS` approval on `auth/` and `cache/` modules, capped PR diff warnings at 400 lines, required an author invariant-checklist in the PR template, and moved the Claude reviewer to an advisory comment-only role after deterministic SAST and multi-tenant integration tests passed."
+      },
+      "example": {
+        "title": "CI/CD and PR governance policy preserving human code ownership",
+        "lang": "yaml",
+        "code": "pr_accountability_policy:\n  branch_protection:\n    target: \"main\"\n    required_human_approvals: 1\n    require_code_owner_reviews: true\n    exclude_bot_approvals: true        # AI reviewer comments are advisory only\n    dismiss_stale_reviews: true\n  deterministic_ci_gates_before_review:\n    - \"unit-and-integration-tests\"\n    - \"sast-and-secret-scan\"\n    - \"dependency-cve-and-license-check\"\n    - \"diff-size-guard (warn > 400 LOC, require split > 800 LOC unless generated lockfile)\"\n  codeowners_high_risk_paths:\n    \"/src/auth/**\": [\"@security-eng\"]\n    \"/src/billing/**\": [\"@payments-owners\"]\n    \"/migrations/**\": [\"@db-reliability\"]\n  human_author_attestation:\n    required_pr_fields:\n      - \"Named human owner responsible for production support\"\n      - \"Invariants verified (tenant isolation, idempotency, authz)\"\n      - \"New tests added covering failure/edge cases\"\n      - \"ai_assisted: true|false (audit provenance metadata)\"",
+        "notes": [
+          "`exclude_bot_approvals: true` ensures an AI code reviewer can never satisfy required merge approvals.",
+          "Deterministic tests, SAST, secret scans, and diff-size guards run before human reviewers invest attention.",
+          "High-risk paths route through `CODEOWNERS` and require explicit invariant attestation from a named human owner."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Fixing AI PR Rubber-Stamping in CI",
+          "title": "Restoring accountability in an automated PR pipeline",
+          "context": "A product team configured a headless coding agent to open PRs from Jira issues and an AI review bot to approve and auto-merge them if unit tests pass. Two subtle security regressions recently reached production, and engineers admit nobody actually read the merged diffs.",
+          "question": "Which governance change directly restores human ownership without abandoning AI coding productivity?",
+          "options": [
+            {
+              "text": "Upgrade the AI review bot from Haiku to Opus extended thinking and keep auto-merge enabled.",
+              "trace": [
+                { "who": "claude", "text": "Opus reviewer still lacks tacit domain context and auto-merges PR" },
+                { "who": "system", "text": "Zero human engineer reviews or owns the change before production" }
+              ],
+              "result": "bad",
+              "verdict": "Still merges code without human ownership or sign-off.",
+              "why": "A stronger model improves advisory review quality, but AI-only auto-merge still eliminates human accountability."
+            },
+            {
+              "text": "Ask developers to manually add \"LGTM\" in Slack once a week for all PRs merged by the bot.",
+              "trace": [
+                { "who": "system", "text": "Vulnerable PR already merged into production days earlier" },
+                { "who": "user", "text": "Weekly batch sign-off becomes pure ceremonial rubber-stamping" }
+              ],
+              "result": "bad",
+              "verdict": "Post-merge batch sign-off does not prevent defects or build ownership.",
+              "why": "Retrospective batch sign-offs neither gate defective merges nor verify individual PR invariants."
+            },
+            {
+              "text": "Disable bot auto-merge and require a named human owner plus `CODEOWNERS` human approval on branch protection, keep the AI reviewer advisory-only, and run deterministic SAST/test gates before human review.",
+              "trace": [
+                { "who": "app", "text": "Agent opens scoped PR; CI runs unit tests, SAST, and advisory AI review" },
+                { "who": "user", "text": "Named human owner verifies invariants and `CODEOWNERS` reviews diff" },
+                { "who": "system", "text": "Every production change has an accountable human owner and verified gates" }
+              ],
+              "result": "good",
+              "verdict": "Preserves AI speed while enforcing human merge authority and CI gates.",
+              "why": "Requiring human ownership + non-bot `CODEOWNERS` sign-off backed by deterministic CI gates keeps AI in a co-author/advisory role."
+            },
+            {
+              "text": "Ban Claude Code across the engineering org and revert to banning all code-generation tools.",
+              "trace": [
+                { "who": "system", "text": "Productivity drops sharply; engineers lose helpful drafting and triage" },
+                { "who": "user", "text": "Shadow AI usage moves to unmonitored personal tools" }
+              ],
+              "result": "bad",
+              "verdict": "Overcorrects by eliminating safe, governed AI productivity.",
+              "why": "The failure came from removing human review and CI controls, not from using AI assistance itself."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Keep AI coding and review tools advisory; enforce branch protection requiring a named human owner, non-bot `CODEOWNERS` approval, and deterministic CI gates."
+        },
+        {
+          "scenario": "High-Risk Auth & Billing Refactor Governance",
+          "title": "Stopping rubber-stamping on oversized AI-generated PRs",
+          "context": "An engineer uses Claude Code to refactor OAuth token refresh and billing webhook verification, then opens a single 1,900-line PR containing 28 modified files and a one-line summary: \"Refactored auth and billing with Claude.\" Reviewers feel overwhelmed and hesitate to approve or reject.",
+          "question": "Which process control fixes this review failure and preserves genuine human accountability?",
+          "options": [
+            {
+              "text": "Require the engineer to split the work into bounded, single-concern PRs, pass deterministic security/test gates first, document verified auth/idempotency invariants in the PR description, and obtain `@security-eng` and `@payments-owners` `CODEOWNERS` sign-off.",
+              "trace": [
+                { "who": "user", "text": "Splits refactor into 3 small scoped PRs with invariant notes and new tests" },
+                { "who": "system", "text": "CI runs deterministic SAST, webhook signature tests, and diff-size checks" },
+                { "who": "user", "text": "CODEOWNERS review focused 250-line diffs thoroughly and approve" }
+              ],
+              "result": "good",
+              "verdict": "Restores comprehension, domain sign-off, and verifiable ownership.",
+              "why": "Bounding diff size, requiring the author to articulate verified invariants, and routing sensitive paths through `CODEOWNERS` defeats rubber-stamping and confirms real human comprehension."
+            },
+            {
+              "text": "Have Claude generate a 10-paragraph summary inside the same 1,900-line PR so reviewers do not need to inspect the code.",
+              "trace": [
+                { "who": "claude", "text": "Writes fluent summary omitting subtle webhook replay bug in line 1,420" },
+                { "who": "user", "text": "Reviewers read summary instead of code and approve vulnerable PR" }
+              ],
+              "result": "bad",
+              "verdict": "AI summaries cannot replace inspecting bounded code diffs.",
+              "why": "Reviewing an AI-written summary of an unread 1,900-line diff still leaves bugs undetected and removes human accountability."
+            },
+            {
+              "text": "Auto-approve the 1,900-line PR whenever a `PostToolUse` Prettier formatter hook succeeded locally.",
+              "trace": [
+                { "who": "hook", "text": "Code formatting passes cleanly" },
+                { "who": "system", "text": "Formatting check approves broken OAuth signature check into main" }
+              ],
+              "result": "bad",
+              "verdict": "Syntax formatting does not validate security invariants.",
+              "why": "Formatting hooks ensure style consistency, not authentication or billing correctness."
+            },
+            {
+              "text": "Assign the PR to a junior engineer outside the auth team so senior engineers stay unblocked.",
+              "trace": [
+                { "who": "user", "text": "Unfamiliar reviewer misses OAuth token-refresh race condition" },
+                { "who": "system", "text": "Auth outage hits production after merge" }
+              ],
+              "result": "bad",
+              "verdict": "Bypasses domain expertise on high-risk paths.",
+              "why": "Critical paths like auth and billing require qualified `CODEOWNERS` review, not offloading onto uninvolved reviewers."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Defeat AI-PR rubber-stamping with bounded diff sizes, author invariant attestation, deterministic security gates, and domain `CODEOWNERS` approval."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why must automated Claude PR reviewers never count toward required merge approvals?",
+          "a": "An AI reviewer lacks accountability, tacit business context, and deterministic guarantees—and can share blind spots with the AI that generated the code; AI review should remain advisory while humans hold merge authority."
+        },
+        {
+          "q": "Why should deterministic CI checks (tests, SAST, secret/license scans) run before human review on AI-generated PRs?",
+          "a": "Clearing mechanical syntax, security, and dependency defects automatically prevents human reviewers from burning attention on lint/CVE noise so they can focus on business invariants and architecture."
+        },
+        {
+          "q": "How does bounding PR diff size preserve human ownership?",
+          "a": "Small, single-concern PRs stay within human comprehension limits, letting both the PR author and `CODEOWNERS` reviewers verify every assumption instead of rubber-stamping massive diffs."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A team notices that after adopting Claude Code, PR sizes tripled to 1,500+ lines and reviewers are approving changes within 60 seconds without catching subtle logic bugs. Which control most directly addresses this root cause?",
+          "options": [
+            "Turning off all linters so CI finishes faster.",
+            "Replacing human reviewers with an AI approval bot.",
+            "Setting `permission_mode=\"bypassPermissions\"` locally.",
+            "Enforcing bounded PR scope/diff-size policies, requiring the human author to document verified invariants and tests, and keeping `CODEOWNERS` review mandatory."
+          ],
+          "answer": 3,
+          "why": "Smaller scoped diffs, explicit author invariant evidence, and domain `CODEOWNERS` reviews restore real human comprehension and accountability."
+        },
+        {
+          "q": "Which role should an automated Claude code-review tool play in an enterprise CI/CD pipeline?",
+          "options": [
+            "Final merge authority when senior engineers are busy.",
+            "An advisory reviewer that flags potential edge cases and patterns alongside deterministic CI scanners, while branch protection requires independent human sign-off.",
+            "The sole security scanner replacing SAST and secret detection.",
+            "An automated approver for any PR modifying `auth/` or `migrations/`."
+          ],
+          "answer": 1,
+          "why": "AI review adds valuable advisory signal, but deterministic security scanners and accountable human `CODEOWNERS` approvals remain non-negotiable."
+        },
+        {
+          "q": "An engineer merges an AI-generated feature that introduces an unapproved GPL-licensed npm package hallucinated during a coding session. Which deterministic CI control prevents this gap?",
+          "options": [
+            "Automated dependency lockfile verification, CVE, and license-compliance scanning in CI before human merge.",
+            "Adding \"do not install GPL packages\" to the developer's local `CLAUDE.md`.",
+            "Asking Claude in a follow-up chat if the packages are safe.",
+            "Disabling `npm test` in CI."
+          ],
+          "answer": 0,
+          "why": "Deterministic dependency/SBOM and license scanners in CI catch unapproved or incompatible packages reliably regardless of how code was authored."
+        },
+        {
+          "q": "Why is \"self-approval\" (having the same agent session or AI workflow write code and approve its own PR) an anti-pattern?",
+          "options": [
+            "It consumes slightly fewer input tokens than human review.",
+            "Git repositories disallow more than one commit per PR.",
+            "It removes independent verification and human accountability, allowing correlated model blind spots and missing business invariants to reach production.",
+            "Because `PreToolUse` hooks cannot run when an agent opens a PR."
+          ],
+          "answer": 2,
+          "why": "Self-review suffers from correlated blind spots and removes human ownership over production behavior."
+        }
+      ]
+    }
+  }
+]

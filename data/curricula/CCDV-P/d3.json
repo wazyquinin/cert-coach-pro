@@ -1,0 +1,1019 @@
+[
+  {
+    "id": "3.1",
+    "domain": 3,
+    "title": "Telemetry and instrumentation",
+    "summary": "Production Claude systems require end-to-end distributed tracing, token and cache telemetry, grounding traceability, and structured logs so engineers can debug multi-turn agent loops and attribute cost per tenant. At the same time, telemetry pipelines must enforce strict content-capture controls—such as PII redaction and zero-data-retention (ZDR) separation—so debugging visibility never becomes a compliance leak.",
+    "keyPoints": [
+      "Emit a single distributed **root trace** per user task with nested child spans for each `messages.create` turn, tool invocation, subagent delegation, and retrieval step.",
+      "Record per-turn **token and cost metrics**: `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `model`, `stop_reason`, and `tenant_id`.",
+      "Track **cache hit ratio** and prefix stability diagnostics so silent cache-busting (such as unpinned timestamps before `cache_control` breakpoints) surfaces immediately.",
+      "Log **grounding and reasoning traceability** metadata—retrieved chunk IDs, similarity scores, cited source IDs, and thinking/decision summaries—without dumping raw customer payloads into shared log indices.",
+      "Separate **operational metadata** (safe for long-term retention in metrics/APM) from **raw prompt and completion content** when operating under Zero Data Retention (ZDR), HIPAA, or GDPR policies.",
+      "Use structured JSON log events correlated by `trace_id`, `span_id`, `prompt_version`, and `session_id` rather than unstructured print statements."
+    ],
+    "traps": [
+      {
+        "wrong": "Log full unredacted prompt and completion text into standard centralized application logs so every engineer can inspect failures quickly.",
+        "why": "Full payload logging violates Zero Data Retention (ZDR) commitments, leaks PII/PHI into shared log stores, and creates severe compliance exposure."
+      },
+      {
+        "wrong": "Emit independent logs per HTTP call without propagating a parent `trace_id` across tool calls and subagent hops.",
+        "why": "Without a shared `trace_id` and `parent_span_id`, you cannot reconstruct why an agent looped, which tool stalled, or which subagent caused a token spike."
+      },
+      {
+        "wrong": "Track only total `input_tokens` and `output_tokens` without separating `cache_read_input_tokens` and `cache_creation_input_tokens`.",
+        "why": "Aggregate input counts hide whether prompt caching is actually hitting; a broken cache prefix can multiply spend while total input tokens appear flat."
+      },
+      {
+        "wrong": "Disable all telemetry—including token counts, latency, and `stop_reason`—whenever a tenant enables Zero Data Retention.",
+        "why": "ZDR restricts storing sensitive user content, not anonymized operational metadata; disabling all telemetry leaves SREs completely blind during outages."
+      }
+    ],
+    "rule": "Always propagate distributed trace IDs and log rich operational metadata (tokens, cache breakdown, `stop_reason`, tool timings, chunk IDs), while gating or redacting raw message payloads behind privacy-compliant ZDR controls.",
+    "scenarios": [
+      "Multi-Tenant Enterprise SaaS Agent",
+      "Regulated Healthcare Grounding Service",
+      "High-Throughput Support Automation"
+    ],
+    "examTip": "When a question pairs debuggability with privacy or ZDR constraints, pick designs that retain structural metadata (`trace_id`, token/cache metrics, `stop_reason`, chunk IDs, redaction hashes) while excluding or encrypting raw user content.",
+    "study": {
+      "plain": "When a Claude agent runs five turns, calls three tools, and queries a vector database, a single HTTP log line tells you almost nothing. Good instrumentation stitches every step into one trace timeline—showing tokens, cache hits, tool latency, and which retrieved documents supported the answer—while keeping sensitive customer text out of unprotected logs.",
+      "analogy": "Think of telemetry like an airline flight-data and baggage manifest system: air-traffic control always records altitude, fuel burn, and route checkpoints (operational metadata), while sealed passenger medical records stay locked unless explicitly authorized for an investigation.",
+      "diagram": {
+        "type": "flow",
+        "title": "Privacy-Safe Distributed Trace Anatomy",
+        "steps": [
+          {
+            "label": "Request & Context",
+            "note": "Root span: trace_id, tenant_hash, prompt_version",
+            "kind": "app"
+          },
+          {
+            "label": "Retrieval Span",
+            "note": "Chunk IDs, scores, latency (no raw text)",
+            "kind": "tool"
+          },
+          {
+            "label": "Claude Turn Span",
+            "note": "Model, stop_reason, input/cache/output tokens",
+            "kind": "claude"
+          },
+          {
+            "label": "Tool / Subagent Span",
+            "note": "Tool name, is_error, duration_ms, parent_span_id",
+            "kind": "tool"
+          },
+          {
+            "label": "ZDR Exporter Gate",
+            "note": "Metrics + trace tree shipped; PII scrubbed/dropped",
+            "kind": "system"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Distributed traces for agent loops and tool calls",
+          "body": "**Model every user request as a hierarchical trace tree whose spans match agent turns, tool calls, and subagent delegations.**\n\nIn a standard microservice, one request equals one span. In an agentic Claude system, one user request can fan out into a coordinator loop, parallel subagents, MCP tool calls, and retries. Instrument your harness with OpenTelemetry (following GenAI semantic conventions where applicable) so every turn emits a child span carrying `model`, `prompt_version`, `turn_index`, `stop_reason`, and token counts.\n\nPropagate `traceparent` / `trace_id` across tool boundaries—including remote MCP servers and worker queues—so slow downstream APIs, `isError: true` tool failures, and multi-hop subagent timeouts appear on a single waterfall timeline."
+        },
+        {
+          "h": "Token, cost, and cache-performance diagnostics",
+          "body": "**Capture the full four-part token breakdown and `stop_reason` on every Messages API response to explain spend and caching behavior.**\n\nRecording only `input_tokens + output_tokens` hides the biggest cost levers in production Claude workloads. Every turn should record `input_tokens` (uncached suffix), `cache_creation_input_tokens` (writes), `cache_read_input_tokens` (hits), and `output_tokens`, along with computed dollar cost tagged by `tenant_id`, `feature`, and `model`.\n\nCompute cache hit rate as `cache_read_input_tokens / (input_tokens + cache_creation_input_tokens + cache_read_input_tokens)`. When `cache_creation_input_tokens` spikes unexpectedly while `cache_read_input_tokens` drops, you immediately know a dynamic field (like a per-request timestamp, UUID, or reordered tool definition) invalidated the prefix before a `cache_control` breakpoint."
+        },
+        {
+          "h": "Grounding traceability and privacy-compliant content capture",
+          "body": "**Log provenance pointers and structural signals by default, and isolate raw prompt/response capture behind explicit privacy and ZDR policies.**\n\nFor retrieval-grounded and reasoning-heavy systems, operators must trace *why* Claude produced an answer without exposing raw secrets. Emit **grounding metadata**—document IDs, chunk IDs, retriever scores, reranker ranks, and citation indices—plus `stop_reason` and sanitized thinking/decision summaries in structured JSON logs.\n\nUnder Zero Data Retention (ZDR), HIPAA, or enterprise data-residency rules, configure exporters with an explicit **content-capture flag**: default to `capture_content=false` (metadata-only spans and redacted PII regex/NER scrubbing), and allow scoped, short-TTL, encrypted capture only for non-ZDR staging or consented support debugging."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Zero Data Retention means you cannot run observability or cost attribution in production.",
+          "fact": "ZDR governs retention of customer prompt/completion payloads. You can and should emit operational telemetry—token counts, cache metrics, latency, `stop_reason`, tool error codes, and hashed tenant IDs—without storing raw text."
+        },
+        {
+          "myth": "If total input tokens stay steady, prompt caching is working fine.",
+          "fact": "If a prefix breaks, tokens simply shift from `cache_read_input_tokens` to `cache_creation_input_tokens` or uncached `input_tokens`, increasing cost by up to 10x while total input volume looks identical."
+        },
+        {
+          "myth": "Logging the final assistant answer is enough to debug retrieval or agent failures.",
+          "fact": "Final answers do not reveal whether a tool returned stale data, whether retrieval missed the right chunk, or whether the agent burned 12 turns recovering from a schema error."
+        }
+      ],
+      "scenario": {
+        "title": "The silent cache-busting deploy that tripled healthcare spend",
+        "story": "A healthcare SaaS team ran a clinical-policy assistant under strict HIPAA and ZDR requirements. To stay compliant, the team turned off all Claude observability except HTTP 200 status codes and total request duration. When monthly Anthropic billing tripled overnight, the team had no way to tell whether traffic grew, a prompt change broke caching, or agents were stuck in retry loops.\n\nPlatform engineers refactored instrumentation using OpenTelemetry with `capture_content=false`. Each turn logged only safe structural attributes: `tenant_hash`, `prompt_version`, `model`, `stop_reason`, `turn_index`, `retrieved_chunk_ids`, and all four token usage fields. Within an hour of deploying, dashboards showed `cache_read_input_tokens` had dropped to 0% after a release that injected `current_timestamp` at the top of the system prompt instead of the user message. Moving the timestamp restored a 91% cache hit rate while keeping zero PHI in telemetry."
+      },
+      "example": {
+        "title": "Privacy-safe OpenTelemetry span instrumentation for a Claude turn",
+        "lang": "python",
+        "code": "import os\nimport time\nimport anthropic\nfrom opentelemetry import trace\n\ntracer = trace.get_tracer(\"claude.prod.agent\")\nclient = anthropic.Anthropic()\nCAPTURE_CONTENT = os.getenv(\"OTEL_CAPTURE_CONTENT\", \"false\").lower() == \"true\"\n\ndef run_instrumented_turn(messages: list, system_blocks: list, tenant_hash: str, prompt_ver: str):\n    start = time.monotonic()\n    with tracer.start_as_current_span(\"claude.messages.create\") as span:\n        span.set_attributes({\n            \"gen_ai.system\": \"anthropic\",\n            \"gen_ai.request.model\": \"claude-sonnet-4-5\",\n            \"app.tenant_hash\": tenant_hash,\n            \"app.prompt_version\": prompt_ver,\n        })\n        resp = client.messages.create(\n            model=\"claude-sonnet-4-5\",\n            max_tokens=1024,\n            system=system_blocks,\n            messages=messages,\n        )\n        u = resp.usage\n        total_in = u.input_tokens + (u.cache_creation_input_tokens or 0) + (u.cache_read_input_tokens or 0)\n        cache_hit_ratio = (u.cache_read_input_tokens or 0) / total_in if total_in else 0.0\n        span.set_attributes({\n            \"gen_ai.response.finish_reason\": resp.stop_reason,\n            \"gen_ai.usage.input_tokens\": u.input_tokens,\n            \"gen_ai.usage.output_tokens\": u.output_tokens,\n            \"gen_ai.usage.cache_creation_tokens\": u.cache_creation_input_tokens or 0,\n            \"gen_ai.usage.cache_read_tokens\": u.cache_read_input_tokens or 0,\n            \"app.cache_hit_ratio\": round(cache_hit_ratio, 4),\n            \"app.latency_ms\": int((time.monotonic() - start) * 1000),\n        })\n        if CAPTURE_CONTENT:\n            # Only enabled in non-ZDR sandboxed debug environments after PII scrubbing\n            span.set_attribute(\"app.debug.content_redacted\", True)\n        return resp",
+        "variants": {
+          "csharp": "using System.Diagnostics;\nusing Anthropic;\nusing Anthropic.Models.Messages;\n\nstatic readonly ActivitySource Tracer = new(\"claude.prod.agent\");\nvar captureContent = Environment.GetEnvironmentVariable(\"OTEL_CAPTURE_CONTENT\") == \"true\";\n\nasync Task<Message> RunInstrumentedTurn(AnthropicClient client, List<MessageParam> messages, string tenantHash, string promptVer)\n{\n    var sw = Stopwatch.StartNew();\n    using var span = Tracer.StartActivity(\"claude.messages.create\");\n    span?.SetTag(\"gen_ai.system\", \"anthropic\");\n    span?.SetTag(\"gen_ai.request.model\", \"claude-sonnet-4-5\");\n    span?.SetTag(\"app.tenant_hash\", tenantHash);\n    span?.SetTag(\"app.prompt_version\", promptVer);\n\n    var resp = await client.Messages.Create(new MessageCreateParams\n    {\n        Model = \"claude-sonnet-4-5\",\n        MaxTokens = 1024,\n        Messages = messages,\n    });\n\n    var cacheRead = resp.Usage.CacheReadInputTokens ?? 0;\n    var cacheCreate = resp.Usage.CacheCreationInputTokens ?? 0;\n    var totalIn = resp.Usage.InputTokens + cacheCreate + cacheRead;\n    var hitRatio = totalIn > 0 ? (double)cacheRead / totalIn : 0.0;\n\n    span?.SetTag(\"gen_ai.response.finish_reason\", resp.StopReason.ToString());\n    span?.SetTag(\"gen_ai.usage.input_tokens\", resp.Usage.InputTokens);\n    span?.SetTag(\"gen_ai.usage.output_tokens\", resp.Usage.OutputTokens);\n    span?.SetTag(\"gen_ai.usage.cache_creation_tokens\", cacheCreate);\n    span?.SetTag(\"gen_ai.usage.cache_read_tokens\", cacheRead);\n    span?.SetTag(\"app.cache_hit_ratio\", Math.Round(hitRatio, 4));\n    span?.SetTag(\"app.latency_ms\", sw.ElapsedMilliseconds);\n    if (captureContent) span?.SetTag(\"app.debug.content_redacted\", true);\n    return resp;\n}",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\nimport { trace } from \"@opentelemetry/api\";\n\nconst tracer = trace.getTracer(\"claude.prod.agent\");\nconst client = new Anthropic();\nconst CAPTURE_CONTENT = process.env.OTEL_CAPTURE_CONTENT === \"true\";\n\nexport async function runInstrumentedTurn(messages: any[], systemBlocks: any[], tenantHash: string, promptVer: string) {\n  const start = Date.now();\n  return tracer.startActiveSpan(\"claude.messages.create\", async (span) => {\n    try {\n      span.setAttributes({\n        \"gen_ai.system\": \"anthropic\",\n        \"gen_ai.request.model\": \"claude-sonnet-4-5\",\n        \"app.tenant_hash\": tenantHash,\n        \"app.prompt_version\": promptVer,\n      });\n      const resp = await client.messages.create({\n        model: \"claude-sonnet-4-5\",\n        max_tokens: 1024,\n        system: systemBlocks,\n        messages,\n      });\n      const u = resp.usage;\n      const cacheCreate = u.cache_creation_input_tokens ?? 0;\n      const cacheRead = u.cache_read_input_tokens ?? 0;\n      const totalIn = u.input_tokens + cacheCreate + cacheRead;\n      span.setAttributes({\n        \"gen_ai.response.finish_reason\": resp.stop_reason ?? \"unknown\",\n        \"gen_ai.usage.input_tokens\": u.input_tokens,\n        \"gen_ai.usage.output_tokens\": u.output_tokens,\n        \"gen_ai.usage.cache_creation_tokens\": cacheCreate,\n        \"gen_ai.usage.cache_read_tokens\": cacheRead,\n        \"app.cache_hit_ratio\": totalIn ? Number((cacheRead / totalIn).toFixed(4)) : 0,\n        \"app.latency_ms\": Date.now() - start,\n      });\n      if (CAPTURE_CONTENT) span.setAttribute(\"app.debug.content_redacted\", true);\n      return resp;\n    } finally {\n      span.end();\n    }\n  });\n}"
+        },
+        "notes": [
+          "Computes `cache_hit_ratio` from all three input token buckets so prefix invalidation is immediately measurable.",
+          "Tags spans with `prompt_version` and hashed `tenant_hash` to isolate regressions without storing customer identities.",
+          "Gates payload capture behind `OTEL_CAPTURE_CONTENT` so production ZDR traffic never leaks prompts or completions into telemetry."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Regulated Healthcare Grounding Service",
+          "title": "Instrumenting a ZDR-compliant clinical Q&A agent",
+          "context": "A hospital platform runs a retrieval-grounded Claude agent over clinical guidelines under a strict Zero Data Retention (ZDR) agreement. Security forbids storing patient questions or model prose in Datadog, yet SREs need to diagnose high latency, hallucinated citations, and sudden cost increases.",
+          "question": "Which telemetry configuration satisfies both security and debuggability?",
+          "options": [
+            {
+              "text": "Disable OpenTelemetry completely in production and rely on users filing support tickets with screenshots.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Telemetry disabled across all agent and retrieval spans"
+                },
+                {
+                  "who": "claude",
+                  "text": "Answers clinical query using stale guideline chunk"
+                },
+                {
+                  "who": "system",
+                  "text": "No trace ID, token counts, or chunk IDs exist when clinician reports an error"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Zero observability leaves teams blind.",
+              "why": "Dropping all telemetry prevents diagnosing latency bottlenecks, cache regressions, or retrieval errors even though metadata contains no PHI."
+            },
+            {
+              "text": "Emit structured OTel spans with `capture_content=false` carrying `trace_id`, token/cache buckets, `stop_reason`, tool latencies, and retrieved/cited `doc_id`s + scores.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Starts trace with hashed encounter_id and prompt_version"
+                },
+                {
+                  "who": "tool",
+                  "text": "Retrieval span logs doc_ids=[G-104, G-209], scores=[0.88, 0.79], latency=42ms"
+                },
+                {
+                  "who": "claude",
+                  "text": "Turn span logs stop_reason=end_turn, cache_read=4200, output=190, cited_ids=[G-104]"
+                },
+                {
+                  "who": "system",
+                  "text": "Full cost, grounding provenance, and latency visibility with zero PHI stored"
+                }
+              ],
+              "result": "good",
+              "verdict": "Full operational and provenance trace under ZDR.",
+              "why": "Logging structural metadata—token breakdowns, latencies, `stop_reason`, and document/chunk IDs—lets engineers diagnose cost, cache, and grounding issues without retaining raw PHI."
+            },
+            {
+              "text": "Log the full prompt and completion text into standard logs, then run a weekly cron job to delete rows older than 7 days.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Writes unredacted patient prompt into centralized log stream"
+                },
+                {
+                  "who": "system",
+                  "text": "Log replicas and SIEM backups retain PHI for days, violating ZDR"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Violates ZDR and leaks PHI into log backups.",
+              "why": "Once raw patient content enters standard log ingestion pipelines, downstream replicas, indexes, and snapshots violate ZDR immediately."
+            },
+            {
+              "text": "Log only HTTP status codes and overall endpoint latency so no Claude-specific fields are emitted.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Records HTTP 200 and total_duration=4800ms"
+                },
+                {
+                  "who": "system",
+                  "text": "Cannot tell if delay came from vector DB, tool retry, or cache miss"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Insufficient granularity for agent diagnostics.",
+              "why": "HTTP-level timing cannot separate retrieval latency from model generation, tool errors, or cache-creation cost spikes."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Under ZDR, emit rich non-content metadata—trace hierarchies, token/cache breakdowns, tool timings, and document IDs—while keeping raw prompts and completions out of telemetry."
+        },
+        {
+          "scenario": "Multi-Tenant Enterprise SaaS Agent",
+          "title": "Diagnosing a sudden cache-cost spike from trace metrics",
+          "context": "Your team's enterprise research agent has a 12,000-token system prompt + tool catalog with a `cache_control: {\"type\": \"ephemeral\"}` breakpoint. Over the past 24 hours, token spend jumped 4x while request volume stayed flat. You open the telemetry dashboard.",
+          "question": "Which instrumented signal breakdown pinpoints cache invalidation fastest?",
+          "options": [
+            {
+              "text": "Check total `input_tokens + cache_read_tokens + cache_creation_tokens` sum per day.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Sums all three input buckets into one metric"
+                },
+                {
+                  "who": "system",
+                  "text": "Combined total stayed flat at 12.5k/request; masks 10x cost shift"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Combined sum hides cache reads turning into cache writes.",
+              "why": "Summing input buckets conceals the shift from cheap cache reads (0.1x) to expensive cache writes (1.25x) or uncached inputs (1x)."
+            },
+            {
+              "text": "Graph average `output_tokens` per HTTP 200 response across all tenants.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Plots aggregate output_tokens"
+                },
+                {
+                  "who": "system",
+                  "text": "Output tokens are unchanged at ~320/request; root cause remains hidden"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Misses input-side cache-creation cost spike.",
+              "why": "Prompt cache busting inflates input cache-write charges, not output token counts."
+            },
+            {
+              "text": "Alert only when monthly invoice exceeds budget and inspect random user prompts.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Waits until end-of-month invoice arrives"
+                },
+                {
+                  "who": "app",
+                  "text": "Weeks of uncached spend wasted before detection"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Reactive billing check acts weeks too late.",
+              "why": "Billing invoices lag behind real-time token telemetry and do not isolate which `prompt_version` or prefix broke caching."
+            },
+            {
+              "text": "Inspect `cache_creation_input_tokens` vs `cache_read_input_tokens` grouped by `prompt_version` and trace prefix hash.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Queries OTel metrics segmented by prompt_version"
+                },
+                {
+                  "who": "system",
+                  "text": "v2.14 shows cache_read=0 and cache_creation=12,100 on every request"
+                },
+                {
+                  "who": "app",
+                  "text": "Diffs v2.14: finds per-request trace_id injected into system prompt before breakpoint"
+                }
+              ],
+              "result": "good",
+              "verdict": "Pinpoints exact release and cache-busting mechanism.",
+              "why": "Comparing cache creation vs cache read tokens by `prompt_version` immediately reveals whether a deployment invalidated the cached prefix."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Always chart `cache_read_input_tokens`, `cache_creation_input_tokens`, and uncached `input_tokens` separately by `prompt_version` to spot prefix invalidation immediately."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why must `cache_read_input_tokens`, `cache_creation_input_tokens`, and `input_tokens` be tracked separately?",
+          "a": "Because summing them masks cache busting: a broken prefix shifts tokens from cheap cache reads to expensive cache writes or uncached inputs while total volume stays identical."
+        },
+        {
+          "q": "How do you preserve grounding traceability in a ZDR-compliant production system?",
+          "a": "Log structural provenance pointers—retrieved document/chunk IDs, similarity scores, reranker ranks, and cited IDs—alongside `trace_id`, while disabling raw prompt/completion text capture."
+        },
+        {
+          "q": "What attributes belong on every `claude.messages.create` child span in an agent loop?",
+          "a": "At minimum: `trace_id`, `parent_span_id`, `turn_index`, `model`, `prompt_version`, `stop_reason`, all four token counts, latency, and anonymized `tenant_hash`."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A multi-agent financial assistant suddenly experiences 35-second p95 latency spikes. HTTP gateway logs show `POST /chat` taking 35s with status 200. Which instrumentation change most directly enables root-cause isolation?",
+          "options": [
+            "Log the entire raw JSON response body to stdout on every request",
+            "Propagate a single `trace_id` across coordinator spans, each `messages.create` turn, and downstream MCP tool spans with per-span durations",
+            "Increase the HTTP gateway timeout from 30s to 90s",
+            "Emit a daily summary count of total input and output tokens"
+          ],
+          "answer": 1,
+          "why": "Hierarchical distributed tracing across turns, subagents, and tools shows exactly which turn or MCP tool consumed the 35 seconds without drowning logs in raw payloads."
+        },
+        {
+          "q": "Which metric formula accurately measures prompt cache effectiveness on a Claude turn?",
+          "options": [
+            "`output_tokens / input_tokens`",
+            "`cache_creation_input_tokens / output_tokens`",
+            "`cache_read_input_tokens / (input_tokens + cache_creation_input_tokens + cache_read_input_tokens)`",
+            "`(input_tokens + cache_read_input_tokens) / max_tokens`"
+          ],
+          "answer": 2,
+          "why": "Cache hit ratio is the share of total prompt input tokens served from cache (`cache_read_input_tokens`) divided by all three input token buckets."
+        },
+        {
+          "q": "A legal-tech team enforces Zero Data Retention (ZDR) for enterprise clients. Which telemetry field MUST be omitted or scrubbed from standard OTel exports?",
+          "options": [
+            "`stop_reason` and `turn_index`",
+            "Hashed `tenant_id` and `prompt_version`",
+            "`cache_read_input_tokens` and `cache_creation_input_tokens`",
+            "Raw user prompt text and unredacted model completion text"
+          ],
+          "answer": 3,
+          "why": "ZDR prohibits retaining customer prompt and completion content; operational metadata like token counts, `stop_reason`, and prompt version remain safe and essential."
+        },
+        {
+          "q": "Engineers notice a RAG chatbot frequently invents policy numbers, but cannot tell if the vector store missed the policy or Claude ignored it. What lightweight, privacy-safe trace addition solves this?",
+          "options": [
+            "Record `retrieved_chunk_ids`, retriever scores, and `cited_doc_ids` on the retrieval and turn spans",
+            "Switch from structured JSON logging to plain-text debug print statements",
+            "Raise `max_tokens` to 8,192 on every turn",
+            "Remove `prompt_version` tags from spans to reduce cardinality"
+          ],
+          "answer": 0,
+          "why": "Recording retrieved chunk IDs/scores alongside cited IDs creates grounding traceability, showing whether failures stem from retrieval misses or generation unfaithfulness."
+        }
+      ]
+    }
+  },
+  {
+    "id": "3.2",
+    "domain": 3,
+    "title": "Production monitoring and alerting",
+    "summary": "Traditional uptime monitoring—HTTP 200s and CPU usage—misses silent LLM failures like degraded grounding, rising refusal rates, truncated responses, and runaway agent token loops. Production monitoring translates LLM signals into quality, reliability, and cost SLIs/SLOs, pairs them with multi-window burn-rate alerts, and segments dashboards by model snapshot and prompt version to catch drift early.",
+    "keyPoints": [
+      "Define LLM-aware **SLIs and SLOs** covering reliability (5xx/429 error budget), latency (TTFT and end-to-end p95), quality proxies (schema-validation pass rate, citation compliance, refusal rate), and unit economics (cost per successful task).",
+      "Alert on **SLO burn rates** and anomalous behavioral shifts rather than noisy single-request spikes or static CPU thresholds.",
+      "Monitor **`stop_reason` distributions** continuously: jumps in `max_tokens` indicate truncation regressions, while jumps in `refusal` or `tool_use` loop turns indicate safety-filter friction or agent thrashing.",
+      "Segment all dashboards by **`model` snapshot, `prompt_version`, `tenant_id`, and task cohort** so regressions in one slice are never masked by global averages.",
+      "Detect **post-update drift** (after model snapshot upgrades, prompt edits, or KB re-indexing) by comparing canary/shadow cohorts against pinned baselines on refusal rate, output length, tool-call frequency, and user re-ask/escalation rates.",
+      "Separate **cost-per-request** from **tokens-per-successful-task**: a prompt that looks cheaper per call can cost more overall if retries or agent turns double."
+    ],
+    "traps": [
+      {
+        "wrong": "Rely solely on HTTP 5xx rate and p95 API latency as your production SLOs for a tool-using Claude agent.",
+        "why": "An agent returning HTTP 200 with hallucinated tool args, `max_tokens` truncations, or false-positive refusals passes HTTP SLOs while failing users completely."
+      },
+      {
+        "wrong": "Aggregate quality and latency metrics globally across all tenants and prompt versions on a single executive chart.",
+        "why": "A 100% failure on one enterprise tenant or a broken 5% canary prompt gets washed out in the global mean."
+      },
+      {
+        "wrong": "Page on-call engineers every time a single Claude request exceeds 10 seconds or triggers one schema retry.",
+        "why": "Alerting on single-event thresholds causes severe alert fatigue; production alerting should trigger on sustained error-budget burn rate or statistically significant cohort shifts."
+      },
+      {
+        "wrong": "Assume a model snapshot upgrade is healthy just because HTTP error rate stayed at 0%.",
+        "why": "Model updates frequently shift behavioral distributions—such as verbosity, tool-calling eagerness, or refusal rate—requiring explicit behavioral drift monitoring."
+      }
+    ],
+    "rule": "Monitor outcomes and unit economics—not just HTTP 200s—by segmenting SLIs (`stop_reason`, TTFT, valid-schema rate, cost per task, user escalations) by model/prompt version and alerting on sustained SLO burn.",
+    "scenarios": [
+      "Canary Model Snapshot Rollout",
+      "Enterprise Customer Support Agent",
+      "Multi-Tenant Document Extraction Pipeline"
+    ],
+    "examTip": "When an exam scenario describes a silent regression after a prompt or model change (such as shorter answers, higher costs, or more escalations while HTTP 200s stay green), look for behavioral SLIs (`stop_reason`, turn count, schema retry rate, escalation rate) segmented by version.",
+    "study": {
+      "plain": "A Claude API call can return `200 OK` and still be broken—maybe it stopped mid-sentence at `max_tokens`, refused a valid customer request, or burned 15 turns calling the same tool. Production monitoring tracks those behavioral signals as SLIs, alerts when error budgets burn too fast, and watches for drift whenever a model or prompt changes.",
+      "analogy": "Monitoring an LLM service only by HTTP 200s is like judging a restaurant solely by whether plates leave the kitchen: you also need to track burnt dishes (`max_tokens`), returned orders (user retries/escalations), and ingredient waste per meal (cost per completed task).",
+      "diagram": {
+        "type": "hub",
+        "title": "Four Pillars of Production Claude SLIs",
+        "center": {
+          "label": "Claude SLOs",
+          "note": "Segmented by model + prompt_version"
+        },
+        "spokes": [
+          {
+            "label": "Availability & Latency",
+            "note": "429/5xx rate, TTFT p95, E2E turn duration"
+          },
+          {
+            "label": "Behavioral & Stop Reason",
+            "note": "end_turn vs max_tokens vs refusal vs tool turns"
+          },
+          {
+            "label": "Quality & Grounding",
+            "note": "Schema pass rate, citation rate, escalation/re-ask"
+          },
+          {
+            "label": "Unit Economics",
+            "note": "Cost per resolved task, cache hit %, token anomaly"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Designing SLIs and SLOs for LLM-backed services",
+          "body": "**Pair classic infrastructure SLIs with LLM behavioral and unit-economic SLIs so silent quality failures breach an SLO.**\n\nInfrastructure SLIs—non-5xx availability, Time to First Token (TTFT) p95, and total completion latency—measure transport health, but not whether Claude succeeded. Add **behavioral SLIs** tailored to the workload:\n\n- **Structural validity rate**: percentage of extraction/tool calls passing JSON schema and semantic validation on the first attempt.\n- **Clean-stop rate**: share of turns ending in `end_turn` or valid `tool_use` rather than `max_tokens` truncation or unexpected `refusal`.\n- **Task efficiency & cost**: median and p95 turns per task, plus cost per *completed* task (not merely cost per API call)."
+        },
+        {
+          "h": "Dashboards, burn-rate alerting, and anomaly detection",
+          "body": "**Alert on multi-window SLO burn rates and segmented token/cost anomalies rather than raw single-request spikes.**\n\nSingle-request outliers happen naturally in non-deterministic systems. Instead, compute **error-budget burn rate** (e.g., page when a 1-hour and 5-minute window both burn >14x the monthly budget) for availability, schema validity, or truncation spikes.\n\nFor token and cost telemetry, build dashboards showing p50/p95 `input_tokens`, `output_tokens`, `cache_hit_ratio`, and daily spend **per tenant and per workflow**. Configure anomaly alerts on sudden jumps in turns-per-session (runaway agent loops), sharp drops in cache hit ratio, or per-tenant quota saturation before a single tenant exhausts shared rate limits."
+        },
+        {
+          "h": "Detecting quality drift and post-update regressions",
+          "body": "**Segment every behavioral signal by `model` snapshot and `prompt_version` to catch subtle drift immediately after releases.**\n\nModel updates and prompt edits rarely break with a crash; instead, they shift output distributions. A new snapshot might become overly cautious (spiking `refusal` rates on legitimate medical/security queries), overly verbose (pushing responses into `max_tokens`), or hesitant to call a verification tool.\n\nTrack downstream **implicit quality signals**—human escalation rate, user immediate re-ask rate, thumbs-down ratio, and post-edit acceptance—split side by side between baseline and canary versions so regressions are caught within minutes of rollout rather than weeks later via customer churn."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Cost per API call is the primary economic metric to optimize and monitor.",
+          "fact": "A cheaper prompt or smaller model that needs 3 retries or escalates 30% more tickets to humans increases total cost per *resolved* task."
+        },
+        {
+          "myth": "Prompt quality drift can only be measured by running expensive LLM judges on 100% of traffic.",
+          "fact": "High-signal behavioral proxies—`stop_reason` shifts, schema retry rate, turn-count inflation, citation rate, and user escalation/re-ask rate—detect drift continuously at near-zero cost."
+        },
+        {
+          "myth": "Global p95 latency and average accuracy dashboards are sufficient for multi-tenant platforms.",
+          "fact": "Global averages hide localized regressions affecting specific tenants, languages, document classes, or canary prompt versions."
+        }
+      ],
+      "scenario": {
+        "title": "The 'healthy' model upgrade that doubled support escalations",
+        "story": "An enterprise SaaS support team upgraded its customer-facing agent from an older snapshot to a newer Claude snapshot on a Friday afternoon. Standard APM dashboards stayed completely green: 99.98% HTTP 200s, p95 TTFT actually improved by 120ms, and token cost per call stayed slightly lower. On Monday morning, support managers reported that human agent escalation queues had nearly doubled over the weekend.\n\nWhen SREs segmented behavioral telemetry by `model_version`, the cause jumped off the screen: on the new snapshot, `stop_reason == \"refusal\"` and `max_tokens` stops had barely moved, *but* average tool calls per ticket had dropped from 2.4 to 0.7 while `escalate_to_human` invocations spiked 95%. The updated model was interpreting an ambiguous refund instruction conservatively and escalating instead of calling `lookup_order_eligibility` first. The team pinned the prior model snapshot, added an explicit SLO alert on `escalation_rate` and `tool_calls_per_session` per `model_version`, and added tool-invocation checks to their canary gate."
+      },
+      "example": {
+        "title": "Computing segmented LLM SLIs and burn-rate check",
+        "lang": "python",
+        "code": "from dataclasses import dataclass\n\n@dataclass\nclass TurnSignal:\n    model_version: str\n    prompt_version: str\n    stop_reason: str\n    schema_valid: bool\n    cost_usd: float\n    escalated: bool\n\ndef evaluate_window_slis(events: list[TurnSignal], slo_valid_target: float = 0.99) -> dict:\n    by_cohort: dict[tuple[str, str], list[TurnSignal]] = {}\n    for ev in events:\n        by_cohort.setdefault((ev.model_version, ev.prompt_version), []).append(ev)\n\n    report = {}\n    error_budget = 1.0 - slo_valid_target  # e.g., 0.01 for 99% SLO\n    for cohort, items in by_cohort.items():\n        n = len(items)\n        valid_rate = sum(1 for x in items if x.schema_valid) / n\n        truncation_rate = sum(1 for x in items if x.stop_reason == \"max_tokens\") / n\n        refusal_rate = sum(1 for x in items if x.stop_reason == \"refusal\") / n\n        escalation_rate = sum(1 for x in items if x.escalated) / n\n        burn_rate = (1.0 - valid_rate) / error_budget\n        report[f\"{cohort[0]}@{cohort[1]}\"] = {\n            \"count\": n,\n            \"schema_valid_rate\": round(valid_rate, 4),\n            \"truncation_rate\": round(truncation_rate, 4),\n            \"refusal_rate\": round(refusal_rate, 4),\n            \"escalation_rate\": round(escalation_rate, 4),\n            \"burn_rate\": round(burn_rate, 2),\n            \"page_alert\": n >= 100 and burn_rate > 14.4,\n        }\n    return report",
+        "variants": {
+          "csharp": "record TurnSignal(string ModelVersion, string PromptVersion, string StopReason, bool SchemaValid, double CostUsd, bool Escalated);\n\nDictionary<string, object> EvaluateWindowSlis(IEnumerable<TurnSignal> events, double sloValidTarget = 0.99)\n{\n    var errorBudget = 1.0 - sloValidTarget;\n    var report = new Dictionary<string, object>();\n    foreach (var g in events.GroupBy(e => (e.ModelVersion, e.PromptVersion)))\n    {\n        var items = g.ToList();\n        double n = items.Count;\n        var validRate = items.Count(x => x.SchemaValid) / n;\n        var truncRate = items.Count(x => x.StopReason == \"max_tokens\") / n;\n        var refusalRate = items.Count(x => x.StopReason == \"refusal\") / n;\n        var escRate = items.Count(x => x.Escalated) / n;\n        var burnRate = (1.0 - validRate) / errorBudget;\n        report[$\"{g.Key.ModelVersion}@{g.Key.PromptVersion}\"] = new\n        {\n            count = items.Count,\n            schema_valid_rate = Math.Round(validRate, 4),\n            truncation_rate = Math.Round(truncRate, 4),\n            refusal_rate = Math.Round(refusalRate, 4),\n            escalation_rate = Math.Round(escRate, 4),\n            burn_rate = Math.Round(burnRate, 2),\n            page_alert = items.Count >= 100 && burnRate > 14.4,\n        };\n    }\n    return report;\n}",
+          "typescript": "interface TurnSignal {\n  modelVersion: string;\n  promptVersion: string;\n  stopReason: string;\n  schemaValid: boolean;\n  costUsd: number;\n  escalated: boolean;\n}\n\nexport function evaluateWindowSlis(events: TurnSignal[], sloValidTarget = 0.99) {\n  const byCohort = new Map<string, TurnSignal[]>();\n  for (const ev of events) {\n    const key = `${ev.modelVersion}@${ev.promptVersion}`;\n    const arr = byCohort.get(key) ?? [];\n    arr.push(ev);\n    byCohort.set(key, arr);\n  }\n  const errorBudget = 1 - sloValidTarget;\n  const report: Record<string, unknown> = {};\n  for (const [cohort, items] of byCohort) {\n    const n = items.length;\n    const validRate = items.filter((x) => x.schemaValid).length / n;\n    const truncRate = items.filter((x) => x.stopReason === \"max_tokens\").length / n;\n    const refusalRate = items.filter((x) => x.stopReason === \"refusal\").length / n;\n    const escRate = items.filter((x) => x.escalated).length / n;\n    const burnRate = (1 - validRate) / errorBudget;\n    report[cohort] = {\n      count: n,\n      schema_valid_rate: Number(validRate.toFixed(4)),\n      truncation_rate: Number(truncRate.toFixed(4)),\n      refusal_rate: Number(refusalRate.toFixed(4)),\n      escalation_rate: Number(escRate.toFixed(4)),\n      burn_rate: Number(burnRate.toFixed(2)),\n      page_alert: n >= 100 && burnRate > 14.4,\n    };\n  }\n  return report;\n}"
+        },
+        "notes": [
+          "Segments every behavioral metric by `(model_version, prompt_version)` so canary regressions cannot hide behind baseline traffic.",
+          "Computes `burn_rate` against the `1 - slo_valid_target` error budget and gates paging on minimum sample size (`n >= 100`) to avoid false pages during low traffic.",
+          "Tracks `truncation_rate`, `refusal_rate`, and `escalation_rate` alongside schema validity to detect behavioral drift early."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Canary Model Snapshot Rollout",
+          "title": "Catching silent regression during a 10% canary rollout",
+          "context": "You roll out a new Claude model snapshot to 10% of production traffic for a structured contract-extraction pipeline. HTTP 200 availability is 99.99% and p95 latency is unchanged, yet downstream legal analysts complain the canary produces incomplete clause lists.",
+          "question": "Which monitoring setup would have caught this automatically before analysts noticed?",
+          "options": [
+            {
+              "text": "Alert when aggregate p95 HTTP latency across all 100% of traffic exceeds 8 seconds.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Canary runs at 10% traffic with normal latency"
+                },
+                {
+                  "who": "system",
+                  "text": "Global p95 stays at 2.1s; zero alerts fired"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Ignores behavioral signals and dilutes the 10% canary.",
+              "why": "Latency did not change, and global aggregation across 100% of traffic hides issues localized to the 10% canary slice."
+            },
+            {
+              "text": "Page on-call if any single extraction response returns fewer than 10 clauses.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Legitimate 1-page NDA contains only 4 clauses"
+                },
+                {
+                  "who": "system",
+                  "text": "Triggers 300 false-positive pages per hour; team mutes channel"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Noisy single-request threshold causes alert fatigue.",
+              "why": "Valid short documents naturally have fewer clauses; paging on raw per-request counts floods on-call engineers."
+            },
+            {
+              "text": "Segment `stop_reason == \"max_tokens\"` rate, schema retry rate, and mean `output_tokens` by `model_version`, alerting on canary-vs-baseline divergence.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Emits stop_reason and token metrics tagged with model_version"
+                },
+                {
+                  "who": "system",
+                  "text": "Canary shows max_tokens rate jumped from 0.2% to 14.5% due to verbose preamble"
+                },
+                {
+                  "who": "hook",
+                  "text": "Automated canary burn-rate alert fires within 10 minutes and halts rollout"
+                }
+              ],
+              "result": "good",
+              "verdict": "Detects truncation drift specifically on the canary slice.",
+              "why": "Segmenting `stop_reason` and output-token distributions by `model_version` isolates the canary's `max_tokens` truncation surge immediately."
+            },
+            {
+              "text": "Increase `max_tokens` on all requests permanently and remove `model_version` tags from dashboards.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Strips model_version labels and raises token cap blindly"
+                },
+                {
+                  "who": "system",
+                  "text": "Masks future regressions across model snapshots"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Removes visibility into why the regression happened.",
+              "why": "Blindly raising limits without version-segmented telemetry hides root causes like unwanted preamble verbosity or loop regressions."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Always segment behavioral SLIs (`max_tokens` rate, `refusal` rate, schema retries) by `model_version` and `prompt_version` so small canary regressions fire alerts fast."
+        },
+        {
+          "scenario": "Enterprise Customer Support Agent",
+          "title": "Preventing runaway loop spend from hitting shared quotas",
+          "context": "Your multi-tenant support agent shares a single organization-tier token-per-minute quota. Occasionally, a tenant submits malformed ticket attachments that cause the agent to invoke tools repeatedly for 20+ turns, burning tokens and triggering 429 rate limits for other tenants.",
+          "question": "Which monitoring and alerting design best detects and contains this issue?",
+          "options": [
+            {
+              "text": "Track `turns_per_session` and `tokens_per_task` p95 per `tenant_id`, and alert on anomalous per-tenant TPM burn rate alongside loop-turn thresholds.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Logs turn_index and cumulative tokens per session + tenant_id"
+                },
+                {
+                  "who": "system",
+                  "text": "Detects Tenant-B hitting 18 turns/session and 40x baseline TPM burn"
+                },
+                {
+                  "who": "hook",
+                  "text": "Alert triggers tenant throttling and isolates noisy neighbor before global 429s hit"
+                }
+              ],
+              "result": "good",
+              "verdict": "Catches noisy-neighbor loops before fleet-wide 429s.",
+              "why": "Per-tenant turn-count and TPM burn-rate telemetry identifies runaway loops early so you can throttle or cap the offending tenant before shared quotas saturate."
+            },
+            {
+              "text": "Track only global 429 error counts across the entire cluster.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Alert fires only after all tenants already experience 429 failures"
+                },
+                {
+                  "who": "app",
+                  "text": "No telemetry shows which tenant or workflow caused the spike"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Alerts only after blast radius hits every tenant.",
+              "why": "Global 429 alerts are lagging indicators that neither prevent cross-tenant impact nor identify the culprit tenant."
+            },
+            {
+              "text": "Monitor application server CPU and memory utilization with a 5-minute alert.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Agent spends 98% of time waiting on Claude API and MCP I/O"
+                },
+                {
+                  "who": "system",
+                  "text": "Server CPU stays at 12%; token quota melts down silently"
+                }
+              ],
+              "result": "bad",
+              "verdict": "CPU stays low during API-bound token storms.",
+              "why": "LLM agents are I/O- and token-bound; host CPU metrics rarely reflect runaway model loops."
+            },
+            {
+              "text": "Send a weekly CSV cost breakdown by tenant to finance.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Generates CSV 6 days after the incident"
+                },
+                {
+                  "who": "app",
+                  "text": "Provides zero real-time protection against quota exhaustion"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Weekly reporting cannot stop live quota saturation.",
+              "why": "Batch cost reports cannot trigger timely operational mitigation during a live token spike."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Instrument per-tenant `turns_per_session` and token burn rate so runaway agent loops are caught before they exhaust shared API quotas."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why are HTTP 200 rate and API latency insufficient SLOs for a Claude application?",
+          "a": "A Claude endpoint can return HTTP 200 quickly while truncating answers (`max_tokens`), triggering false refusals, failing JSON semantic checks, or spiraling into expensive retry loops."
+        },
+        {
+          "q": "What does a sudden rise in `stop_reason == \"max_tokens\"` after a deployment usually indicate?",
+          "a": "Output truncation caused by increased response verbosity, an undersized `max_tokens` budget, or runaway repetitive generation—requiring investigation before users receive clipped outputs."
+        },
+        {
+          "q": "Why should canary monitoring segment behavioral SLIs by `model_version` and `prompt_version`?",
+          "a": "Global averages dilute small canary traffic (e.g., 5–10%); version-segmented dashboards expose localized drops in tool usage, citation rate, or valid schemas immediately."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "After deploying a new system prompt to 10% of users, HTTP 5xx stays at 0% and p95 latency drops slightly, yet support escalations surge 60% in the canary cohort. Which dashboard view exposes the regression fastest?",
+          "options": [
+            "Behavioral SLIs (`stop_reason`, `tool_calls_per_session`, `escalation_rate`) segmented by `prompt_version`",
+            "Cluster-wide CPU and memory utilization",
+            "Total monthly Anthropic spend summed across all environments",
+            "Global average HTTP response size in bytes"
+          ],
+          "answer": 0,
+          "why": "Version-segmented behavioral SLIs isolate the 10% canary cohort and reveal shifts in tool invocation, refusals, or escalations even when HTTP metrics stay green."
+        },
+        {
+          "q": "A team wants to replace a noisy alert ('fire whenever any request takes > 12s') with an SLO-aligned alert for their streaming assistant. Which approach is best?",
+          "options": [
+            "Lower the threshold to 8s so engineers respond faster",
+            "Disable all latency alerting because LLM latency is inherently variable",
+            "Alert on multi-window error-budget burn rate for TTFT p95 > target and E2E task failure rate",
+            "Alert only when the Anthropic status page reports an outage"
+          ],
+          "answer": 2,
+          "why": "Multi-window burn-rate alerting filters out transient single-request jitter while paging reliably when sustained latency or failure degradation threatens the monthly SLO."
+        },
+        {
+          "q": "Team A's prompt edit lowered per-call token cost by 15%, but total weekly spend rose 25% and customer satisfaction fell. Which SLI best explains the contradiction?",
+          "options": [
+            "HTTP 200 percentage",
+            "Number of deployed MCP tools",
+            "Average DNS lookup latency",
+            "Cost per *successfully resolved task* (accounting for retries, extra turns, and human escalations)"
+          ],
+          "answer": 3,
+          "why": "Unit economics must measure cost per completed outcome; cheaper individual turns can trigger more retries or multi-turn loops that raise end-to-end cost."
+        },
+        {
+          "q": "Which `stop_reason` shift after a knowledge-base update should trigger an immediate quality investigation?",
+          "options": [
+            "An increase in `end_turn` stops with valid citations",
+            "A sharp spike in `refusal` or `max_tokens` stops concentrated in specific document cohorts",
+            "A steady `tool_use` ratio on multi-step lookup queries",
+            "Lower `cache_creation_input_tokens` after stabilizing the system prompt"
+          ],
+          "answer": 1,
+          "why": "Spikes in `refusal` (possible adversarial or noisy retrieved text triggering safety filters) or `max_tokens` (truncation) signal real user-facing regressions."
+        }
+      ]
+    }
+  },
+  {
+    "id": "3.3",
+    "domain": 3,
+    "title": "Trace analysis at scale",
+    "summary": "At millions of daily requests, storing or manually reading every trace is impossible—and naive uniform random sampling misses rare 0.5% failure modes that ruin enterprise trust. Analyzing traces at scale combines tail-based and stratified sampling with trace-shape aggregation and failure-cohort slicing to surface systemic patterns invisible in any single trace.",
+    "keyPoints": [
+      "Use **tail-based sampling** at the collector/pipeline boundary: retain 100% of errors, `max_tokens`/`refusal` stops, high-turn loops, extreme latency outliers, and negative-feedback sessions, while sampling healthy baseline traces at 1–5%.",
+      "Apply **stratified sampling** across key dimensions (`tenant_id`, `workflow`, `doc_type`, `model_version`) so high-volume simple queries do not crowd out low-volume, high-risk workflows.",
+      "Aggregate **trace shapes**—turn counts, tool-call sequences (e.g., repeated `search -> empty -> search` loops), token growth per turn, and time-split across model vs tool I/O—to spot structural waste.",
+      "Run **failure-cohort analysis** by slicing error and retry rates across metadata dimensions (`mcp_server`, `doc_format`, `prompt_version`, `context_length_bucket`) to quantify the exact population affected.",
+      "Recognize the limitation of **head-based sampling**: deciding to keep or drop at turn 1 discards the rare multi-turn failure that only happens on turn 6.",
+      "Feed top quantified failure cohorts directly into offline golden evaluation suites and targeted observability alerts."
+    ],
+    "traps": [
+      {
+        "wrong": "Use 1% uniform head-based random sampling across all production requests to cut tracing storage costs.",
+        "why": "Head-based sampling decides before the request finishes, dropping 99% of rare failures, slow tail outliers, and multi-turn loops—and misses small enterprise cohorts completely."
+      },
+      {
+        "wrong": "Debug fleet-wide quality complaints by reading 5–10 individual error traces picked by hand.",
+        "why": "Cherry-picking individual traces invites confirmation bias and cannot quantify whether a bug affects 0.1% of requests or 35% of a specific document cohort."
+      },
+      {
+        "wrong": "Aggregate all agent traces into a single average turn count without inspecting tool-sequence patterns or cohort slices.",
+        "why": "A global average of 2.3 turns hides a 5% cohort trapped in 15-turn retry loops against one flaky MCP server."
+      },
+      {
+        "wrong": "Keep 100% of full-payload debug traces forever in hot storage regardless of traffic volume.",
+        "why": "Unbounded 100% trace storage explodes observability bills and query latency without improving diagnostic signal."
+      }
+    ],
+    "rule": "Sample at the tail (100% of anomalies + stratified healthy baseline), then aggregate trace shapes and slice failure cohorts to turn rare anecdotal bugs into quantified systemic fixes.",
+    "scenarios": [
+      "High-Volume Document Extraction Fleet",
+      "Multi-Tool Coding & Support Platform",
+      "Enterprise Multi-Tenant AI Gateway"
+    ],
+    "examTip": "If a scenario asks how to catch rare 0.5–2% failures at high volume or explain why an issue hits only certain users/documents, choose **tail-based + stratified sampling** paired with **failure-cohort aggregation**—never uniform head-based sampling.",
+    "study": {
+      "plain": "When your agent handles a million sessions a day, you cannot read every trace—and if you randomly keep 1% at the start of a request, you throw away 99% of your bugs. Instead, wait until each trace finishes (tail sampling), keep all the weird or broken ones plus a balanced slice of healthy ones, and group them to see which tools, tenants, or document types fail together.",
+      "analogy": "Airport security doesn't inspect 1% of passengers before they enter the building and ignore alarms later; it flags every triggered alarm at the gate (tail sampling) and audits patterns across terminals to see if one scanner lane causes 80% of delays (cohort analysis).",
+      "diagram": {
+        "type": "flow",
+        "title": "Tail-Based Sampling & Cohort Analysis Pipeline",
+        "steps": [
+          {
+            "label": "100% Live Spans",
+            "note": "Buffered briefly in OTel tail-sampling collector",
+            "kind": "app"
+          },
+          {
+            "label": "Tail Policy Decision",
+            "note": "Keep 100% errors, >p99 latency, >6 turns, negative feedback",
+            "kind": "hook"
+          },
+          {
+            "label": "Stratified Baseline",
+            "note": "Keep 2% healthy traces balanced per tenant & workflow",
+            "kind": "claude"
+          },
+          {
+            "label": "Shape & Cohort Aggregator",
+            "note": "Group by tool n-grams, turn depth, doc_type, model_ver",
+            "kind": "tool"
+          },
+          {
+            "label": "Quantified Root Cause",
+            "note": "Surface systemic bugs + export failing cases to evals",
+            "kind": "system"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Head-based vs. tail-based and stratified sampling",
+          "body": "**Decide whether to retain a trace after it completes—not at the start—and stratify baseline sampling across key cohorts.**\n\nWith **head-based sampling**, the SDK flips a coin on request arrival (e.g., keep 2%). At that moment, nobody knows if turn 5 will hit an MCP timeout, exceed 40,000 tokens, or trigger a refusal. You end up paying to store mostly boring successes while missing 98% of failures.\n\n**Tail-based sampling** buffers spans in the OpenTelemetry Collector until the root trace closes, then keeps 100% of traces matching anomaly rules (`error=true`, `stop_reason in {max_tokens, refusal}`, `turns > 6`, `latency > p99`, or explicit user thumbs-down) plus a **stratified baseline** (e.g., 2% per `tenant_tier` and `workflow_type`) so healthy comparisons stay statistically fair."
+        },
+        {
+          "h": "Trace-shape aggregation across agent loops",
+          "body": "**Compress multi-turn traces into structural signatures—turn count, tool n-grams, and token slope—to expose systemic inefficiency.**\n\nIndividual traces look noisy, but when you aggregate 100,000 traces by **trace shape**, systemic anti-patterns stand out immediately:\n\n- **Tool-loop n-grams**: sequences like `search_kb -> search_kb -> search_kb -> fallback` reveal poor tool descriptions or missing empty-result guidance.\n- **Time-split attribution**: comparing cumulative Claude generation ms vs MCP tool I/O ms vs queue wait ms shows whether optimization belongs in caching/routing or external service tuning.\n- **Context-growth curves**: plotting `input_tokens` by `turn_index` reveals which tools return bloated payloads that force early compaction."
+        },
+        {
+          "h": "Failure-cohort analysis to quantify systemic issues",
+          "body": "**Slice failure rates across metadata dimensions to pinpoint concentrated root causes masked by fleet-wide averages.**\n\nA 1.5% overall failure rate sounds minor until **failure-cohort analysis** shows that 100% of those failures happen inside a single segment—such as `file_format=scanned_pdf`, `region=eu-west`, `context_tokens > 80k`, or `mcp_server=billing-v2`.\n\nBy computing failure concentration (percentage of total errors vs share of total traffic) across dimensions, engineers move from guessing over single screenshots to prioritized fixes with exact expected impact—and export representative traces from the top cohort straight into regression evaluation suites."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Increasing uniform random sampling from 1% to 10% solves rare-failure visibility.",
+          "fact": "10% head sampling multiplies storage cost by 10x while still discarding 90% of critical production failures; tail-based sampling captures 100% of failures at lower total cost."
+        },
+        {
+          "myth": "Tracing is only useful for inspecting one failed session at a time.",
+          "fact": "The highest-leverage value of trace data at scale comes from aggregating shapes (tool sequences, turn counts) and slicing failure cohorts across dimensions."
+        },
+        {
+          "myth": "High-volume workflows give representative averages for the whole platform.",
+          "fact": "Without stratified sampling, a simple FAQ bot generating 90% of requests will completely mask catastrophic failures in a lower-volume contract-review workflow."
+        }
+      ],
+      "scenario": {
+        "title": "Finding the 1.2% bug that broke enterprise renewals",
+        "story": "An AI workflow platform processed 1.4 million agent runs per day with a 98.8% overall success rate. Using 1% head-based sampling, engineers rarely saw failed traces in their APM UI, and when they did, the traces looked unrelated. Yet three flagship enterprise accounts threatened churn because their complex multi-document audits kept timing out.\n\nThe platform team deployed an OpenTelemetry tail-sampling collector configured to keep 100% of traces with `error=true`, `turns >= 8`, or `duration_ms > 15000`, plus a 1% stratified sample per `tenant_id`. After 48 hours, cohort aggregation revealed the hidden pattern: 87% of all fleet timeouts belonged to traces where `tool_sequence` contained `fetch_spreadsheet -> parse_csv -> parse_csv` on files exceeding 5MB, exclusively among enterprise tenants using the new `excel-bridge` MCP server. Fixing `excel-bridge` pagination and returning structured size errors cut fleet timeouts by 84% in one release."
+      },
+      "example": {
+        "title": "Tail-sampling filter and failure-cohort aggregator",
+        "lang": "python",
+        "code": "import hashlib\nfrom collections import Counter, defaultdict\n\ndef should_keep_trace(trace: dict, baseline_pct: float = 0.02) -> bool:\n    # Tail-based policy: always retain anomalies and multi-turn outliers\n    if trace.get(\"has_error\") or trace.get(\"stop_reason\") in {\"max_tokens\", \"refusal\"}:\n        return True\n    if trace.get(\"turn_count\", 0) > 6 or trace.get(\"duration_ms\", 0) > 15000:\n        return True\n    if trace.get(\"user_feedback\") == \"negative\":\n        return True\n    # Stratified deterministic sample per (tenant_tier, workflow) for healthy baseline\n    key = f\"{trace['tenant_tier']}:{trace['workflow']}:{trace['trace_id']}\".encode()\n    bucket = int(hashlib.sha256(key).hexdigest()[:8], 16) / 0xFFFFFFFF\n    return bucket < baseline_pct\n\ndef summarize_failure_cohorts(traces: list[dict]) -> list[tuple[str, int, float]]:\n    cohort_total: Counter = Counter()\n    cohort_fail: Counter = Counter()\n    tool_ngrams: dict[str, Counter] = defaultdict(Counter)\n\n    for t in traces:\n        cohort = f\"{t['workflow']}|{t['doc_type']}|{t['prompt_version']}\"\n        cohort_total[cohort] += 1\n        if t.get(\"has_error\"):\n            cohort_fail[cohort] += 1\n            sig = \" -> \".join(t.get(\"tool_sequence\", [])[-3:])\n            tool_ngrams[cohort][sig] += 1\n\n    ranked = []\n    for cohort, fails in cohort_fail.most_common(5):\n        rate = round(fails / cohort_total[cohort], 4)\n        top_pattern = tool_ngrams[cohort].most_common(1)[0][0] if tool_ngrams[cohort] else \"none\"\n        ranked.append((f\"{cohort} (top={top_pattern})\", fails, rate))\n    return ranked",
+        "variants": {
+          "csharp": "using System.Security.Cryptography;\nusing System.Text;\n\nbool ShouldKeepTrace(TraceSummary t, double baselinePct = 0.02)\n{\n    if (t.HasError || t.StopReason is \"max_tokens\" or \"refusal\") return true;\n    if (t.TurnCount > 6 || t.DurationMs > 15000 || t.UserFeedback == \"negative\") return true;\n    var raw = Encoding.UTF8.GetBytes($\"{t.TenantTier}:{t.Workflow}:{t.TraceId}\");\n    var hash = SHA256.HashData(raw);\n    var bucket = BitConverter.ToUInt32(hash, 0) / (double)uint.MaxValue;\n    return bucket < baselinePct;\n}\n\nrecord TraceSummary(string TraceId, string TenantTier, string Workflow, string DocType, string PromptVersion, bool HasError, string StopReason, int TurnCount, int DurationMs, string? UserFeedback, string[] ToolSequence);",
+          "typescript": "import { createHash } from \"crypto\";\n\nexport interface TraceSummary {\n  traceId: string;\n  tenantTier: string;\n  workflow: string;\n  docType: string;\n  promptVersion: string;\n  hasError: boolean;\n  stopReason: string;\n  turnCount: number;\n  durationMs: number;\n  userFeedback?: \"positive\" | \"negative\";\n  toolSequence: string[];\n}\n\nexport function shouldKeepTrace(t: TraceSummary, baselinePct = 0.02): boolean {\n  if (t.hasError || t.stopReason === \"max_tokens\" || t.stopReason === \"refusal\") return true;\n  if (t.turnCount > 6 || t.durationMs > 15000 || t.userFeedback === \"negative\") return true;\n  const hex = createHash(\"sha256\").update(`${t.tenantTier}:${t.workflow}:${t.traceId}`).digest(\"hex\").slice(0, 8);\n  return parseInt(hex, 16) / 0xffffffff < baselinePct;\n}\n\nexport function summarizeFailureCohorts(traces: TraceSummary[]) {\n  const totals = new Map<string, number>();\n  const fails = new Map<string, number>();\n  for (const t of traces) {\n    const cohort = `${t.workflow}|${t.docType}|${t.promptVersion}`;\n    totals.set(cohort, (totals.get(cohort) ?? 0) + 1);\n    if (t.hasError) fails.set(cohort, (fails.get(cohort) ?? 0) + 1);\n  }\n  return [...fails.entries()]\n    .sort((a, b) => b[1] - a[1])\n    .slice(0, 5)\n    .map(([cohort, count]) => ({ cohort, failures: count, failureRate: Number((count / (totals.get(cohort) ?? 1)).toFixed(4)) }));\n}"
+        },
+        "notes": [
+          "Evaluates sampling *after* the trace completes so errors, truncations, refusals, and >6-turn loops are never dropped.",
+          "Hashes `(tenant_tier, workflow, trace_id)` for stratified healthy baseline sampling across cohorts.",
+          "Combines cohort failure rate with trailing `tool_sequence` signatures to pinpoint both *who* fails and *how* the loop behaves."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Enterprise Multi-Tenant AI Gateway",
+          "title": "Choosing a sampling architecture for 2M daily traces",
+          "context": "Your gateway handles 2 million Claude agent traces daily. Storage budgets only allow keeping ~5% of full trace trees. Currently, 1% uniform head-based sampling drops almost every rare 0.4% tool-timeout loop before anyone can inspect it.",
+          "question": "Which sampling strategy fits within the ~5% storage budget while capturing rare failures?",
+          "options": [
+            {
+              "text": "Raise uniform head-based sampling from 1% to 5% at the client SDK.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Keeps 5% of incoming requests randomly before execution"
+                },
+                {
+                  "who": "system",
+                  "text": "95% of rare 0.4% tool-timeout failures are still discarded"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Still discards 95% of production failures.",
+              "why": "Head-based sampling cannot predict which request will fail later; even at 5%, nearly every rare failure is lost."
+            },
+            {
+              "text": "Implement tail-based sampling in the collector: retain 100% of errors, >p99 latency, and >6-turn loops (~1.5% of traffic) plus a 3% stratified healthy baseline.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Streams all spans to stateful tail-sampling collector"
+                },
+                {
+                  "who": "hook",
+                  "text": "Retains 100% of error, refusal, max_tokens, and high-latency traces"
+                },
+                {
+                  "who": "system",
+                  "text": "Total stored volume ~4.5%, with complete failure visibility across every tenant tier"
+                }
+              ],
+              "result": "good",
+              "verdict": "Captures 100% of anomalies within budget.",
+              "why": "Tail-based sampling keeps every rare failure and outlier while stratified sampling preserves a balanced healthy comparison set inside the 5% budget."
+            },
+            {
+              "text": "Store traces only for the single largest tenant and drop all other tenants.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Drops 100% of traces for smaller and mid-market tenants"
+                },
+                {
+                  "who": "system",
+                  "text": "Zero visibility when niche workflows or new tenants fail"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Creates complete blind spots across other tenants.",
+              "why": "Dropping smaller tenants violates multi-tenant observability and misses cohort-specific regressions."
+            },
+            {
+              "text": "Drop tool-call child spans and keep only root HTTP spans for 100% of requests.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Strips Claude turn and MCP tool child spans"
+                },
+                {
+                  "who": "system",
+                  "text": "Sees that 0.4% of requests failed, but has no turn or tool data to diagnose why"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Loses the internal trace detail needed for root cause.",
+              "why": "Root spans without turn and tool children cannot reveal which tool timed out or which turn looped."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Tail-based sampling with a stratified healthy baseline captures 100% of rare multi-turn failures without exceeding tight storage budgets."
+        },
+        {
+          "scenario": "High-Volume Document Extraction Fleet",
+          "title": "Isolating a hidden failure pattern through cohort slicing",
+          "context": "A nightly extraction pipeline reports a 97.5% success rate overall. However, three insurance partners complain their claim packets fail intermittently. Reading 10 individual error traces reveals mixed timeouts and JSON validation errors with no obvious single culprit.",
+          "question": "Which trace-analysis method turns these scattered failures into an actionable diagnosis?",
+          "options": [
+            {
+              "text": "Immediately swap the Claude model to a larger tier for all extraction traffic.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Larger model still hits OCR tool timeouts on >25-page EOBs"
+                },
+                {
+                  "who": "system",
+                  "text": "Cost increases 5x while failures persist"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Expensive guess that misses an OCR/tool bottleneck.",
+              "why": "Upgrading models without trace-cohort diagnosis wastes budget when the underlying bottleneck sits in a tool or specific document cohort."
+            },
+            {
+              "text": "Read 20 more random traces by hand until an engineer spots something familiar.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Manual spot-checking across unstructured traces"
+                },
+                {
+                  "who": "system",
+                  "text": "Misses correlation between partner document length and OCR tool retries"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Anecdotal inspection cannot quantify systemic slices.",
+              "why": "Human inspection of small samples cannot reliably detect multi-dimensional correlations across thousands of runs."
+            },
+            {
+              "text": "Calculate the global mean `duration_ms` across all 2.5% failed requests.",
+              "trace": [
+                {
+                  "who": "system",
+                  "text": "Mean failure duration = 9.4s"
+                },
+                {
+                  "who": "app",
+                  "text": "Single average gives no clue about partners, doc types, or tools"
+                }
+              ],
+              "result": "bad",
+              "verdict": "Global averages obscure cohort concentration.",
+              "why": "A single aggregate metric strips away the dimensions (`doc_type`, `partner_id`, `tool_sequence`) needed to isolate root causes."
+            },
+            {
+              "text": "Aggregate failed traces by cohort (`partner_id`, `doc_type`, `page_count_bucket`, `tool_sequence`) and rank by failure concentration and error rate.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Runs cohort grouping over 7 days of tail-sampled traces"
+                },
+                {
+                  "who": "system",
+                  "text": "Finds 79% of errors occur in cohort doc_type=scanned_eob + pages>25 with tool_ngram=ocr->retry->timeout"
+                },
+                {
+                  "who": "app",
+                  "text": "Targets OCR batching fix at >25-page EOBs; fleet success jumps to 99.6%"
+                }
+              ],
+              "result": "good",
+              "verdict": "Quantifies the exact cohort and failing loop.",
+              "why": "Cohort slicing combined with tool-sequence aggregation uncovers concentrated failure modes that look random when viewing individual traces."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Run failure-cohort analysis across metadata dimensions and tool-sequence shapes before changing prompts or models."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why does head-based uniform sampling fail for rare multi-turn agent bugs?",
+          "a": "Because the keep/drop decision happens before execution, discarding 95–99% of rare tool timeouts, `max_tokens` truncations, and loop regressions."
+        },
+        {
+          "q": "What should a tail-based sampling policy retain alongside 100% of failures?",
+          "a": "A small stratified sample (e.g., 1–5%) of healthy traces balanced across tenants, workflows, and model versions for fair baseline comparisons."
+        },
+        {
+          "q": "What is trace-shape aggregation?",
+          "a": "Grouping high-volume traces by structural patterns—such as turn count, tool-call n-grams, and token slope—to detect systemic loops or tool bottlenecks."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An SRE enables 2% uniform head-based sampling on a 1M-req/day Claude service. A regression causes 0.5% of requests to enter a 12-turn retry loop. Why is head-based sampling poorly suited here?",
+          "options": [
+            "Head-based sampling doubles Anthropic API token billing",
+            "Head-based sampling prevents OpenTelemetry from recording `model_version`",
+            "Head-based sampling drops 98% of traces before knowing which ones looped, leaving too few failure traces for cohort diagnosis",
+            "Head-based sampling forces synchronous blocking on every tool call"
+          ],
+          "answer": 2,
+          "why": "Sampling on entry discards the vast majority of rare downstream failures; tail-based sampling retains 100% of high-turn loops and errors after completion."
+        },
+        {
+          "q": "In a tail-based sampling collector, which set of traces should always be retained at 100%?",
+          "options": [
+            "Traces with errors, `max_tokens`/`refusal` stops, high turn counts, >p99 latency, or negative user feedback",
+            "Only traces from the most frequent FAQ workflow",
+            "Only traces whose `input_tokens` are under 500",
+            "Traces randomly selected by `tenant_id` hash alone"
+          ],
+          "answer": 0,
+          "why": "Tail policies target completed traces exhibiting anomalous outcomes—errors, bad stop reasons, loops, latency tails, or poor user feedback—paired with a stratified healthy baseline."
+        },
+        {
+          "q": "When performing failure-cohort analysis on 50,000 sampled traces, what does slicing by `tool_sequence` n-grams uniquely reveal?",
+          "options": [
+            "Whether TLS certificates are about to expire",
+            "Whether a user's browser blocked third-party cookies",
+            "The exact Anthropic data-center rack running inference",
+            "Recurring behavioral loops (such as `search -> empty -> search -> timeout`) concentrated in specific workflows"
+          ],
+          "answer": 3,
+          "why": "Aggregating tool-call sequences surfaces systemic retry loops and tool-selection confusion across thousands of traces."
+        },
+        {
+          "q": "Why should healthy baseline sampling in a multi-tenant agent system be *stratified* by workflow and tenant tier?",
+          "options": [
+            "Because OpenTelemetry forbids sampling more than one tenant",
+            "So high-volume simple workflows do not drown out low-volume, mission-critical workflows in baseline comparisons",
+            "To ensure every user receives identical model responses",
+            "So tail-based sampling no longer needs collector memory"
+          ],
+          "answer": 1,
+          "why": "Stratification guarantees representative healthy baselines for every workflow and tenant tier, preventing high-volume endpoints from crowding out niche enterprise paths."
+        }
+      ]
+    }
+  }
+]

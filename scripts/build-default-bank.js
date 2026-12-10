@@ -16,10 +16,10 @@ const read = (f) => {
 const { hardIssues } = require('../src/bank-style');
 // Content version of the shipped bank, shown in Settings. Bump it when questions are revised.
 const BANK_VERSION = '2.1.0';
-const GUIDE = 'CCA-F Exam Guide v1.0 (July 2026)';
+const GUIDE = 'CCAR-F Exam Guide v1.1 (November 2026)';
 const LETTERS = ['A', 'B', 'C', 'D'];
 const valid = (q) =>
-  q && q.id && /^[1-5]\.[0-9]$/.test(q.task_statement) && ['Exam-level', 'Expert', 'Diabolical'].includes(q.difficulty) &&
+  q && q.id && /^[1-9]\.[1-9][0-9]?$/.test(q.task_statement) && ['Exam-level', 'Expert', 'Diabolical'].includes(q.difficulty) &&
   ['single', 'select_two'].includes(q.format) && String(q.question || '').trim() && LETTERS.every((l) => String((q.options || {})[l] || '').trim()) &&
   Array.isArray(q.correct) && String(q.why || '').trim() && !hardIssues(q).length; // hardIssues checks the key count
 

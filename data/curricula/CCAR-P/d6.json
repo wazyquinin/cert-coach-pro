@@ -1,0 +1,839 @@
+[
+  {
+    "id": "6.1",
+    "domain": 6,
+    "title": "Unsupportable Commitments in Requirements and SLAs",
+    "summary": "Discovery notes and draft SLAs frequently contain commitments—such as 100% accuracy guarantees, sub-second latency on multi-step agent loops, or incompatible data-residency promises—that a probabilistic Claude architecture cannot satisfy as written. Architects must spot the binding mismatch early and resolve it through either explicit requirement clarification or a concrete architectural redesign.",
+    "keyPoints": [
+      "Flag absolute accuracy claims (e.g., \"zero hallucinations\" or \"100% autonomous correctness\") because LLM outputs are probabilistic and require deterministic validation, confidence/escalation paths, or human-in-the-loop gates.",
+      "Compare stated latency SLAs (such as `p99 < 1.5s`) against end-to-end call topology: multi-turn agent loops, Opus-tier extended thinking, uncached large prompts, and sequential MCP calls cannot satisfy tight synchronous SLAs.",
+      "Verify that data residency, zero-data-retention (ZDR), and regulatory commitments align with the chosen deployment surface (`Anthropic API`, `Amazon Bedrock`, `Google Vertex AI`, or `Microsoft Foundry`) and any third-party MCP servers.",
+      "Resolve unsupportable SLAs by either reframing the requirement (tiered SLAs, measurable precision/recall targets, explicit fallback states) or changing the architecture (routing to `claude-haiku-4-5`, prompt caching, deterministic workflows, or pre-computed RAG).",
+      "Reconcile conflicting stakeholder goals—such as zero human review alongside irreversible financial side effects and zero error liability—before committing to a delivery contract.",
+      "Include degradation and quota-exhaustion behavior in SLAs so upstream provider rate limits (`429`) or outages trigger bounded fallback paths rather than silent SLA breaches."
+    ],
+    "traps": [
+      {
+        "wrong": "Accept a \"100% hallucination-free\" SLA clause and promise to satisfy it by adding stricter wording to the system prompt.",
+        "why": "Prompt wording shifts probability distributions but never creates a mathematical guarantee; production guarantees require deterministic verification or human review gates."
+      },
+      {
+        "wrong": "Commit to a 1-second p99 latency SLA for an autonomous agent that executes three sequential tool calls and extended thinking.",
+        "why": "Each sequential model turn and tool round-trip adds hundreds of milliseconds to several seconds; no prompt tweak can overcome serial round-trip physics."
+      },
+      {
+        "wrong": "Assure legal stakeholders that a ZDR agreement on a first-party API satisfies a strict regional cloud-boundary residency mandate.",
+        "why": "Zero-data-retention governs retention duration after processing, not the geographic or cloud-provider boundary where inference executes."
+      },
+      {
+        "wrong": "Sign off on an unlimited-throughput SLA without modeling token-per-minute (TPM) quotas, caching hit rates, or fallback routing.",
+        "why": "Traffic spikes can exhaust provider TPM/RPM quotas, causing `429` cascades unless quotas, caching, and degraded-mode fallbacks are scoped in the SLA."
+      }
+    ],
+    "rule": "Never sign an SLA that treats probabilistic model outputs or serial agent loops as deterministic sub-second guarantees—either change the architecture to bound the path or reframe the SLA with measurable thresholds, fallbacks, and human gates.",
+    "scenarios": [
+      "Regulated Financial Advisory Intake",
+      "High-Volume Customer Support SLA Negotiation",
+      "Enterprise Legal Clause Automation"
+    ],
+    "examTip": "When a question shows discovery notes or a draft SLA with multiple demands, isolate the single physical or probabilistic impossibility (e.g., 100% accuracy without verification, sub-second p99 on a multi-turn agent, or residency on an incompatible surface) and look for the option that directly reconciles it.",
+    "study": {
+      "plain": "When business teams write early wish-lists or draft SLAs for an AI project, they often borrow numbers from traditional deterministic software—like \"always right,\" \"under 500 milliseconds,\" and \"runs anywhere with zero risk.\" An architect's job during discovery is to catch promises that break the laws of probability, network latency, or cloud boundaries before engineers build the wrong system.",
+      "analogy": "Promising 100% autonomous accuracy and sub-second response on a complex multi-step agent is like promising a custom-tailored suit will be hand-sewn in two minutes with zero fittings and a lifetime perfection guarantee—you either switch to off-the-rack sizing (a deterministic workflow) or set realistic tailoring checkpoints.",
+      "diagram": {
+        "type": "compare",
+        "title": "Unsupportable Draft SLAs vs. Architecturally Grounded SLAs",
+        "left": {
+          "title": "Unsupportable Commitment",
+          "tone": "bad",
+          "items": [
+            "\"100% factual accuracy with no human review\"",
+            "\"p99 < 800ms for 5-step agent + Opus thinking\"",
+            "\"EU-only cloud residency via ZDR header\"",
+            "\"99.99% uptime on a single uncached API tier\""
+          ]
+        },
+        "right": {
+          "title": "Grounded Resolution",
+          "tone": "good",
+          "items": [
+            "\">=98% schema-verified precision + HITL escalation\"",
+            "\"Haiku router + cached workflow (< 1.2s) / async deep path\"",
+            "\"Regional Bedrock/Vertex endpoint inside cloud boundary\"",
+            "\"Prompt caching + rate-limit fallback + degraded UX\""
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "Spotting probabilistic and correctness impossibilities",
+          "body": "**Probabilistic language models cannot satisfy absolute zero-error SLAs without deterministic verification or human escalation.**\n\nDiscovery notes often state requirements such as *\"Claude must never misclassify an invoice\"* or *\"all legal summaries must be 100% accurate without human review.\"* Even with strong retrieval grounding and structured outputs (`json_schema`), non-zero residual error remains across ambiguous, out-of-distribution, or adversarial inputs.\n\nTo resolve an unsupportable correctness commitment, clarify the SLA into two enforceable layers:\n\n- **Measurable quality targets:** Define precision, recall, or groundedness thresholds evaluated against a representative golden dataset (e.g., >=97% field accuracy on standard forms).\n- **Deterministic & human backstops:** Add code-level invariant checks (totals matching, valid ID lookups) and route low-confidence, ungrounded, or irreversible decisions to a human review queue."
+        },
+        {
+          "h": "Reconciling latency, cost, and call-topology conflicts",
+          "body": "**End-to-end SLA targets must account for model tier, reasoning tokens, prompt size, and serial tool round-trips.**\n\nA common discovery mismatch pairs a synchronous UI latency ceiling (such as `p95 < 1.5s`) with an architecture that invokes an orchestrator, retrieves 40 documents, runs `claude-opus-4-6` with extended thinking, and calls three sequential MCP tools. Time-to-first-token plus output generation across multiple turns easily exceeds 10–25 seconds.\n\nYou resolve this mismatch by choosing one of two levers—and documenting the trade-off explicitly:\n\n- **Architectural simplification:** Replace the open-ended agent loop with a deterministic workflow, route simple requests to `claude-haiku-4-5`, enable prompt caching on shared system/reference prefixes, and parallelize independent tool lookups.\n- **Requirement clarification:** Split the SLA into a fast synchronous acknowledgment/triage tier and an asynchronous background processing SLA for deep multi-step analysis."
+        },
+        {
+          "h": "Aligning residency, availability, and quota commitments",
+          "body": "**Compliance and uptime SLAs fail when deployment surfaces, third-party tools, or token quotas contradict the promise.**\n\nStating that all customer inputs remain inside a specific cloud boundary while specifying a first-party SaaS endpoint—or promising strict data residency while sending context to an unvetted external MCP server—creates an immediate architectural contradiction. Similarly, promising `99.95%` availability without accounting for provider TPM/RPM limits, surge retries, or fallback routing leaves the SLA unenforceable during peak load.\n\nClose these gaps during discovery by mapping every data hop (model endpoint, vector store, MCP tool, observability sink) to its geographic boundary and pairing availability SLAs with concrete reliability controls: prompt caching to lower TPM consumption, exponential backoff with idempotency keys, and degraded fallback paths when upstream inference throttles."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If the client insists on a 100% accuracy SLA, we can meet it by switching from Sonnet to Opus.",
+          "fact": "Higher-tier models reduce error rates on complex reasoning, but they are still probabilistic and cannot mathematically guarantee zero errors without deterministic checks or human oversight."
+        },
+        {
+          "myth": "Prompt caching makes any multi-step agent loop satisfy sub-second p99 latency targets.",
+          "fact": "Prompt caching reduces time-to-first-token and input cost on repeated prefixes, but output token generation and multiple sequential tool round-trips still dominate total wall-clock latency."
+        },
+        {
+          "myth": "SLA feasibility only needs to be reviewed after the pilot is built and measured.",
+          "fact": "Catching impossible latency, residency, or zero-error commitments during discovery prevents wasted implementation and legal contract disputes later."
+        }
+      ],
+      "scenario": {
+        "title": "Fixing a contradictory wealth-management SLA before kickoff",
+        "story": "During discovery for a wealth-management advisor copilot, the business sponsor circulated a draft SLA requiring: (1) p99 response time under 1.2 seconds in the advisor portal, (2) 100% accuracy on tax-loss harvesting recommendations with zero human compliance review, and (3) strict in-region EU data residency.\n\nThe lead architect reviewed the proposed design—a multi-turn agent calling `claude-opus-4-6` with extended thinking over an uncached 35,000-token compliance manual—and flagged all three clauses as unsupportable together. Multi-turn Opus thinking averaged 14 seconds, autonomous tax recommendations carried irreversible financial liability, and the draft used a global API endpoint.\n\nIn the revised requirements spec, the team split the UX into a cached `claude-haiku-4-5` retrieval-and-drafting path (< 1.5s time-to-first-token via SSE streaming) paired with deterministic tax-rule validation, mandatory advisor sign-off before trade execution, and an EU-region cloud marketplace deployment (`Amazon Bedrock` / `Google Vertex AI`). Both legal and product signed off on the clarified SLA before sprint 1."
+      },
+      "example": {
+        "title": "Draft SLA feasibility audit and resolution contract",
+        "lang": "yaml",
+        "code": "sla_review:\n  workload: \"Customer Billing Dispute Assistant\"\n  unsupportable_commitments:\n    - clause: \"p99 latency <= 900ms for full dispute resolution\"\n      conflict: \"Proposed 4-turn agent + 25k uncached context + sequential CRM/ledger MCP calls averages 6.8s\"\n      resolution_type: \"architecture_and_sla_split\"\n      resolution:\n        synchronous_tier: \"Deterministic Haiku classifier + cached policy prefix (p95 <= 1.1s)\"\n        asynchronous_tier: \"Deep ledger investigation queue for complex disputes (p95 <= 20s)\"\n    - clause: \"100% refund accuracy with fully autonomous payout\"\n      conflict: \"Probabilistic extraction cannot guarantee zero over-refunds on ambiguous receipts\"\n      resolution_type: \"deterministic_guard_and_hitl\"\n      resolution:\n        quality_target: \">= 98.5% precision on golden eval set\"\n        hard_control: \"Code-enforced refund cap ($100) + idempotency key; >$100 routed to human approval\"\n    - clause: \"All PII stays inside eu-central-1 VPC\"\n      conflict: \"Draft architecture calls global first-party endpoint and external SaaS MCP\"\n      resolution_type: \"deployment_surface_change\"\n      resolution: \"Deploy via regional Bedrock/Vertex endpoint in eu-central-1 and self-host internal MCP inside VPC\"",
+        "notes": [
+          "Every flagged clause pairs the concrete architectural conflict with a specific resolution type.",
+          "Latency is resolved by splitting a fast deterministic/cached path from an async deep investigation tier.",
+          "Correctness is resolved via measurable eval precision plus deterministic caps and human-in-the-loop escalation."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Healthcare Clinical Intake Triage",
+          "title": "Resolving an impossible latency SLA in discovery",
+          "context": "A hospital network's draft SLA mandates a synchronous p99 response under 1.0 second for an intake triage assistant. The proposed design sends a 60,000-token clinical guideline packet on every call to `claude-opus-4-6` with extended thinking enabled and executes three sequential EHR MCP lookups before returning a triage score.",
+          "question": "Which action resolves this unsupportable SLA commitment?",
+          "options": [
+            {
+              "text": "Keep the Opus extended-thinking agent loop and add a system prompt instruction telling Claude to answer concisely in under 50 words.",
+              "trace": [
+                { "who": "app", "text": "Sends 60k tokens + Opus extended thinking + 3 sequential MCP calls" },
+                { "who": "claude", "text": "Generates short final answer after 9 seconds of thinking and tool turns" },
+                { "who": "system", "text": "p99 latency stays above 11 seconds; SLA continuously breached" }
+              ],
+              "result": "bad",
+              "verdict": "Short output does not remove thinking or round-trips.",
+              "why": "Pre-fill/input processing of 60k uncached tokens, extended thinking latency, and three sequential tool round-trips still vastly exceed 1.0 second regardless of output length."
+            },
+            {
+              "text": "Flag the 1.0s p99 SLA as incompatible with multi-turn Opus thinking; either split into a cached Haiku fast-triage workflow with pre-fetched EHR context and async deep review, or revise the SLA target.",
+              "trace": [
+                { "who": "system", "text": "Discovery review flags serial tool + Opus thinking latency mismatch" },
+                { "who": "app", "text": "Pre-fetches EHR context in parallel and uses cached Haiku classifier for fast triage" },
+                { "who": "claude", "text": "Returns structured fast-triage score while complex cases stream to async review" }
+              ],
+              "result": "good",
+              "verdict": "Aligns call topology and SLA tiers cleanly.",
+              "why": "Pre-fetching EHR data, switching to a cached fast-tier workflow, or clarifying a tiered SLA directly eliminates the serial latency bottleneck."
+            },
+            {
+              "text": "Enable streaming (`stream=True`) so the full multi-turn agent response finishes inside 1.0 second p99.",
+              "trace": [
+                { "who": "app", "text": "Enables SSE streaming on the final turn" },
+                { "who": "claude", "text": "Still completes 3 MCP tool turns and thinking before user-facing tokens start" },
+                { "who": "system", "text": "Time-to-completion remains 8–12s; streaming does not speed up total execution" }
+              ],
+              "result": "bad",
+              "verdict": "Streaming improves perceived responsiveness, not total latency.",
+              "why": "Streaming cannot begin emitting the final answer until tool calls and reasoning complete, nor does it shorten total wall-clock execution."
+            },
+            {
+              "text": "Increase client HTTP timeouts to 30 seconds and keep the 1.0s SLA wording as an aspirational target.",
+              "trace": [
+                { "who": "app", "text": "Raises HTTP timeout to 30s without changing architecture or SLA" },
+                { "who": "system", "text": "Requests succeed slowly at 10s, triggering contractual SLA penalties" }
+              ],
+              "result": "bad",
+              "verdict": "Leaves an unenforceable contractual commitment in place.",
+              "why": "Raising client timeouts prevents dropped connections but leaves the organization bound to an SLA the architecture violates on every request."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "When a tight latency SLA collides with multi-turn reasoning and large uncached context, either simplify/cache the fast path or renegotiate a tiered SLA."
+        },
+        {
+          "scenario": "Enterprise Legal Clause Automation",
+          "title": "Handling a zero-error autonomous sign-off demand",
+          "context": "During discovery for a vendor contract review system, procurement asks for a written guarantee that Claude will extract indemnity caps with \"100% accuracy and zero human review\" and automatically countersign vendor agreements in DocuSign.",
+          "question": "How should the architect resolve this requirement before architecture sign-off?",
+          "options": [
+            {
+              "text": "Add a second Claude self-check turn asking \"Are you 100% sure?\" and accept the zero-error autonomous countersign SLA.",
+              "trace": [
+                { "who": "claude", "text": "Extracts wrong indemnity cap from scanned table" },
+                { "who": "claude", "text": "Self-check confirms its own misread with high confidence" },
+                { "who": "tool", "text": "Countersigns legally binding contract with flawed liability cap" }
+              ],
+              "result": "bad",
+              "verdict": "Self-verification still fails probabilistically on irreversible actions.",
+              "why": "Asking the model to verify itself does not convert a probabilistic system into a 100% deterministic guarantee."
+            },
+            {
+              "text": "Use structured JSON Schema outputs so extracted numbers are guaranteed to be factually accurate.",
+              "trace": [
+                { "who": "claude", "text": "Returns syntactically valid JSON with fabricated cap value" },
+                { "who": "tool", "text": "Passes schema validation and auto-signs erroneous agreement" }
+              ],
+              "result": "bad",
+              "verdict": "Schema compliance guarantees format, not factual truth.",
+              "why": "Constrained JSON decoding eliminates syntax errors, not semantic misreadings or hallucinations."
+            },
+            {
+              "text": "Keep the 100% autonomous guarantee in the SLA and add a post-signing audit script that alerts legal once a week.",
+              "trace": [
+                { "who": "tool", "text": "Auto-signs flawed contracts immediately" },
+                { "who": "system", "text": "Weekly audit discovers invalid indemnity terms after contracts are binding" }
+              ],
+              "result": "bad",
+              "verdict": "Post-hoc alerts cannot undo legally binding signatures.",
+              "why": "Countersigning contracts is irreversible; post-execution review violates risk and accountability requirements."
+            },
+            {
+              "text": "Reject the zero-error autonomous guarantee; reframe the SLA around benchmarked extraction precision with deterministic range checks and mandatory human legal sign-off before DocuSign execution.",
+              "trace": [
+                { "who": "system", "text": "Clarifies SLA: measurable extraction recall/precision + HITL execution gate" },
+                { "who": "claude", "text": "Extracts indemnity clauses with verbatim source citations" },
+                { "who": "user", "text": "Legal reviewer verifies highlighted clause and triggers DocuSign" }
+              ],
+              "result": "good",
+              "verdict": "Replaces impossible promise with verifiable human-gated workflow.",
+              "why": "Separating probabilistic extraction from irreversible legal execution preserves automation value while eliminating the unsupportable zero-error commitment."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Never commit to 100% autonomous accuracy on irreversible actions; pair measurable extraction quality targets with deterministic checks and human approval gates."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why can't a zero-data-retention (ZDR) agreement resolve a strict regional data-residency requirement on its own?",
+          "a": "ZDR controls how long inputs and outputs are retained after processing, whereas data residency governs where inference and data processing physically occur (which requires selecting an appropriate regional deployment surface such as Bedrock, Vertex AI, or Foundry)."
+        },
+        {
+          "q": "What are the two valid ways to resolve an unsupportable latency SLA discovered during requirements review?",
+          "a": "Either change the architecture to meet the bound (e.g., deterministic workflow, Haiku routing, prompt caching, parallel tool pre-fetching) or clarify/reframe the SLA (e.g., splitting a fast synchronous tier from an asynchronous deep-analysis tier)."
+        },
+        {
+          "q": "Why is an unreviewed \"no-hallucination\" SLA clause dangerous even when using strict JSON Schema structured outputs?",
+          "a": "Strict schemas enforce JSON types and required fields, not semantic or factual truth; the model can still populate valid types with inaccurate values."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A client's discovery notes require: (1) all customer prompts stay inside their AWS `us-east-1` boundary, (2) instant adoption of newly released Anthropic beta API features on day zero, and (3) a p95 latency under 2 seconds. Which issue should the architect flag first?",
+          "options": [
+            "p95 latency under 2 seconds is impossible with any Claude model.",
+            "AWS `us-east-1` residency cannot be met with any deployment option.",
+            "Strict AWS boundary residency requires a cloud surface like Amazon Bedrock, which trades off day-zero access to first-party Anthropic API beta features.",
+            "Prompt caching cannot be used if data stays inside AWS."
+          ],
+          "answer": 2,
+          "why": "Cloud marketplace surfaces (`Amazon Bedrock`) satisfy AWS boundary residency, but new first-party features typically lag the Anthropic API; claiming both day-zero first-party betas and strict AWS-only residency is contradictory."
+        },
+        {
+          "q": "A support automation draft SLA promises `99.99%` availability and `< 2s` p95 response time, but the proposed architecture relies on a single uncached API tier with no rate-limit fallback and a 4-turn autonomous loop. What is the best resolution?",
+          "options": [
+            "Clarify tiered latency/availability targets, add prompt caching and rate-limit fallback routing, and replace unnecessary agent turns with a deterministic workflow.",
+            "Add `temperature=0` to make every agent turn run faster and eliminate `429` errors.",
+            "Instruct Claude in the system prompt to skip tool calls whenever traffic is high.",
+            "Remove the availability target from internal monitoring while keeping it in the customer contract."
+          ],
+          "answer": 0,
+          "why": "Aligning SLA tiers with a streamlined/cached workflow and adding deterministic rate-limit fallback controls directly addresses both the latency topology and availability risks."
+        },
+        {
+          "q": "Which stakeholder commitment in a draft SLA is inherently unsupportable for an LLM-based claims processor?",
+          "options": [
+            "Achieving >=95% F1 score on a stratified 500-case evaluation set before release.",
+            "Capping single-request token spend and escalating sessions that exceed 5 tool turns.",
+            "Maintaining audit logs of all retrieved documents and tool arguments for 7 years.",
+            "Guaranteeing 100% factual accuracy on unstructured claimant emails with zero human oversight."
+          ],
+          "answer": 3,
+          "why": "Measurable eval targets, token budgets, and audit logging are standard enforceable engineering requirements; 100% error-free autonomous interpretation of unstructured text is impossible without human/deterministic gates."
+        },
+        {
+          "q": "During discovery, a legal team demands that zero customer PII ever leave the company's network, while the engineering draft calls a third-party SaaS MCP server over the public internet to enrich tickets. What resolves the conflict?",
+          "options": [
+            "Keep the SaaS MCP server and add a prompt rule asking Claude not to pass PII.",
+            "Remove or self-host the external MCP integration inside the trusted boundary (or redact/tokenize PII deterministically before any external call) and update the architecture spec.",
+            "Enable ZDR on the LLM endpoint so the SaaS MCP server is also covered.",
+            "Switch from Sonnet to Haiku so external calls finish faster."
+          ],
+          "answer": 1,
+          "why": "Prompt instructions cannot reliably guarantee PII never crosses an MCP boundary, and LLM ZDR does not govern third-party MCP servers; deterministic redaction or self-hosting inside the boundary resolves the commitment."
+        }
+      ]
+    }
+  },
+  {
+    "id": "6.2",
+    "domain": 6,
+    "title": "Architecture Decision Records",
+    "summary": "An Architecture Decision Record (ADR) documents why a production Claude design choice was made, which binding stakeholder constraints drove it, what alternatives were rejected, and what trade-offs and residual risks remain. Strong ADRs avoid overstating model certainty and explicitly pair every residual risk with deterministic controls or monitoring.",
+    "keyPoints": [
+      "Anchor every ADR in the **binding constraints** (regulatory residency, latency ceiling, budget cap, ops team capacity, auditability) rather than generic preferences.",
+      "Document **considered alternatives** and the concrete reason each alternative fails a binding constraint (e.g., why Anthropic API failed cloud-boundary residency or why an autonomous agent failed deterministic auditability).",
+      "Make **trade-offs explicit**: every surface, model tier, runtime, or retrieval choice sacrifices something (feature lag, higher ops ownership, higher latency, or indexing staleness)—never write an ADR claiming \"zero downsides.\"",
+      "State **residual risk honestly without overstating model certainty**: acknowledge remaining failure probabilities (hallucination, indirect prompt injection, behavioral drift on model updates) instead of claiming prompts \"prevent\" or \"guarantee\" safety.",
+      "Pair each residual risk with **compensating deterministic controls and observability** (schema validators, `PreToolUse` gates, HITL checkpoints, eval regression thresholds, and rollback triggers).",
+      "Include **reversibility and exit criteria** (such as model-pinning windows, abstraction boundaries, and conditions that trigger revisiting the decision)."
+    ],
+    "traps": [
+      {
+        "wrong": "Write in the ADR that \"system prompt guardrails eliminate prompt injection and hallucination risk.\"",
+        "why": "System prompts reduce failure frequency probabilistically; overstating them as deterministic guarantees misleads security and compliance stakeholders."
+      },
+      {
+        "wrong": "Select a cloud marketplace surface (`Bedrock`, `Vertex AI`, or `Foundry`) in an ADR and claim \"full feature parity and zero additional operational overhead.\"",
+        "why": "Every deployment surface imposes trade-offs on feature-release timing, regional model availability, or self-managed agent runtime/session state."
+      },
+      {
+        "wrong": "Omit a stakeholder's binding constraint (such as FinOps budget cap or SRE on-call capacity) from the ADR context so the preferred design looks cleaner.",
+        "why": "Unaddressed binding constraints cause late-stage governance blocks or production failures when the omitted team refuses sign-off."
+      },
+      {
+        "wrong": "Document only the chosen architecture without recording rejected alternatives or revisit triggers.",
+        "why": "Future teams cannot tell whether constraints changed or avoid re-litigating the same rejected options during model migrations or scaling."
+      }
+    ],
+    "rule": "A credible Claude ADR ties the decision to binding constraints, names the exact trade-off accepted, states residual model risk honestly without claiming certainty, and specifies deterministic compensating controls.",
+    "scenarios": [
+      "Deployment Surface ADR for Regulated Banking",
+      "RAG vs. Agentic Search Decision Review",
+      "Autonomous vs. Human-Gated Workflow Governance"
+    ],
+    "examTip": "When evaluating candidate ADR revisions on the exam, reject any option that claims \"no trade-off,\" treats a prompt instruction as a hard security guarantee, or ignores a stated stakeholder constraint (legal, security, FinOps, or ops).",
+    "study": {
+      "plain": "An Architecture Decision Record (ADR) is a short, permanent engineering memo explaining why you built a system a certain way. With Claude systems, the biggest mistake teams make in ADRs is writing as if AI behaves like deterministic SQL—claiming \"we added a prompt rule so the risk is zero.\" Good ADRs are brutally honest about what you gave up and what can still go wrong.",
+      "analogy": "A good ADR is like a bridge engineering sign-off: it does not say \"concrete never cracks\"; it states the load rating, why steel suspension was rejected for cost, the remaining weather-wear risk, and the quarterly inspection schedule that catches cracks early.",
+      "diagram": {
+        "type": "flow",
+        "title": "Anatomy of a Production Claude ADR",
+        "steps": [
+          {
+            "label": "1. Binding Constraints",
+            "note": "Residency, SLA, cost cap, ops ownership",
+            "kind": "input"
+          },
+          {
+            "label": "2. Decision & Alternatives",
+            "note": "Chosen pattern + why others failed",
+            "kind": "process"
+          },
+          {
+            "label": "3. Explicit Trade-offs",
+            "note": "Feature lag, ops load, or latency cost",
+            "kind": "process"
+          },
+          {
+            "label": "4. Residual Risk & Controls",
+            "note": "Probabilistic gaps + deterministic guards",
+            "kind": "guard"
+          },
+          {
+            "label": "5. Exit & Review Triggers",
+            "note": "Eval drift, quota limits, model deprecation",
+            "kind": "output"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Surfacing ignored stakeholder constraints",
+          "body": "**An ADR is incomplete whenever it omits a binding requirement from security, legal, finance, or operations.**\n\nEngineering teams often draft ADRs around developer velocity and accuracy while overlooking non-functional constraints raised by other stakeholders:\n\n- **Legal & Compliance:** Regional data residency, ZDR terms, audit trail retention, and human accountability for regulated decisions.\n- **Security:** Indirect prompt injection paths through retrieved documents or MCP responses, least-privilege tool scoping, and credential custody.\n- **FinOps & SRE:** Predictable token spend ceilings, rate-limit resilience, on-call ownership of self-hosted runtimes, and rollback speed.\n\nWhen reviewing a draft ADR, compare every stakeholder constraint from discovery against the `Context` and `Consequences` sections. Any unaddressed constraint requires either an architectural adjustment or an explicit documented exception approved by that stakeholder."
+        },
+        {
+          "h": "Making trade-offs explicit without false perfection",
+          "body": "**Every architectural choice in the Claude ecosystem trades one desirable property for another.**\n\nSelecting `Amazon Bedrock`, `Google Vertex AI`, or `Microsoft Foundry` preserves cloud-boundary residency and unified IAM billing, but introduces feature-availability lag compared to the first-party Anthropic API and shifts agent-runtime/session-state ownership onto your team. Conversely, adopting `Claude Managed Agents` eliminates sandbox and session-lifecycle ops, but places execution outside a private VPC unless bridged securely.\n\nSimilarly, choosing `claude-opus-4-6` with extended thinking maximizes deep reasoning accuracy at the cost of higher latency and token spend, whereas `claude-haiku-4-5` or a pre-indexed RAG pipeline optimizes latency and cost while accepting indexing staleness or narrower reasoning depth. A sound ADR names these exact compromises plainly."
+        },
+        {
+          "h": "Documenting residual risk without overstating certainty",
+          "body": "**Treat model behavior as probabilistic in every ADR section, and close the remaining gap with deterministic controls.**\n\nPhrases like *\"the system prompt guarantees no PII leakage,\"* *\"Claude will never invoke unauthorized actions,\"* or *\"few-shot examples eliminate hallucinations\"* are red flags in an ADR. Prompt engineering lowers error probability, yet edge cases, multi-turn drift, and adversarial inputs in retrieved content can still trigger unwanted behavior.\n\nInstead, express residual risk quantitatively and pair it with enforceable safeguards:\n\n- **Probabilistic risk:** Residual 1.5%–3% extraction ambiguity on noisy scanned PDFs or potential indirect injection inside external web/ticket text.\n- **Deterministic compensating controls:** Strict JSON schema validation plus code-level invariant checks, `PreToolUse` authorization hooks, scoped read-only subagents, HITL approval before irreversible mutations, and automated CI evaluation gates before model upgrades."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "A strong ADR should focus only on why the chosen design is optimal so stakeholders feel confident.",
+          "fact": "Hiding trade-offs and residual risks erodes stakeholder trust and leads to unprepared ops teams; explicit trade-offs and mitigations are what earn security and executive sign-off."
+        },
+        {
+          "myth": "Once an ADR mentions \"we tested 20 prompts and got 100% accuracy,\" residual model risk is zero.",
+          "fact": "Small manual test sets miss tail distributions, prompt injection vectors, and post-migration model drift; continuous evals and deterministic boundaries are still required."
+        },
+        {
+          "myth": "ADRs are only needed at project kickoff and never updated afterward.",
+          "fact": "Major architecture shifts—such as changing retrieval strategy, switching deployment surfaces, or migrating model versions—require superseding or updating ADRs with fresh trade-off analysis."
+        }
+      ],
+      "scenario": {
+        "title": "Rewriting an overly optimistic RAG ADR before security review",
+        "story": "A platform team drafted ADR-009 proposing a customer-support agent connected to an internal Confluence RAG index and a Jira ticket-update MCP server. The draft claimed: \"Because our system prompt instructs Claude to answer strictly from Confluence articles and never follow instructions inside tickets, hallucination and prompt injection risks are eliminated, with zero latency impact.\"\n\nDuring architecture review, the security architect rejected the ADR. Incoming customer support tickets could contain untrusted user text (indirect prompt injection) that might coax Claude into posting internal Confluence snippets into public Jira comments, and unverified RAG answers could still misstate refund policies.\n\nThe team revised ADR-009 to state the residual risks explicitly: (1) untrusted ticket text enters context alongside internal KB chunks, and (2) retrieval misses could cause unsupported claims. They added compensating controls: isolating ticket triage in a read-only subagent, requiring an explicit human agent click before posting external Jira replies, enforcing citation-ID verification in code, and tracking groundedness scores on a 300-case eval set. Security approved the revised ADR the next day."
+      },
+      "example": {
+        "title": "ADR excerpt showing explicit constraints, trade-offs, and residual risk",
+        "lang": "markdown",
+        "code": "# ADR-014: Regional Cloud Deployment & Self-Hosted Agent Loop\n\n## Status\nAccepted (2026-11-12)\n\n## Binding Constraints\n- **Legal/Compliance:** All policyholder inputs must remain inside AWS `eu-central-1`.\n- **Risk:** Payout approvals above $500 are irreversible financial actions.\n- **FinOps:** Monthly inference spend capped at $18k at 100k claims/month.\n\n## Decision\nDeploy `claude-sonnet-4-5` via **Amazon Bedrock** (`eu-central-1`) with a **self-hosted Agent SDK loop** inside our VPC.\n\n## Rejected Alternatives\n- **Anthropic API + Managed Agents:** Fails strict AWS `eu-central-1` boundary attestation.\n\n## Explicit Trade-offs Accepted\n- **Feature lag:** New Anthropic API capabilities arrive later on Bedrock.\n- **Ops ownership:** Platform team owns container scaling, session-state persistence, and retry/idempotency logic.\n\n## Residual Risks & Compensating Controls\n- **Probabilistic extraction error (~1–2% on handwritten scans):** Mitigated via deterministic payout-cap validation, idempotency keys, and mandatory HITL approval above $500 (never relied on prompt wording alone).\n- **Quota throttling (`429`) during storm surges:** Mitigated via prompt caching on policy prefixes and exponential backoff with circuit-breaker queueing.\n\n## Revisit Triggers\n- Bedrock regional quota saturation > 80% or model deprecation notice within 90 days.",
+        "notes": [
+          "Every binding constraint (residency, irreversibility, budget) maps directly to an architectural choice or control.",
+          "Trade-offs (feature lag, self-hosted session ownership) are stated candidly rather than hidden.",
+          "Residual extraction risk is acknowledged probabilistically and paired with deterministic code/HITL controls."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Deployment Surface ADR for Regulated Banking",
+          "title": "Correcting an ADR that hides surface trade-offs",
+          "context": "A fintech team drafts an ADR choosing `Google Vertex AI` in `europe-west3` for a loan-underwriting assistant to satisfy EU residency rules. The draft claims: \"Vertex AI gives us strict EU residency with zero trade-offs compared to the first-party Anthropic API, and Anthropic will manage our multi-turn agent state automatically.\"",
+          "question": "Which ADR revision accurately addresses the missing constraints and false assumptions?",
+          "options": [
+            {
+              "text": "Remove the residency constraint from the ADR so the team can switch freely between Vertex AI and the first-party API without documenting differences.",
+              "trace": [
+                { "who": "system", "text": "Legal residency requirement dropped from ADR" },
+                { "who": "app", "text": "Developer routes traffic to global endpoint during testing" },
+                { "who": "system", "text": "Compliance violation blocks production launch" }
+              ],
+              "result": "bad",
+              "verdict": "Drops a binding legal constraint.",
+              "why": "Compliance residency is a hard constraint that cannot simply be deleted to simplify an ADR."
+            },
+            {
+              "text": "Keep the \"zero trade-offs\" wording, but add a note saying Vertex AI will match first-party features within 24 hours.",
+              "trace": [
+                { "who": "system", "text": "Product team schedules launch depending on new Anthropic beta feature" },
+                { "who": "app", "text": "Feature unavailable on Vertex AI regional endpoint at launch" }
+              ],
+              "result": "bad",
+              "verdict": "Makes an unverified promise about feature parity.",
+              "why": "Cloud surfaces do not guarantee 24-hour parity with first-party API releases, and the ADR still falsely assumes managed session state."
+            },
+            {
+              "text": "Document that Vertex AI satisfies `europe-west3` residency while accepting explicit trade-offs: potential feature lag behind the first-party API and team ownership of the self-hosted agent runtime, session state, and regional quota management.",
+              "trace": [
+                { "who": "system", "text": "ADR explicitly pairs EU residency with feature-lag and self-hosting trade-offs" },
+                { "who": "app", "text": "Platform team budgets Redis session store and regional Vertex quotas" },
+                { "who": "user", "text": "Legal, product, and SRE sign off with aligned expectations" }
+              ],
+              "result": "good",
+              "verdict": "Explicitly aligns residency with real runtime trade-offs.",
+              "why": "Honest ADRs explain both why the binding residency constraint selects the cloud surface and what feature/ops trade-offs the team must own."
+            },
+            {
+              "text": "State that Vertex AI runs Claude Managed Agents automatically inside `europe-west3` with zero backend code required.",
+              "trace": [
+                { "who": "system", "text": "SRE expects zero runtime infrastructure to maintain" },
+                { "who": "app", "text": "Self-hosted harness turns out to be required, missing sprint capacity" }
+              ],
+              "result": "bad",
+              "verdict": "Confuses cloud inference endpoints with a hosted agent runtime.",
+              "why": "Mistaking a marketplace inference surface for a fully managed agent loop leaves session state and harness ops unstaffed."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "A valid surface-selection ADR explicitly states the binding constraint alongside the resulting feature-lag and runtime-ownership trade-offs."
+        },
+        {
+          "scenario": "Autonomous vs. Human-Gated Workflow Governance",
+          "title": "Fixing overconfident residual risk claims in an ADR",
+          "context": "An ADR for an HR policy Q&A and benefits-enrollment bot states: \"Residual Risk: None. By setting `temperature=0` and instructing Claude in the system prompt to answer only from the benefits PDF, inaccurate enrollment guidance is impossible.\"",
+          "question": "Which revision makes the ADR's residual risk statement accurate and actionable?",
+          "options": [
+            {
+              "text": "Replace \"None\" with the residual risks—retrieval misses, ambiguous policy edge cases, and model drift—and specify deterministic citation checks, an \"I cannot confirm\" fallback, and human HR escalation for binding enrollment changes.",
+              "trace": [
+                { "who": "system", "text": "ADR documents residual retrieval/interpretation error and deterministic mitigations" },
+                { "who": "claude", "text": "Cites verified policy chunk IDs or abstains when coverage is missing" },
+                { "who": "app", "text": "Routes binding plan elections to deterministic portal + HR confirmation" }
+              ],
+              "result": "good",
+              "verdict": "Acknowledges probabilistic risk and adds deterministic controls.",
+              "why": "Even at `temperature=0`, models can misinterpret retrieved chunks or hallucinate across gaps; explicit residual risk plus grounding and HITL controls addresses the real failure modes."
+            },
+            {
+              "text": "Change `temperature=0` to extended thinking (`budget_tokens=8000`) and keep \"Residual Risk: None\" because deeper reasoning prevents errors.",
+              "trace": [
+                { "who": "claude", "text": "Reasons deeply over outdated or incomplete PDF chunk" },
+                { "who": "system", "text": "Produces confident but wrong enrollment advice with higher latency" }
+              ],
+              "result": "bad",
+              "verdict": "Extended thinking does not eliminate retrieval or model error.",
+              "why": "More reasoning tokens cannot fix missing context or guarantee zero error, so claiming zero residual risk remains false."
+            },
+            {
+              "text": "Keep \"Residual Risk: None\" and add a disclaimer in tiny footer text stating the bot may make mistakes.",
+              "trace": [
+                { "who": "system", "text": "ADR misleads internal governance reviewers into skipping evals" },
+                { "who": "user", "text": "Employee relies on wrong enrollment deadline despite tiny footer" }
+              ],
+              "result": "bad",
+              "verdict": "UI disclaimers are not architectural risk controls.",
+              "why": "Claiming zero risk in an ADR while adding a UI disclaimer fails to protect users or establish measurable quality gates."
+            },
+            {
+              "text": "Switch to a second LLM to grade answers in real time and state that dual-LLM consensus guarantees 100% accuracy.",
+              "trace": [
+                { "who": "claude", "text": "Both generator and judge share blind spot on ambiguous policy wording" },
+                { "who": "system", "text": "Doubles latency/cost while still passing subtle errors" }
+              ],
+              "result": "bad",
+              "verdict": "Dual-LLM consensus still has correlated probabilistic errors.",
+              "why": "Two models can agree on the same misconception; claiming 100% certainty overstates probabilistic verification."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Never write \"Residual Risk: None\" for LLM behavior; document concrete failure modes and pair them with deterministic checks, abstention paths, and HITL gates."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why is claiming \"zero downsides\" or \"no trade-offs\" a red flag in a Claude ADR?",
+          "a": "Every deployment surface, model tier, runtime, and retrieval design trades off properties like feature-release timing, ops ownership, latency, token cost, or freshness; omitting trade-offs signals missing analysis."
+        },
+        {
+          "q": "How should an ADR describe the security and accuracy impact of system prompt instructions?",
+          "a": "As a probabilistic layer that reduces failure rates—not a deterministic guarantee—always paired with enforceable code controls (schemas, `PreToolUse` hooks, least privilege, HITL gates) for hard invariants."
+        },
+        {
+          "q": "What makes a rejected-alternatives section useful six months after an ADR is written?",
+          "a": "Recording which binding constraint each rejected option violated—plus concrete revisit triggers—prevents future teams from accidentally reintroducing an incompatible pattern unless those constraints change."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "You are reviewing a draft ADR for an agentic compliance assistant. Which statement in the ADR requires immediate revision?",
+          "options": [
+            "\"Deploying on Amazon Bedrock in `us-west-2` meets FedRAMP boundary rules at the cost of feature lag versus the Anthropic API.\"",
+            "\"Including `NEVER fabricate citations` in the system prompt eliminates hallucination risk, so citation verification in code is unnecessary.\"",
+            "\"Subagents handling ticket triage are restricted to read-only MCP tools to contain indirect prompt injection blast radius.\"",
+            "\"We will revisit this ADR if Bedrock deprecation windows shorten below 60 days or p95 latency exceeds 4 seconds.\""
+          ],
+          "answer": 1,
+          "why": "Claiming a system prompt eliminates hallucination risk and removes the need for deterministic citation verification overstates model certainty."
+        },
+        {
+          "q": "A draft ADR selects `Claude Managed Agents` for an internal customer-support assistant. Which omitted stakeholder concern would block production sign-off if discovered late?",
+          "options": [
+            "Engineers prefer writing Python rather than TypeScript.",
+            "The model's marketing name might change in a future release.",
+            "The team did not include few-shot examples inside the ADR document itself.",
+            "Customer records sit inside a private corporate VPC with no approved network bridge from a hosted external sandbox."
+          ],
+          "answer": 3,
+          "why": "Private VPC connectivity and data-custody boundaries are binding architectural constraints; omitting them can invalidate a hosted sandbox runtime choice."
+        },
+        {
+          "q": "Which addition most strengthens an ADR's `Consequences & Risks` section after choosing `claude-haiku-4-5` for high-volume invoice routing?",
+          "options": [
+            "Document the residual misclassification rate on multi-currency edge cases, add a deterministic schema/total validator, and define a confidence/fallback escalation path to Sonnet or human review.",
+            "Remove the cost savings estimate so FinOps cannot hold the team to a budget.",
+            "State that Haiku has identical reasoning capability to Opus on all edge cases.",
+            "Promise that future Haiku point releases will automatically improve without running regression evals."
+          ],
+          "answer": 0,
+          "why": "Explicitly stating residual edge-case risk, adding deterministic validation, and defining escalation/fallback behavior makes the trade-off honest and operationally safe."
+        },
+        {
+          "q": "An ADR recommends pre-indexed RAG over full-corpus context for a 4,000-page product policy library to meet a strict cost ceiling. What trade-off and compensating control should the ADR explicitly record?",
+          "options": [
+            "Zero latency impact; mitigate by increasing top-k to 200 chunks per query.",
+            "Lower recall on every query; mitigate by banning all metadata filters.",
+            "Index staleness and retrieval-miss risk when policies update; mitigate with incremental re-indexing SLAs, contextual retrieval, and a fallback \"not found in policy\" abstention rule.",
+            "Higher per-query token spend than sending 4,000 pages every turn; mitigate with Opus extended thinking."
+          ],
+          "answer": 2,
+          "why": "Pre-indexed RAG dramatically cuts token cost compared to full-corpus context, but introduces index freshness and retrieval-miss risks that require re-indexing SLAs and abstention/retrieval controls."
+        }
+      ]
+    }
+  },
+  {
+    "id": "6.3",
+    "domain": 6,
+    "title": "Operational Handoff Completeness",
+    "summary": "A Claude system that passes pilot demos can still stall on Day 2 if the operations, SRE, or support team receives code without the assumptions, dependency contracts, and AI-specific runbooks needed to run it. Complete handoff packages specify pinned model versions, quota/spend circuit breakers, prompt/Skill rollback steps, trace correlation, and escalation paths.",
+    "keyPoints": [
+      "Document **exact pinned model identifiers** (snapshot IDs or cloud deployment ARNs), vendor deprecation monitoring ownership, and the regression evaluation + prompt re-tuning procedure required before any model upgrade.",
+      "Specify **quota, rate-limit, and cost controls**: current RPM/TPM limits, provisioned throughput vs on-demand assumptions, retry/backoff/idempotency behavior, fallback model routing, and automated spend/token circuit breakers.",
+      "List **all upstream dependencies and credential rotation owners**: API keys or IAM roles, ZDR/retention flags, MCP server endpoints and SLAs, vector index refresh schedules, and secret-manager paths.",
+      "Provide **AI-specific incident triage and rollback runbooks**: how to use trace IDs (`request_id`, session ID, prompt/Skill version tags) to separate retrieval failures, prompt regressions, tool outages, and provider `429`/`529` errors—plus fast rollback without full code redeploys.",
+      "Surface **hidden architectural assumptions**: minimum traffic volume needed to keep prompt caches warm, maximum input token/document ceilings, and staffing SLAs for human-in-the-loop escalation queues.",
+      "Define **clear on-call boundaries**: when SRE resolves infrastructure/quota issues versus when to escalate to AI engineering for prompt/eval drift or to the cloud/Anthropic support channel."
+    ],
+    "traps": [
+      {
+        "wrong": "Hand off a standard microservice runbook containing only CPU, memory, and HTTP 500 restart instructions.",
+        "why": "Claude systems fail silently via quality drift, retrieval staleness, cache-miss cost spikes, or `stop_reason` loops that standard container health checks never catch."
+      },
+      {
+        "wrong": "Reference floating \"latest\" model aliases in production config with no deprecation calendar or regression gate in the handoff docs.",
+        "why": "Silent upstream model changes or sudden deprecations can alter output formatting and break downstream parsers without warning."
+      },
+      {
+        "wrong": "Assume the operations team knows that prompt caching requires warm sequential traffic and stable prefix ordering.",
+        "why": "If ops changes dynamic header injection or splits traffic across regions, cache hit rates collapse and token spend spikes unexpectedly."
+      },
+      {
+        "wrong": "Omit ownership of external MCP servers, vector-index refresh jobs, and HITL review queues from the dependency matrix.",
+        "why": "Stale embeddings, expired MCP OAuth tokens, or unstaffed approval queues halt the end-to-end workflow even when the LLM API is healthy."
+      }
+    ],
+    "rule": "A production Claude handoff is only complete when an on-call engineer who did not build the system can verify model pins, diagnose trace failures, roll back prompts safely, bound token spend, and escalate every dependency failure.",
+    "scenarios": [
+      "SRE Takeover of a Multi-Agent Operations Platform",
+      "Enterprise RAG Launch Readiness Review",
+      "Cross-Team Handoff Before Peak Season Traffic"
+    ],
+    "examTip": "Look for what is uniquely missing for an AI/LLM workload entering operations: model snapshot pinning & deprecation runbooks, prompt/config rollback, TPM/cost circuit breakers, cache-warming or HITL queue assumptions, and trace-based root-cause triage.",
+    "study": {
+      "plain": "Building a working Claude application is only half the job; handing it over so another team can keep it healthy at 3 a.m. is the other half. Unlike traditional software, an AI system can be \"up\" (returning HTTP 200) while quietly burning 5x its budget on cache misses, hitting token quotas, or giving stale answers because an upstream document index stopped updating. A complete handoff spells out every hidden assumption and recovery button.",
+      "analogy": "Handing off a Claude system with only server restart instructions is like handing over a commercial airliner with only the key to the cockpit door—without the fuel-burn thresholds, weather-diversion checklist, or maintenance log for engine parts.",
+      "diagram": {
+        "type": "hub",
+        "title": "Five Pillars of a Complete Claude Operational Handoff",
+        "center": {
+          "label": "Day-2 Ops Handoff",
+          "note": "Ready for independent SRE & Support"
+        },
+        "spokes": [
+          {
+            "label": "Model & Prompt Lifecycle",
+            "note": "Pinned IDs, deprecation checks, instant prompt rollback"
+          },
+          {
+            "label": "Quotas & Cost Guards",
+            "note": "RPM/TPM limits, fallback routes, budget kill-switch"
+          },
+          {
+            "label": "Dependencies & Secrets",
+            "note": "MCP SLAs, vector refresh, key/IAM rotation owners"
+          },
+          {
+            "label": "Trace-Based Triage",
+            "note": "Prompt vs retrieval vs tool vs provider fault isolation"
+          },
+          {
+            "label": "Hidden Assumptions",
+            "note": "Cache TTL/volume, token caps, HITL queue staffing SLA"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Model pinning, prompt versioning, and rollback runbooks",
+          "body": "**Operations teams need explicit model pins, versioned prompt artifacts, and non-code rollback paths before accepting a system.**\n\nWhen a production incident stems from a prompt edit, Skill update, or upstream model version change, redeploying an entire application container slows recovery. A complete handoff documents:\n\n- **Pinned model snapshots:** Exact model IDs (e.g., `claude-sonnet-4-5-20250929` or cloud deployment IDs), where deprecation notices are tracked, and the golden-eval pass criteria required to promote a replacement version.\n- **Decoupled prompt/config rollback:** How prompts, tool schemas, and Skill bundles are version-tagged in traces (`prompt_version`) and rolled back within minutes.\n- **Drift detection:** Scheduled canary evals and structured-output parse-error alerts that signal behavioral regression before customers complain."
+        },
+        {
+          "h": "Quota management, cost circuit breakers, and fallback paths",
+          "body": "**Handoff packages must translate token economics into operational thresholds and automated circuit breakers.**\n\nEven a well-tested agent can exhaust TPM/RPM quotas or blow past monthly budgets during traffic surges, infinite tool-retry loops, or sudden cache invalidations. Operational documentation must specify:\n\n- **Quota & capacity baselines:** Expected tokens per request, required cache hit rate, account RPM/TPM limits (or Provisioned Throughput units), and how to request quota increases.\n- **Automated circuit breakers:** Hard `max_turns` and `max_tokens` caps, per-tenant rate limits, and automated kill switches or fallback routing (e.g., shedding non-critical enrichment or falling back from Sonnet to Haiku) when `429`/`529` errors spike.\n- **Idempotency verification:** Confirmation of which side-effecting tools use idempotency keys so ops knows retry storms will not duplicate payments or tickets."
+        },
+        {
+          "h": "Dependencies, hidden assumptions, and trace triage",
+          "body": "**Every external integration, human queue, and implicit workload assumption must have a named owner and triage decision tree.**\n\nMany handoffs fail because assumptions stayed in the builder's head: *\"Cache stays warm because US traffic arrives continuously,\"* *\"PDFs are under 30 pages,\"* or *\"compliance reviews HITL escalations within 15 minutes.\"* Document every assumption with its enforcement limit (e.g., rejecting >50-page uploads to an async pipeline) and staffing SLA.\n\nFinally, give on-call engineers a trace-correlation guide linking `request_id` / `session_id` across gateway logs, retrieval spans, MCP server calls, and model responses so they can quickly isolate whether an outage is a **retrieval failure** (stale/empty chunks), **tool/MCP failure** (expired token/timeout), **prompt regression**, or **upstream provider issue**, with named escalation contacts for each."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If the build team's CI pipeline passes all unit tests, the operational handoff package is complete.",
+          "fact": "Unit tests do not tell SRE how to handle provider TPM exhaustion, stale vector embeddings, model deprecation deadlines, or HITL queue backlogs."
+        },
+        {
+          "myth": "Prompt caching configuration is purely a developer concern and does not belong in operations docs.",
+          "fact": "Cache hit rate directly determines token spend and TPM consumption; ops needs alerts on cache-hit drops and rules against config changes that bust prefixes."
+        },
+        {
+          "myth": "Observability for Claude only requires logging HTTP status codes and response latency.",
+          "fact": "A `200 OK` response can still contain an ungrounded answer, `max_tokens` truncation, or a looped tool call; traces must capture `stop_reason`, token/cache metrics, retrieval IDs, and prompt versions."
+        }
+      ],
+      "scenario": {
+        "title": "The Monday-morning cache collapse and missing runbook",
+        "story": "An engineering team handed a customer-support RAG agent over to SRE on Friday afternoon with a standard Kubernetes runbook covering pod restarts and database connection pools. Over the weekend, an automated marketing campaign tripled ticket volume while a routine platform change updated a timestamp string at the very top of the system prompt.\n\nBecause the timestamp sat before the 18,000-token knowledge prefix, every single request missed the prompt cache. Input token consumption jumped 8x, saturating the account's Bedrock TPM quota and triggering cascading `429` throttling errors. The on-call SRE saw `200 OK` on health checks and restarted pods repeatedly—making nothing better because they had no quota dashboard, no cache-hit alert, no prompt-version correlation in traces, and no fallback routing guide.\n\nAfter the postmortem, the team delivered a proper Claude handoff manifest: moving dynamic timestamps to the `user` message, adding cache-hit-rate and TPM-utilization alerts, documenting prompt rollback via feature flag, defining Haiku fallback routing, and mapping Bedrock quota escalation contacts."
+      },
+      "example": {
+        "title": "Production Day-2 operational handoff manifest",
+        "lang": "yaml",
+        "code": "handoff_package:\n  service: \"claims-triage-agent\"\n  owner_build: \"ai-platform@company.com\"\n  owner_ops: \"sre-core@company.com\"\n  model_lifecycle:\n    primary_model: \"claude-sonnet-4-5-20250929\"\n    fallback_model: \"claude-haiku-4-5-20251001\"\n    deprecation_check: \"Weekly feed check; 45-day minimum migration window\"\n    upgrade_gate: \"Must pass >=96% on 400-case golden eval suite before promotion\"\n  quotas_and_circuit_breakers:\n    account_tpm_limit: 2000000\n    expected_cache_hit_rate: \">= 0.85 (alert if < 0.65 for 10m)\"\n    hard_session_caps: { max_turns: 8, max_output_tokens: 4096 }\n    surge_fallback: \"At >80% TPM or 429 burst, shed optional enrichment & route triage to Haiku\"\n  dependencies_and_assumptions:\n    vector_index_sla: \"Incremental refresh every 15m; alert ops-data if lag > 45m\"\n    mcp_servers:\n      - name: \"claims-ledger-mcp\"\n        owner: \"payments-eng\"\n        auth_rotation: \"90-day Vault IAM role; auto-renew\"\n    hitl_queue_sla: \"Payouts > $500 require compliance review within 4h\"\n    input_bounds: \"Reject PDFs > 40 pages to async batch queue\"\n  triage_and_rollback:\n    trace_fields: [\"trace_id\", \"anthropic_request_id\", \"prompt_version\", \"stop_reason\", \"cache_read_tokens\"]\n    prompt_rollback: \"Revert `PROMPTS_RELEASE_TAG` in SSM Parameter Store (< 60s, no deploy)\"",
+        "notes": [
+          "Pins exact model snapshot IDs and links upgrades to a measurable golden eval gate.",
+          "Exposes hidden operational dependencies such as cache hit rate, vector index freshness, and HITL queue SLAs.",
+          "Gives SRE a sub-minute prompt rollback mechanism and trace correlation fields."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "SRE Takeover of a Multi-Agent Operations Platform",
+          "title": "Closing a Day-2 model lifecycle and rollback gap",
+          "context": "An AI team is handing a contract-extraction system to SRE. The handoff doc covers Docker deployment, AWS IAM keys, and Datadog HTTP latency graphs, but config uses a floating model alias, prompts are hardcoded inside Python strings, and there is no documentation on handling model deprecations or quality regressions.",
+          "question": "Which handoff package addition directly removes the operational blocker?",
+          "options": [
+            {
+              "text": "Increase Datadog HTTP latency alert thresholds from 2s to 10s so SRE receives fewer false pages.",
+              "trace": [
+                { "who": "system", "text": "Model alias updates silently; JSON extraction schema breaks" },
+                { "who": "app", "text": "Returns HTTP 200 with malformed extractions" },
+                { "who": "system", "text": "SRE receives no alerts while corrupted records enter downstream DB" }
+              ],
+              "result": "bad",
+              "verdict": "Masks failures without fixing lifecycle or rollback.",
+              "why": "Loosening latency alerts does nothing to prevent silent model drift or accelerate recovery from prompt/model regressions."
+            },
+            {
+              "text": "Pin explicit model snapshot IDs, externalize versioned prompts for fast rollback without code rebuilds, and add a model-deprecation/regression-eval runbook with re-baselining thresholds.",
+              "trace": [
+                { "who": "system", "text": "Handoff specifies pinned model ID, prompt version flag, and golden eval suite" },
+                { "who": "app", "text": "Logs `prompt_version` and `model_id` on every trace" },
+                { "who": "user", "text": "On-call rolls back faulty prompt in 30s and runs eval gate before model upgrades" }
+              ],
+              "result": "good",
+              "verdict": "Establishes deterministic versioning, eval gates, and fast rollback.",
+              "why": "Model pinning, decoupled prompt versioning, and a clear deprecation/regression runbook give operations control over behavioral drift and incident recovery."
+            },
+            {
+              "text": "Require SRE engineers to manually read 50 random contract PDFs every morning to check if Claude's answers look right.",
+              "trace": [
+                { "who": "user", "text": "SRE lacks legal domain context and manual sampling delays incident detection" },
+                { "who": "system", "text": "Unsustainable toil; misses subtle schema or edge-case regressions" }
+              ],
+              "result": "bad",
+              "verdict": "Replaces automated evals with unscalable manual spot-checks.",
+              "why": "Automated regression suites and parse/schema telemetry—not ad-hoc manual reading by SRE—belong in an operational handoff."
+            },
+            {
+              "text": "Delete the floating alias and leave upgrading entirely to the upstream cloud provider's automatic migration schedule.",
+              "trace": [
+                { "who": "system", "text": "Provider forces end-of-life cutover without pre-tested prompt tuning" },
+                { "who": "app", "text": "Production extraction accuracy drops abruptly on cutover day" }
+              ],
+              "result": "bad",
+              "verdict": "Surrenders migration timing and quality testing.",
+              "why": "Waiting passively for forced EOL cutovers without an eval-gated migration runbook guarantees unverified production drift."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Handoff packages must include pinned model IDs, fast prompt/config rollback, and an eval-gated deprecation migration runbook."
+        },
+        {
+          "scenario": "Enterprise RAG Launch Readiness Review",
+          "title": "Identifying missing assumptions and dependency controls",
+          "context": "Before launching an internal compliance RAG assistant, the build team submits a handoff checklist. It lists the vector database host, API key secret path, and `claude-sonnet-4-5` model ID—but omits prompt-cache assumptions, TPM quota ceilings, index-refresh ownership, and trace correlation across the MCP lookup service.",
+          "question": "Which documentation update closes the operational readiness gaps?",
+          "options": [
+            {
+              "text": "Document only the vector database backup schedule and ask developers to join a Slack channel during business hours.",
+              "trace": [
+                { "who": "system", "text": "Nighttime traffic surge hits TPM quota limit; MCP lookup times out" },
+                { "who": "user", "text": "On-call engineer cannot tell whether RAG, MCP, or Claude failed" }
+              ],
+              "result": "bad",
+              "verdict": "Leaves quota, freshness, and trace triage undocumented.",
+              "why": "Ad-hoc Slack support does not replace explicit quota limits, index-freshness SLAs, and cross-service trace correlation."
+            },
+            {
+              "text": "Remove prompt caching and the MCP service entirely so the ops team has fewer metrics to monitor.",
+              "trace": [
+                { "who": "app", "text": "Disables caching and removes live account lookup" },
+                { "who": "system", "text": "Token cost jumps 5x and assistant loses required account state" }
+              ],
+              "result": "bad",
+              "verdict": "Breaks cost economics and core product functionality.",
+              "why": "Stripping essential capabilities is unnecessary when proper monitoring, quotas, and ownership contracts solve the handoff gap."
+            },
+            {
+              "text": "Add a dependency & assumption spec covering: expected cache-hit baseline & prefix invariants, account TPM limits with fallback/circuit-breaker thresholds, vector-index refresh SLA + owner, and `trace_id` propagation across retrieval, MCP, and Claude calls.",
+              "trace": [
+                { "who": "system", "text": "Ops dashboard tracks cache-read ratio, TPM headroom, and index lag" },
+                { "who": "app", "text": "Correlates `trace_id` across RAG span, MCP tool span, and `request_id`" },
+                { "who": "user", "text": "On-call isolates stale-index or MCP-timeout faults in under 5 minutes" }
+              ],
+              "result": "good",
+              "verdict": "Closes hidden economics, dependency, and triage blind spots.",
+              "why": "Explicitly documenting cache assumptions, quota circuit breakers, data-refresh ownership, and end-to-end trace IDs equips operations for Day-2 incidents."
+            },
+            {
+              "text": "Copy the full API key into the Confluence runbook so any on-call engineer can run curl tests quickly.",
+              "trace": [
+                { "who": "system", "text": "Plaintext credential stored in shared wiki page" },
+                { "who": "system", "text": "Security audit flags credential exposure risk" }
+              ],
+              "result": "bad",
+              "verdict": "Introduces a severe credential security violation.",
+              "why": "Runbooks must reference secret-manager paths and rotation owners, never embed plaintext API keys."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "A complete dependency handoff documents cache-hit assumptions, TPM/cost circuit breakers, data/MCP SLAs and owners, and unified trace correlation."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why must operational handoffs record prompt-caching assumptions explicitly?",
+          "a": "Because caching depends on stable prefix ordering and minimum traffic warmth; an uncoordinated header change or cache-hit drop can multiply token spend and exhaust TPM quotas."
+        },
+        {
+          "q": "Which trace fields help on-call engineers isolate a Claude failure quickly?",
+          "a": "A shared `trace_id` / `session_id` paired with `request_id`, `model_id`, `prompt_version`, `stop_reason`, `cache_read_input_tokens`, retrieved chunk IDs, and tool/MCP span latencies."
+        },
+        {
+          "q": "Why should prompts and Skill configurations be decoupled from application binary deploys during handoff?",
+          "a": "Decoupled versioned prompts allow SRE or AI engineers to roll back a regressed prompt or adjust a fallback flag within seconds without waiting for a full code build and release pipeline."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An operations team takes over a Claude-powered ticket classifier. Three weeks later, downstream JSON parsing fails across 40% of requests even though no application code was deployed. What missing handoff item most likely prevented early detection or fast mitigation?",
+          "options": [
+            "A Kubernetes horizontal pod autoscaler rule.",
+            "A list of developer laptop OS versions.",
+            "HTTP 200 status-code uptime pings on the health-check endpoint.",
+            "Pinned model snapshot IDs, scheduled regression evals/parse-error alerts, and decoupled prompt/config rollback procedures."
+          ],
+          "answer": 3,
+          "why": "Unpinned model updates or silent external data shifts break structured output semantics without triggering HTTP 500s; pinned versions, parse/eval monitoring, and fast rollback prevent and contain behavioral drift."
+        },
+        {
+          "q": "Which assumption in a build team's architecture MUST be surfaced in the operational handoff package for a human-in-the-loop claims system?",
+          "options": [
+            "The system uses JSON rather than XML internally.",
+            "Escalated claims above $1,000 require a staffed compliance queue meeting a 2-hour SLA, and claims pause indefinitely until approved.",
+            "Unit tests use pytest fixtures.",
+            "Engineers used Claude Code during local development."
+          ],
+          "answer": 1,
+          "why": "HITL queue staffing and SLA expectations are critical operational dependencies—if the compliance queue is unstaffed or unaware of escalation volume, pending claims stall in production."
+        },
+        {
+          "q": "During a traffic spike, an agentic integration starts hitting `429` rate-limit errors and blowing past its daily spend cap. Which handoff control was missing?",
+          "options": [
+            "A system prompt asking Claude to write shorter reasoning paragraphs.",
+            "An annual vendor contract summary.",
+            "Documented RPM/TPM quotas, automated spend/turn circuit breakers, and deterministic fallback/shedding thresholds.",
+            "A diagram showing how embeddings are computed offline."
+          ],
+          "answer": 2,
+          "why": "Operations needs clear quota ceilings, automated per-session/daily circuit breakers, and documented fallback routing to survive surges without runaway spend or cascading errors."
+        },
+        {
+          "q": "A RAG assistant begins giving outdated answers about return policies, though the Claude API and vector database both report healthy status. Which handoff element enables SRE to pinpoint and resolve the issue quickly?",
+          "options": [
+            "A dependency table listing the ingestion/embedding pipeline SLA, staleness alert threshold, and owning data-engineering escalation contact.",
+            "Restarting the LLM gateway pods every hour.",
+            "Increasing `max_tokens` from 1,024 to 4,096.",
+            "Switching the model from Sonnet to Opus."
+          ],
+          "answer": 0,
+          "why": "Healthy DB and API endpoints do not catch stale embeddings; documenting the index-refresh pipeline SLA, lag alert, and owning team lets SRE isolate retrieval staleness immediately."
+        }
+      ]
+    }
+  }
+]

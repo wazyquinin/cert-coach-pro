@@ -1,0 +1,346 @@
+{
+  "source": "Written for this app from the official CCDV-P v1.0 exam guide (November 2026)",
+  "facts": {
+    "items": "70 (60 scored, 10 unscored)",
+    "minutes": 120,
+    "fee": "$175 USD",
+    "format": "Scenario-based multiple-choice and multiple-response items; each item states how many responses to select",
+    "structure": "Scenario-based multiple-choice and multiple-response items across 8 production engineering domains",
+    "delivery": "Proctored online (OnVUE) or at a Pearson VUE test center; registration via Anthropic Partner Academy",
+    "prerequisites": "None. CCDV-F recommended, not required.",
+    "passing": "Scaled score of 720 on a scale of 100–1,000",
+    "reporting": "Pass/fail with scaled score (100–1,000), plus percent-correct by domain on the score report (criterion-referenced)",
+    "registration": "Register on Anthropic Partner Academy -> Continue to Pearson; schedule online proctoring or test center (partner discount applies at checkout)",
+    "cancellation": "OnVUE can be canceled/rescheduled up to 1 hour before appointment; test center up to 48 hours before (refunds take 7–10 business days)",
+    "identification": "Valid unexpired government-issued photo ID matching registration exactly; Partner Academy profile name edits sync near real time for OnVUE and once per day (24h+) for test centers, and lock once confirmed",
+    "accommodations": "Request and receive Pearson VUE approval before scheduling your appointment at pearsonvue.com/us/en/test-takers/accommodations",
+    "retake": "14 days after 1st fail, 30 days after 2nd, 90 days after 3rd; max 4 attempts per exam in a rolling 12-month period (fee applies per attempt)",
+    "renewal": "Valid 12 months; on-time renewal is a free non-proctored Partner Academy assessment unless exam content changes significantly",
+    "audience": "Senior and staff software engineers, platform and site reliability engineers, and solutions engineers who operate production Claude applications, tool-using agents, and coding-agent fleets at scale."
+  },
+  "scenarios": [
+    {
+      "name": "Multi-Tenant Enterprise Support & Operations Fleet",
+      "text": "You operate a durable multi-agent customer and operations platform built with the Claude Agent SDK and MCP servers, serving regulated tenants with strict SLOs, checkpointed session recovery, deterministic approval gates, and per-tenant token quotas."
+    },
+    {
+      "name": "High-Throughput Hybrid RAG & Grounded Synthesis Platform",
+      "text": "You own a knowledge-grounded enterprise search and extraction service combining hybrid retrieval, cross-encoder reranking, agentic verification, strict source citations, and cross-region/cross-platform failover across first-party API, Bedrock, and Vertex AI."
+    },
+    {
+      "name": "Observability, Evals, and Incident-Driven Release Pipeline",
+      "text": "You run the production reliability and quality platform: OpenTelemetry distributed tracing under ZDR constraints, SLO burn-rate alerting, shadow/regression evaluation gates with calibrated LLM-as-judge scorers, and post-incident regression capture."
+    },
+    {
+      "name": "Autonomous Coding-Agent Software Delivery Fleet",
+      "text": "You govern a fleet of parallel and unattended Claude Code agents operating in isolated git worktrees, running CI/CD incident response and shadow-mode AI code review under centrally managed settings, MCP allowlists, and gateway routing."
+    }
+  ],
+  "path": [
+    {
+      "id": 1,
+      "short": "Advanced Agent Arch.",
+      "intro": "Begin with production agent design: multi-agent coordination, durable checkpointed execution, workflow/agent evolution, and long-horizon context policies.",
+      "icon": "🧭",
+      "blurb": "Supervisor/worker orchestration, durable state and checkpointing, runtime/pattern selection, and context compaction."
+    },
+    {
+      "id": 2,
+      "short": "Prod. Integration & RAG",
+      "intro": "Harden the integration layer: stop-condition-aware resilience, throughput and backpressure, MCP and model change management, and hybrid retrieval grounding.",
+      "icon": "🔌",
+      "blurb": "Multi-platform fallbacks, rate-limit/batch capacity, remote MCP versioning, and staged RAG/agentic search."
+    },
+    {
+      "id": 3,
+      "short": "Observability & Monitoring",
+      "intro": "Make every agent turn observable without leaking sensitive data: OpenTelemetry spans, token/cost telemetry, SLO drift detection, and cohort trace analysis.",
+      "icon": "📡",
+      "blurb": "Distributed LLM tracing under ZDR, quality/cost SLIs and SLOs, and high-volume trace sampling."
+    },
+    {
+      "id": 4,
+      "short": "Debugging & Incidents",
+      "intro": "Isolate non-deterministic multi-turn failures across model, harness, tool, and retrieval layers, mitigate live regressions, and turn incidents into evals.",
+      "icon": "🔍",
+      "blurb": "Multi-agent root-cause isolation, refusal/grounding triage, rapid rollback, and postmortem regression capture."
+    },
+    {
+      "id": 5,
+      "short": "Evaluation Engineering",
+      "intro": "Gate releases with statistical rigor: anti-contamination golden sets, calibrated LLM-as-judge rubrics, and live A/B and sampled online quality monitoring.",
+      "icon": "🧪",
+      "blurb": "CI/CD eval gates, human-calibrated LLM judges, bias controls, and task-matched online metrics."
+    },
+    {
+      "id": 6,
+      "short": "Cost & Latency at Scale",
+      "intro": "Engineer fleet economics and responsiveness: model cascades, layered cache diagnostics, batch vs. realtime splits, TTFT optimization, and effort tuning.",
+      "icon": "⚡",
+      "blurb": "Fleet cost modeling, model routing, cache hit optimization, streaming TTFT, and parallel tool latency."
+    },
+    {
+      "id": 7,
+      "short": "Guardrails & Security",
+      "intro": "Defend tool-using agents against adversarial input with deterministic hooks, sandboxing, OWASP/NIST threat modeling, workload identity federation, and audit logs.",
+      "icon": "🛡️",
+      "blurb": "Layered runtime guardrails, prompt-injection/exfiltration defense, federated agent identity, and secrets hygiene."
+    },
+    {
+      "id": 8,
+      "short": "Agent Fleet Operations",
+      "intro": "Operate coding-agent fleets at org scale: worktree fan-out, calibrated AI code review, unattended CI responders, and centrally managed MCP and gateway policies.",
+      "icon": "🚀",
+      "blurb": "Parallel worktree orchestration, shadow AI review, scheduled/event-driven agents, and enterprise governance."
+    }
+  ],
+  "handsOn": [
+    {
+      "id": "ex1",
+      "title": "Build a Durable Multi-Agent Service with Checkpoint Replay & Context Compaction",
+      "objective": "Implement a supervisor/worker agent service that isolates subagent context, persists durable checkpoints across restarts and model migrations, and keeps long sessions within token budgets.",
+      "domains": [1, 2],
+      "topics": ["1.1", "1.2", "1.3", "1.4", "2.1", "2.2"],
+      "steps": [
+        "Design a supervisor coordinator that dispatches scoped subagents in parallel with explicit structured handoff payloads and deterministic human-approval gates for high-impact mutations.",
+        "Persist step-level checkpoints (conversation state, idempotency keys, tool execution ledger, and schema version) to durable storage so a crashed or restarted worker resumes safely without duplicating side effects.",
+        "Add context compaction hooks that summarize aged turns while pinning critical invariants, offload large tool catalogs via deferred tool discovery/search, and preserve cache prefixes during mid-conversation instruction updates.",
+        "Implement stop-condition-aware resilience that separates `429`/`529` backoff, `max_tokens` continuation/budgeting, and `refusal` routing, backed by circuit breakers and cross-region/platform fallback logic."
+      ]
+    },
+    {
+      "id": "ex2",
+      "title": "Ship a Production MCP Gateway & Hybrid Grounded RAG Pipeline",
+      "objective": "Deploy an authenticated remote MCP server with versioned schemas alongside a hybrid retrieval pipeline with reranking, explicit citations, and progressive model/prompt rollout.",
+      "domains": [2, 6],
+      "topics": ["2.3", "2.4", "6.1", "6.2"],
+      "steps": [
+        "Expose a remote Streamable HTTP MCP server behind OAuth/workload-federated auth, enforcing versioned tool schemas (`v1`/`v2`) and gateway routing across first-party API, Bedrock, or Vertex AI endpoints.",
+        "Build a two-stage hybrid retrieval pipeline (BM25 + dense vector search -> cross-encoder reranking) and compare its latency, recall, and cost against agentic file/tool search on multi-hop queries.",
+        "Enforce grounded generation with verbatim span citations, explicit uncertainty/insufficient-evidence outputs, and per-stage retrieval diagnostics (chunk recall vs. reranker rank vs. synthesis faithfulness).",
+        "Optimize fleet latency and cost using layered `cache_control` breakpoints, parallel tool dispatch, effort-level tuning per route, and canary rollout with automated rollback thresholds."
+      ]
+    },
+    {
+      "id": "ex3",
+      "title": "Instrument OpenTelemetry Tracing, Calibrated LLM-as-Judge Evals & Incident Replay",
+      "objective": "Establish end-to-end observability under ZDR privacy rules, calibrate an automated evaluation gate against human labels, and convert a production regression into a permanent test.",
+      "domains": [3, 4, 5],
+      "topics": ["3.1", "3.2", "3.3", "4.1", "4.2", "5.1", "5.2", "5.3"],
+      "steps": [
+        "Emit OpenTelemetry parent/child spans for every agent turn, subagent hop, and MCP tool call—capturing token breakdowns (`cache_read`, `cache_creation`), latency (`TTFT`, total), and redacted payload hashes compliant with zero-data-retention policies.",
+        "Define quality, latency, and cost SLIs/SLOs with cohort-based trace sampling to surface rare multi-turn failure clusters and model-update drift.",
+        "Build a CI/CD evaluation gate pairing deterministic checks with an LLM-as-judge rubric; measure Cohen's kappa/agreement against human raters while randomizing pairwise order to eliminate position bias before enabling release blocking.",
+        "Simulate a production refusal/grounding regression, isolate whether the root cause sits in the model, harness, tool contract, or retrieval index, execute rollback, and promote the captured trace into the golden regression suite."
+      ]
+    },
+    {
+      "id": "ex4",
+      "title": "Harden Agent Security & Operate an Enterprise Coding-Agent Fleet",
+      "objective": "Apply defense-in-depth runtime guardrails and federated identity to tool-using agents, then orchestrate a fleet of parallel and unattended Claude Code agents across isolated worktrees.",
+      "domains": [7, 8],
+      "topics": ["7.1", "7.2", "7.3", "8.1", "8.2", "8.3", "8.4"],
+      "steps": [
+        "Audit an agent processing untrusted tickets alongside private CRM data and outbound tools (the lethal trifecta), then close exfiltration paths using deterministic `PreToolUse` hooks, recipient allowlists, and least-privilege data scoping.",
+        "Replace static long-lived API keys with short-lived workload identity federation tokens, container sandboxing for untrusted execution, and immutable audit logs for every privileged tool invocation.",
+        "Configure a fan-out coding-agent workflow using isolated `git worktree` sandboxes per subtask, deterministic merge/conflict verification, and fleet telemetry tracking completion and retry rates.",
+        "Roll out shadow-mode AI code review calibrated against human reviewers, add an event-driven CI failure responder with checkpointed escalation, and publish centrally managed settings and MCP allowlists across teams."
+      ]
+    }
+  ],
+  "primer": [
+    {
+      "term": "Production Agent Harness & Runtime Isolation",
+      "plain": "The durable outer control layer around Claude (Agent SDK or Claude Managed Agents) that manages `stop_reason` loops, subagent context boundaries, filesystem/network sandboxing, and deterministic hook enforcement outside the model's reasoning."
+    },
+    {
+      "term": "Event-Driven Recovery & Idempotency",
+      "plain": "Persisting step checkpoints alongside idempotency keys for external mutations so interrupted or replayed multi-agent workflows resume cleanly from the last verified state without duplicating charges, emails, or writes."
+    },
+    {
+      "term": "Hybrid Grounding & Citations",
+      "plain": "Combining lexical (BM25) and semantic retrieval with reranking—or bounded agentic search—then requiring verifiable source citations and explicit uncertainty signals rather than letting the model fill gaps from memory."
+    },
+    {
+      "term": "OpenTelemetry LLM Spans & Token Attribution",
+      "plain": "Instrumenting each model call, subagent handoff, and MCP tool execution as correlated distributed trace spans annotated with `input_tokens`, `output_tokens`, `cache_read_input_tokens`, TTFT, cost, and tenant IDs without logging sensitive payloads under ZDR."
+    },
+    {
+      "term": "Distributed Failure Replay & Root Cause Analysis",
+      "plain": "Reproducing multi-turn, non-deterministic incidents from captured harness state and span logs to cleanly separate model behavior drift from harness bugs, stale tool schemas, or retrieval index staleness."
+    },
+    {
+      "term": "Automated Regression & Shadow Evals",
+      "plain": "Running golden datasets, deterministic assertions, and human-calibrated LLM-as-judge scorers in CI/CD gates—plus shadow evaluations on live traffic—before promoting prompt, tool, or model-version changes."
+    },
+    {
+      "term": "Prompt Caching & Adaptive Compute Budgets",
+      "plain": "Structuring static-to-dynamic prefixes with `cache_control` breakpoints, routing simple traffic to lower-cost tiers, tuning adaptive thinking effort, and shifting non-blocking work to 50%-cheaper Batch pipelines."
+    },
+    {
+      "term": "Fleet Governance & Runtime Policy Enforcement",
+      "plain": "Centrally managing coding-agent permissions, MCP server allowlists, gateway routing, workload identity federation, and audit logging across human engineers and unattended CI/CD agent fleets."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "Supervisor/Worker Hierarchy",
+      "def": "A multi-agent topology where a central supervisor decomposes goals, dispatches scoped workers with isolated context windows, validates coverage, and owns error recovery.",
+      "task": "1.1"
+    },
+    {
+      "term": "Context-Isolation Boundary",
+      "def": "Preventing raw intermediate transcripts and bulky tool traces inside a subagent from leaking into the coordinator or sibling subagents unless explicitly summarized and passed.",
+      "task": "1.1"
+    },
+    {
+      "term": "Durable Checkpointing",
+      "def": "Writing serializable agent state (turn history, tool ledger, pending approvals, schema version) to persistent storage at step boundaries so crashed runs resume without starting over.",
+      "task": "1.2"
+    },
+    {
+      "term": "Workflow-to-Agent Evolution",
+      "def": "Using production cost, latency, and accuracy telemetry to decide when a rigid workflow needs dynamic branching—or when an expensive autonomous loop should be hardened into a deterministic pipeline.",
+      "task": "1.3"
+    },
+    {
+      "term": "Cache-Safe Context Compaction",
+      "def": "Trimming or summarizing older turns and stale tool results at controlled boundaries so the stable prompt prefix remains cached while preserving pinned invariants and facts.",
+      "task": "1.4"
+    },
+    {
+      "term": "Deferred Tool Discovery",
+      "def": "Keeping large MCP or tool catalogs out of the active system prompt via on-demand search/loading tools so context size and tool-selection confusion stay low.",
+      "task": "1.4"
+    },
+    {
+      "term": "Stop-Condition Branching",
+      "def": "Separating handling for `429`/`529` rate limits (exponential backoff + jitter), `max_tokens` (continuation or budget adjustment), and `refusal` (safety path) instead of retrying all failures identically.",
+      "task": "2.1"
+    },
+    {
+      "term": "Platform Feature Parity",
+      "def": "Accounting for API differences across Anthropic first-party API, AWS Bedrock, Google Vertex AI, and Microsoft Foundry (model IDs, caching support, thinking params, batch APIs) before failing over traffic.",
+      "task": "2.1"
+    },
+    {
+      "term": "Backpressure & Multi-Tenant Quotas",
+      "def": "Protecting shared Claude capacity with bounded queues, per-tenant token/RPM rate limiters, and load shedding so one noisy tenant cannot exhaust fleet headroom.",
+      "task": "2.2"
+    },
+    {
+      "term": "Gateway & Model Routing Layer",
+      "def": "A centralized proxy mediating authentication, prompt/schema versioning, cross-platform failover, canary traffic splits, and telemetry across all Claude callers.",
+      "task": "2.3"
+    },
+    {
+      "term": "Hybrid Search & Reranking",
+      "def": "Two-stage retrieval combining sparse keyword matching (BM25) and dense vector embeddings, followed by a cross-encoder reranker to boost precision before synthesis.",
+      "task": "2.4"
+    },
+    {
+      "term": "Zero-Data-Retention (ZDR) Telemetry",
+      "def": "Capturing structural trace metrics (latency, token counts, tool names, hashed IDs) while redacting or omitting raw prompt and completion text to satisfy strict privacy commitments.",
+      "task": "3.1"
+    },
+    {
+      "term": "Quality & Cost SLIs/SLOs",
+      "def": "Quantitative production service indicators—such as groundedness pass rate, schema validity, TTFT p95, and cost per resolved task—paired with error-budget alerts.",
+      "task": "3.2"
+    },
+    {
+      "term": "Failure-Cohort Trace Analysis",
+      "def": "Aggregating sampled and error-biased traces by route, tenant, model snapshot, or tool version to uncover systemic regressions invisible in single-trace debugging.",
+      "task": "3.3"
+    },
+    {
+      "term": "Four-Layer Failure Isolation",
+      "def": "Systematically determining whether a production defect originated in the model output, the agent harness/loop, an external tool/MCP server, or retrieved data.",
+      "task": "4.1"
+    },
+    {
+      "term": "Incident-to-Regression Loop",
+      "def": "Capturing sanitized inputs and trace assertions from a production outage or drift incident into the permanent CI evaluation suite so the failure class cannot recur undetected.",
+      "task": "4.2"
+    },
+    {
+      "term": "Evaluation Saturation & Contamination",
+      "def": "Degradation of a static eval suite over time when benchmark items leak into training or prompts overfit to fixed cases, requiring fresh held-out slices and periodic refresh.",
+      "task": "5.1"
+    },
+    {
+      "term": "LLM-as-Judge Position Bias",
+      "def": "Tendency of a pairwise model evaluator to favor whichever candidate appears first (or is longer), mitigated by swapped/randomized ordering and calibration against human labels.",
+      "task": "5.2"
+    },
+    {
+      "term": "Task-Matched Online Metrics",
+      "def": "Selecting live evaluation signals appropriate to the workload—field exact-match/edit distance for extraction, citation faithfulness for RAG, task completion/escalation rate for agents.",
+      "task": "5.3"
+    },
+    {
+      "term": "Model Cascade & Tier Routing",
+      "def": "Routing routine classification or extraction to Haiku, escalating complex reasoning to Sonnet or Opus only when confidence or complexity thresholds demand it.",
+      "task": "6.1"
+    },
+    {
+      "term": "TTFT vs. Total Latency",
+      "def": "Distinguishing Time-to-First-Token (perceived responsiveness improved by streaming and cache hits) from total completion time (driven by output length, thinking effort, and sequential tool hops).",
+      "task": "6.2"
+    },
+    {
+      "term": "Deterministic Action Guardrail",
+      "def": "An external programmatic check (`PreToolUse` hook, recipient allowlist, parameter bound, or human approval gate) that blocks irreversible actions regardless of model output.",
+      "task": "7.1"
+    },
+    {
+      "term": "Lethal Trifecta (Agent Risk)",
+      "def": "The high-risk combination of (1) access to private data, (2) exposure to untrusted external input, and (3) an external communication or mutation channel enabling data exfiltration.",
+      "task": "7.2"
+    },
+    {
+      "term": "Workload Identity Federation",
+      "def": "Using short-lived OIDC/cloud IAM credentials and scoped tokens for agent and MCP authentication instead of embedding static long-lived API keys.",
+      "task": "7.3"
+    },
+    {
+      "term": "Isolated Git Worktree Fan-Out",
+      "def": "Running multiple parallel coding agents on separate `git worktree` checkouts of the same repository so concurrent file edits and test runs never collide.",
+      "task": "8.1"
+    },
+    {
+      "term": "Shadow-Mode AI Code Review",
+      "def": "Deploying an automated AI reviewer to score pull requests silently alongside human reviewers so precision/recall can be calibrated before enabling merge blocking.",
+      "task": "8.2"
+    },
+    {
+      "term": "Event-Driven CI Responder",
+      "def": "An unattended coding agent triggered by CI build failures or alerts that inspects logs, runs bounded diagnostics, and posts a checkpointed fix PR or escalates to an engineer.",
+      "task": "8.3"
+    },
+    {
+      "term": "Enterprise Managed Settings & MCP Allowlist",
+      "def": "Organization-wide locked Claude Code and gateway policies restricting approved MCP servers, permitted tools, telemetry sinks, and shared Skills across teams.",
+      "task": "8.4"
+    }
+  ],
+  "inScope": [
+    "Multi-agent orchestration topologies, context-isolation boundaries, human approval gates, durable checkpointing, and workflow vs. agent evolution",
+    "Long-horizon context and memory engineering: compaction, editing, persistent memory, cache-safe mid-session updates, and deferred tool loading",
+    "Production reliability engineering: stop-condition-aware retries, circuit breakers, cross-region and cross-platform failover (API, Bedrock, Vertex, Foundry), and backpressure",
+    "Scale and throughput management: RPM/TPM rate limits, multi-tenant quotas, batch pipeline design, and remote MCP server deployment, auth, and schema versioning",
+    "Hybrid RAG and agentic search architectures: chunking, embeddings, BM25 + vector + reranking, citation grounding, uncertainty signals, and per-stage diagnostics",
+    "OpenTelemetry instrumentation under privacy/ZDR constraints, SLI/SLO alerting, cohort trace analysis, multi-turn failure isolation, and post-incident regression capture",
+    "Offline CI/CD evaluation gates, anti-contamination maintenance, human-calibrated LLM-as-judge pipelines, and online A/B and live-traffic quality monitoring",
+    "Fleet-level cost modeling, model cascades, cache hit diagnostics, TTFT vs. total latency engineering, parallel tool execution, and effort tuning",
+    "Defense-in-depth runtime guardrails, OWASP LLM Top 10 / NIST AI RMF threat defense, prompt/tool/memory poisoning mitigations, workload identity federation, and audit logging",
+    "Parallel coding-agent fleet orchestration with git worktrees, calibrated shadow AI code review, unattended CI/CD responders, and enterprise managed configuration"
+  ],
+  "outScope": [
+    "Pre-training, fine-tuning, RLHF, or modifying underlying model weights and tokenizers",
+    "Low-level GPU kernel engineering, CUDA scheduling, or bare-metal inference cluster operations",
+    "General vendor-neutral DevOps or Kubernetes networking unrelated to Claude harness, gateway, or sandbox architecture",
+    "Non-technical product strategy, pricing contract negotiation, or Anthropic billing dispute administration",
+    "End-user consumer prompt tips in claude.ai outside developer, API, SDK, MCP, and fleet workflows"
+  ]
+}

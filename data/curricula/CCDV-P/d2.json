@@ -1,0 +1,1033 @@
+[
+  {
+    "id": "2.1",
+    "domain": 2,
+    "title": "Reliability Engineering for Claude Services",
+    "summary": "Resilient Claude integrations do not treat every non-success outcome as a transient HTTP error to retry blindly. Production engineering requires classifying failure and stop signals accurately—separating transient `429`/`529`/`5xx` capacity errors from `max_tokens` context/output stops and `refusal` safety stops—while pairing circuit breakers, graceful degradation, and cross-model/cross-region/cross-platform fallbacks with strict feature-parity validation.",
+    "keyPoints": [
+      "Branch recovery explicitly on **error class and `stop_reason`**: retry `429`/`529`/`5xx`/network timeouts with exponential backoff + full jitter (honoring `Retry-After`), never retry `400`/`401`/`403` client errors, handle `max_tokens` by continuing or trimming/increasing budget, and route `refusal` to a safety/escalation handler.",
+      "Protect upstream callers and downstream capacity with **circuit breakers** (trip on sustained error/timeout rate, shed or degrade during half-open probes) so retry storms do not amplify outages.",
+      "Design **graceful degradation** tiers when primary capacity or tools degrade: serve cached/deterministic answers, drop optional enrichment passes, or fall back to a faster model tier rather than failing whole user journeys.",
+      "Validate **per-platform feature parity** before enabling cross-region or cross-platform failovers across Anthropic first-party API, AWS Bedrock, Google Vertex AI, and Microsoft Foundry—model IDs, prompt caching headers/limits, adaptive thinking parameters, and beta flags differ across surfaces.",
+      "Monitor **cross-model fallback equivalence**: failing over from Sonnet/Opus to Haiku (or another provider region) changes reasoning depth and schema adherence, so run smoke/eval checks against fallback routes."
+    ],
+    "traps": [
+      {
+        "wrong": "Wrap every non-`end_turn` or failed response in one unified exponential-backoff retry loop against a backup model.",
+        "why": "Retrying `max_tokens` repeats truncation at double cost, retrying `refusal` repeats a safety decline unnecessarily, and retrying `400` context overflows burns quota without ever succeeding."
+      },
+      {
+        "wrong": "Assume a payload tested against Anthropic's first-party Messages API will fail over unmodified to AWS Bedrock or Google Vertex AI.",
+        "why": "Cloud platforms use distinct model identifiers, endpoint authentication, and sometimes lag on beta features (e.g., specific caching or thinking options); unvalidated failover payloads throw `400` errors mid-outage."
+      },
+      {
+        "wrong": "Use fixed-interval retries without jitter and a high retry count (`max_retries=8`) across all worker pods.",
+        "why": "Synchronized retries create thundering-herd storms against already throttled endpoints, keeping circuit breakers open and exhausting worker threads."
+      },
+      {
+        "wrong": "Fail over to a cross-region or smaller fallback model silently without logging the fallback tier or alerting on quality degradation.",
+        "why": "Silent degradation masks capacity incidents while degrading accuracy on complex reasoning or strict schema tasks."
+      }
+    ],
+    "rule": "Classify before acting: backoff + jitter for transient capacity errors, budget/continuation for `max_tokens`, safety path for `refusal`, circuit breakers for sustained faults, and parity-translated payloads for cross-platform failover.",
+    "scenarios": [
+      "High-Throughput Hybrid RAG & Grounded Synthesis Platform",
+      "Multi-Tenant Enterprise Support & Operations Fleet"
+    ],
+    "examTip": "Whenever a question shows a single retry/fallback wrapper masking multiple failure modes or breaking during Bedrock/Vertex failover, check stop-condition branching and per-platform feature parity.",
+    "study": {
+      "plain": "When a Claude call doesn't give you a clean finished answer, you can't just hit 'try again' for everything. A rate limit needs patience; a cut-off answer needs more room or shorter input; a safety refusal needs a human or safe fallback message; and a regional outage needs a pre-tested detour that actually speaks the backup platform's dialect.",
+      "analogy": "Like an ER triage desk: you don't give every incoming patient the same antibiotic. Dehydration gets fluids (backoff), a broken bone gets a splint (more token budget / chunking), a quarantine symptom gets isolation (safety handler), and if one hospital wing loses power, you divert ambulances only to a sister hospital verified to have the same ICU equipment (platform parity).",
+      "diagram": {
+        "type": "hub",
+        "title": "Stop-Condition & Error-Class Routing Matrix",
+        "center": {
+          "label": "API Response / Error",
+          "note": "Inspect HTTP status + stop_reason before recovery"
+        },
+        "spokes": [
+          { "label": "429 / 529 / 5xx", "note": "Honor Retry-After + exp. backoff + jitter; trip circuit breaker -> region/platform failover" },
+          { "label": "stop_reason: max_tokens", "note": "Do NOT blindly retry -> compact input, raise max_tokens, or issue continuation" },
+          { "label": "stop_reason: refusal", "note": "Do NOT retry -> route to safety fallback / human review + log audit event" },
+          { "label": "400 Context / Schema", "note": "Fail fast or compact payload; check Bedrock/Vertex/Foundry feature parity" }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Stop-condition and error-class branching",
+          "body": "**Differentiate transient capacity failures from deterministic rejections, length truncations, and safety refusals at the gateway boundary.**\n\nA production Claude wrapper inspects both HTTP status codes and `stop_reason` before deciding the next action:\n\n- **Transient errors (`429`, `529` overloaded, `500`/`502`/`503`, timeouts)**: Retry with capped exponential backoff plus **full jitter**, honoring the `Retry-After` header whenever present.\n- **Non-retryable client errors (`400`, `401`, `403`, `404`)**: Fail fast, emit structured error telemetry, and never waste retry loops on malformed schemas or expired credentials (except compacting and retrying once if a dedicated context-overflow handler applies).\n- **`stop_reason == \"max_tokens\"`**: Generation hit the output ceiling. Retrying identically reproduces truncation; instead, adjust `max_tokens`, compact verbose context, or issue a continuation turn where safe.\n- **`stop_reason == \"refusal\"`**: Model safety policies declined the request. Retrying on the same or backup model wastes spend and risks inconsistent policy bypasses; route directly to a deterministic safe-response template or human escalation queue."
+        },
+        {
+          "h": "Circuit breakers and graceful degradation",
+          "body": "**Use circuit breakers to halt retry amplification during upstream outages and fall back to degraded-but-valid service modes.**\n\nWhen a regional endpoint experiences a sustained `529` or `5xx` spike, blind per-request retries multiply request volume 3–5x and pin worker pools on timeouts. A **circuit breaker** (Closed -> Open -> Half-Open) tracks sliding-window error rates and opens quickly once a threshold trips, immediately diverting traffic to a standby route or degraded mode while periodically probing recovery with a single synthetic or canary request.\n\nPair circuit breakers with **graceful degradation tiers**: if your primary Opus reasoning tier or optional RAG reranker times out, degrade to Sonnet or lexical search + cached FAQ answers with an explicit degraded-mode flag rather than returning HTTP 500 to end users."
+        },
+        {
+          "h": "Cross-model, cross-region, and cross-platform fallbacks & feature parity",
+          "body": "**Maintain an explicit capability translation matrix before failing over across Anthropic API, AWS Bedrock, Google Vertex AI, and Microsoft Foundry.**\n\nMulti-region and multi-platform failover eliminates single-region blast radius, but cloud surfaces are not drop-in identical:\n\n- **Model identifiers & endpoint formats** differ (e.g., Anthropic `claude-sonnet-4-5-20250929` vs. Bedrock `anthropic.claude-sonnet-4-5-...` / inference profiles vs. Vertex regional publisher endpoints).\n- **Feature parity lags or varies**: prompt caching syntax, extended/adaptive thinking budgets, Files API availability, Batch API formats, and beta headers may be supported on first-party API before a specific cloud region or platform enables them.\n\nYour gateway adapter must **strip or translate unsupported platform flags** and run continuous canary probes against every configured failover target so a failover never crashes on a `400 Unsupported parameter` during an actual incident."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Exponential backoff alone makes any LLM integration resilient.",
+          "fact": "Without jitter, circuit breakers, and stop-condition classification, exponential backoff turns outages into retry storms and wastes tokens retrying non-transient truncations and refusals."
+        },
+        {
+          "myth": "Bedrock, Vertex AI, Foundry, and Anthropic's first-party API share 100% identical request parameters and beta features.",
+          "fact": "Each surface has distinct model IDs, auth models, regional availability, and feature rollout timelines; failover gateways must handle adapter translation and feature-parity checks."
+        },
+        {
+          "myth": "If a primary model returns `refusal`, failing over to a second Claude model is the right reliability fix.",
+          "fact": "Safety refusals are policy outcomes, not transient outages; retrying them across fallback models wastes cost and violates safety-routing discipline."
+        }
+      ],
+      "scenario": {
+        "title": "The multi-cloud failover that failed with 400 Bad Request during a regional outage",
+        "story": "A legal-tech SaaS ran primary Claude traffic on Anthropic's first-party API using `cache_control` breakpoints, the Files API (`file_id`), and adaptive thinking. For disaster recovery, the team configured an automatic fallback to a secondary AWS Bedrock region whenever first-party `5xx` errors exceeded 5%. They never tested the failover path with live feature flags.\n\nWhen a transient regional network event tripped the circuit breaker, 100% of failover traffic hit Bedrock carrying first-party `file_id` references and unsupported beta headers—causing every single fallback request to fail immediately with `400 ValidationException`. The team rebuilt their gateway with a per-platform adapter: it resolves document bytes/S3 payloads locally when failing over outside the Files API, strips platform-unsupported beta flags via a capability registry, and runs a 1-request/minute synthetic parity probe against every standby region."
+      },
+      "example": {
+        "title": "Stop-condition-aware gateway handler with platform parity adaptation",
+        "lang": "python",
+        "code": "import random\nimport time\nfrom anthropic import APIStatusError\n\ndef call_with_resilience(gateway, req: dict, attempt: int = 0):\n    try:\n        target = gateway.select_healthy_target(req[\"features\"])  # checks circuit breaker & parity\n        adapted = gateway.adapt_payload(req, target)\n        resp = target.client.messages.create(**adapted)\n\n        if resp.stop_reason == \"max_tokens\":\n            # Do not blindly retry identically — signal truncation/continuation\n            return {\"outcome\": \"truncated\", \"response\": resp}\n        if resp.stop_reason == \"refusal\":\n            # Route to safety handling; never retry refusals\n            return {\"outcome\": \"safety_fallback\", \"response\": resp}\n        return {\"outcome\": \"ok\", \"response\": resp}\n\n    except APIStatusError as err:\n        if err.status_code in (429, 529, 500, 502, 503) and attempt < 3:\n            retry_after = float(err.response.headers.get(\"retry-after\", 0))\n            backoff = max(retry_after, random.uniform(0, (2 ** attempt) * 0.5))\n            time.sleep(backoff)\n            return call_with_resilience(gateway, req, attempt + 1)\n        if err.status_code in (429, 529, 500, 502, 503):\n            gateway.record_failure(target.name)  # may trip circuit breaker to cross-region/platform\n        raise  # Fail fast on 400/401/403",
+        "variants": {
+          "csharp": "public async Task<GatewayResult> CallWithResilienceAsync(IGateway gateway, ClaudeRequest req, int attempt = 0)\n{\n    var target = gateway.SelectHealthyTarget(req.Features);\n    try\n    {\n        var adapted = gateway.AdaptPayload(req, target);\n        var resp = await target.Client.Messages.Create(adapted);\n        if (resp.StopReason == \"max_tokens\") return new(\"truncated\", resp);\n        if (resp.StopReason == \"refusal\") return new(\"safety_fallback\", resp);\n        return new(\"ok\", resp);\n    }\n    catch (HttpRequestException ex) when (IsTransient(ex.StatusCode) && attempt < 3)\n    {\n        var delayMs = Random.Shared.Next(0, (int)(Math.Pow(2, attempt) * 500));\n        await Task.Delay(delayMs);\n        return await CallWithResilienceAsync(gateway, req, attempt + 1);\n    }\n}",
+          "typescript": "export async function callWithResilience(gateway: Gateway, req: ClaudeRequest, attempt = 0): Promise<GatewayResult> {\n  const target = gateway.selectHealthyTarget(req.features);\n  try {\n    const adapted = gateway.adaptPayload(req, target);\n    const resp = await target.client.messages.create(adapted);\n    if (resp.stop_reason === \"max_tokens\") return { outcome: \"truncated\", response: resp };\n    if (resp.stop_reason === \"refusal\") return { outcome: \"safety_fallback\", response: resp };\n    return { outcome: \"ok\", response: resp };\n  } catch (err: any) {\n    if ([429, 529, 500, 502, 503].includes(err?.status) && attempt < 3) {\n      const retryAfter = Number(err?.headers?.[\"retry-after\"] ?? 0) * 1000;\n      const jitter = Math.random() * (2 ** attempt) * 500;\n      await new Promise((r) => setTimeout(r, Math.max(retryAfter, jitter)));\n      return callWithResilience(gateway, req, attempt + 1);\n    }\n    if ([429, 529, 500, 502, 503].includes(err?.status)) gateway.recordFailure(target.name);\n    throw err;\n  }\n}"
+        },
+        "notes": [
+          "`SelectHealthyTarget` checks both circuit-breaker state and required feature parity before routing.",
+          "`max_tokens` and `refusal` are handled as distinct terminal outcomes rather than thrown into the retry loop.",
+          "Retries use full jitter + `Retry-After` strictly on transient status codes, failing fast on `400`/`401`/`403`."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "High-Throughput Hybrid RAG & Grounded Synthesis Platform",
+          "title": "Diagnosing a cross-platform failover outage across API and Vertex AI",
+          "context": "A financial research gateway uses Anthropic's first-party API as primary (with beta `files` references and adaptive thinking) and configures Google Vertex AI (`us-central1`) as an automatic failover when primary `529` errors exceed 3%. During a sudden traffic surge that trips the breaker, failover requests immediately spike `400 Bad Request` on Vertex AI, taking down the entire service.",
+          "question": "What design gap caused the failover collapse and how should the gateway fix it?",
+          "options": [
+            {
+              "text": "The gateway forwarded first-party model IDs, `file_id` references, and beta headers verbatim without a platform-parity adapter; build per-platform payload translation + fallback document hydration and probe standby targets continuously.",
+              "trace": [
+                { "who": "app", "text": "Circuit breaker trips on first-party 529 surge; routes to Vertex AI adapter" },
+                { "who": "app", "text": "Adapter maps model ID, resolves PDF bytes from blob store, strips unsupported beta headers" },
+                { "who": "claude", "text": "Vertex AI processes adapted payload cleanly; service remains up" }
+              ],
+              "result": "good",
+              "verdict": "Enforces platform parity and pre-validated failover.",
+              "why": "Cloud platforms require surface-specific model IDs, auth, and supported parameter subsets; a gateway adapter plus synthetic health probes guarantees valid failover payloads."
+            },
+            {
+              "text": "Increase retries on the first-party API from 3 to 15 and disable the Vertex AI circuit breaker.",
+              "trace": [
+                { "who": "app", "text": "15x retries flood overloaded primary endpoint" },
+                { "who": "system", "text": "Thread pools exhaust and p99 latency exceeds 60s" }
+              ],
+              "result": "bad",
+              "verdict": "Creates a retry storm and eliminates redundancy.",
+              "why": "Removing cross-platform failover and multiplying retries worsens outage blast radius."
+            },
+            {
+              "text": "Configure the gateway to retry `400 Bad Request` responses from Vertex AI three times with exponential backoff.",
+              "trace": [
+                { "who": "app", "text": "Retries identical invalid payload 3x against Vertex AI" },
+                { "who": "system", "text": "Still returns 400 every time after adding backoff delay" }
+              ],
+              "result": "bad",
+              "verdict": "Retries deterministic client schema errors.",
+              "why": "A `400` caused by unsupported parameters or mismatched model IDs will fail identically on every retry."
+            },
+            {
+              "text": "Route failed Vertex AI requests directly to the Anthropic Message Batches API for synchronous user chat.",
+              "trace": [
+                { "who": "system", "text": "Batch API has up to 24h async SLA; interactive requests time out" }
+              ],
+              "result": "bad",
+              "verdict": "Violates synchronous latency contract.",
+              "why": "The Batches API is asynchronous (up to 24h) and cannot serve interactive realtime fallback traffic."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Cross-platform failover requires explicit payload translation, feature-parity registries, and continuous synthetic probes on standby surfaces."
+        },
+        {
+          "scenario": "Multi-Tenant Enterprise Support & Operations Fleet",
+          "title": "Stopping retry amplification and wasted spend on mixed stop conditions",
+          "context": "A healthcare benefits assistant logs 4x higher token spend during morning peak hours. Inspection shows its resilience wrapper runs `retry_on_backup_model(max_attempts=3)` whenever `stop_reason != 'end_turn'` OR any HTTP error occurs. Peak logs show thousands of `max_tokens` cutoffs on verbose policy summaries, sporadic `429` limits, and occasional `refusal` stops on out-of-policy diagnostic queries.",
+          "question": "Which gateway refactoring fixes the cost amplification while improving reliability?",
+          "options": [
+            {
+              "text": "Lower `max_tokens` to 256 so backup retries finish faster and cost less per attempt.",
+              "trace": [
+                { "who": "claude", "text": "Hits max_tokens=256 on almost every response" },
+                { "who": "app", "text": "Triggers 3x retries on nearly 100% of traffic" }
+              ],
+              "result": "bad",
+              "verdict": "Amplifies truncation and retry volume.",
+              "why": "Shrinking `max_tokens` forces even more responses to terminate with `max_tokens`, accelerating the broken retry loop."
+            },
+            {
+              "text": "Replace exponential backoff with an immediate zero-delay retry loop so `429` requests finish before timeouts.",
+              "trace": [
+                { "who": "app", "text": "Fires immediate retries on 429" },
+                { "who": "system", "text": "Rate-limit window stays saturated; 429 rate climbs to 90%" }
+              ],
+              "result": "bad",
+              "verdict": "Zero-delay retries worsen rate-limit exhaustion.",
+              "why": "Immediate retries ignore `Retry-After` and keep hammering an exhausted token/request bucket."
+            },
+            {
+              "text": "Keep the unified retry loop for `max_tokens` and `refusal`, and only stop retrying `429` errors.",
+              "trace": [
+                { "who": "system", "text": "Genuine transient 429s fail immediately while truncations and refusals still burn 3x tokens" }
+              ],
+              "result": "bad",
+              "verdict": "Inverts which failure classes are retryable.",
+              "why": "`429` is the transient class you SHOULD retry (with backoff/jitter); `max_tokens` and `refusal` are the non-transient stops you should NOT blindly retry."
+            },
+            {
+              "text": "Branch strictly by failure type: backoff+jitter (honoring `Retry-After`) only for `429`/`529`/`5xx`; handle `max_tokens` via input compaction or structured continuation; route `refusal` to a safe escalation template without retrying.",
+              "trace": [
+                { "who": "app", "text": "429 -> backoff+jitter succeeds on retry 1; max_tokens -> concise schema/continuation; refusal -> safe template" },
+                { "who": "system", "text": "Token waste drops 75% and user-facing truncation/refusal loops disappear" }
+              ],
+              "result": "good",
+              "verdict": "Matches recovery mechanism to exact stop condition.",
+              "why": "Each stop condition has a distinct root cause and recovery contract; separating them stops duplicate spend and restores predictable reliability."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Never lump `429`/`529`, `max_tokens`, `refusal`, and `400` errors into one retry loop; branch recovery cleanly by HTTP class and `stop_reason`."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why should `stop_reason == \"refusal\"` never be sent through a standard model-fallback retry loop?",
+          "a": "A refusal is a policy/safety outcome rather than a transient capacity error; retrying it wastes tokens, adds latency, and risks inconsistent safety handling instead of routing cleanly to a safe fallback or human review."
+        },
+        {
+          "q": "What must be verified before enabling automatic failover from Anthropic's first-party API to Bedrock, Vertex AI, or Foundry?",
+          "a": "Per-platform feature parity—mapping surface-specific model IDs, auth, and translating or stripping unsupported parameters (such as Files API IDs, specific beta headers, or caching/thinking options)—verified via continuous synthetic probes."
+        },
+        {
+          "q": "How do circuit breakers complement exponential backoff with jitter during a regional Claude outage?",
+          "a": "Backoff + jitter smooths brief spikes, whereas a circuit breaker detects sustained elevated failures and halts traffic to the unhealthy endpoint immediately so retry loops don't amplify load and exhaust worker threads."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "During a load spike, an integration catches HTTP `429` and retries immediately three times with a fixed 1-second sleep across 200 worker pods. Latency and error rates worsen. Which change fixes the retry behavior?",
+          "options": [
+            "Increase fixed sleep to 2 seconds and raise `max_attempts` to 10.",
+            "Respect the `Retry-After` header, apply exponential backoff with full jitter, and wire a circuit breaker to shed or divert traffic under sustained throttling.",
+            "Remove all retries and return HTTP 500 on the first `429`.",
+            "Switch all `429` requests to `stop_reason = \"refusal\"` handling."
+          ],
+          "answer": 1,
+          "why": "Fixed-interval retries across 200 pods synchronize into thundering herds; `Retry-After`, exponential backoff with jitter, and circuit breaking spread load and prevent cascading failure."
+        },
+        {
+          "q": "A service receives `stop_reason: \"max_tokens\"` on 12% of synthesis calls. Which response is most appropriate?",
+          "options": [
+            "Retry the exact same prompt against a cross-region endpoint.",
+            "Fail over to Haiku so it generates fewer tokens.",
+            "Do not blindly retry; either raise `max_tokens` / enforce concise schema bounds or execute a bounded continuation call.",
+            "Treat `max_tokens` identically to HTTP `401`."
+          ],
+          "answer": 2,
+          "why": "Identical retries reproduce the exact truncation; adjusting output budgets, tightening structure, or issuing a continuation addresses the token ceiling directly."
+        },
+        {
+          "q": "When designing cross-platform failover from Anthropic's API to AWS Bedrock, what prevents `400` validation errors on the backup route?",
+          "options": [
+            "Passing the exact same `model` string and beta headers unchanged.",
+            "Using a gateway capability adapter that translates model IDs, auth, and unsupported beta/Files API features, validated by periodic canary probes.",
+            "Disabling TLS verification on the backup endpoint.",
+            "Setting `temperature=0` on all failover requests."
+          ],
+          "answer": 1,
+          "why": "Per-platform parity differences require explicit payload adaptation and ongoing synthetic verification on the standby surface."
+        },
+        {
+          "q": "An application runs an optional secondary 'related links' enrichment call alongside its core grounded answer. During a downstream `529` capacity crunch, what graceful degradation strategy best preserves user SLOs?",
+          "options": [
+            "Fail the entire user request whenever optional enrichment hits a circuit breaker.",
+            "Shed or skip the optional enrichment pass when its circuit breaker opens and return the core grounded answer with a degraded-feature flag.",
+            "Queue interactive chat requests into the 24-hour Message Batches API.",
+            "Retry the optional enrichment 12 times before returning the core answer."
+          ],
+          "answer": 1,
+          "why": "Shedding non-critical enrichment protects core availability and latency SLOs during capacity pressure."
+        }
+      ]
+    }
+  },
+  {
+    "id": "2.2",
+    "domain": 2,
+    "title": "Scale and Throughput Management",
+    "summary": "Scaling Claude workloads to millions of requests per day requires diagnosing which quota dimension actually binds you—requests per minute (RPM), input tokens per minute (ITPM), output tokens per minute (OTPM), or asynchronous batch economics. Production platforms pair admission queues and backpressure with multi-tenant quota isolation, token-aware rate limiting, and batch/realtime workload partitioning.",
+    "keyPoints": [
+      "Identify the **binding throughput constraint**: high-frequency short calls hit **RPM** first, long-context/RAG calls hit **ITPM** (input tokens/min — noting cache-read treatment vs. uncached input per platform), and verbose generation hits **OTPM** (output tokens/min).",
+      "Implement **token-bucket admission control, bounded queues, and backpressure** (`429` / `Retry-After` / priority shedding) instead of letting unbounded worker pools flood the API and trigger cascading timeouts.",
+      "Enforce **multi-tenant quota and isolation** (per-tenant RPM/TPM budgets, separate priority queues, and workspace/key isolation) so one noisy neighbor running a bulk backfill cannot starve interactive tenants.",
+      "Design **Message Batches API** pipelines for latency-tolerant workloads (50% cost reduction, up to 24h SLA, no mid-request tool loops) with optimal chunking, `custom_id` correlation, and partial-failure resubmission.",
+      "Perform **capacity planning** by modeling peak concurrency, average prompt + cache-read + output tokens, retry amplification factor, and batch submission cadence against SLA deadlines."
+    ],
+    "traps": [
+      {
+        "wrong": "Size rate limiters solely around Requests Per Minute (RPM) for a long-document RAG workload.",
+        "why": "A 40k-token prompt hits Input Tokens Per Minute (ITPM) long before RPM is reached; token-aware admission control must budget both RPM and TPM."
+      },
+      {
+        "wrong": "Route overnight bulk classification and interactive customer chat through the same shared API quota pool with no tenant isolation.",
+        "why": "A single bulk job or noisy tenant will saturate shared ITPM/OTPM limits and cause `429` failures for live interactive users."
+      },
+      {
+        "wrong": "Use unbounded in-memory queues with no load shedding when demand exceeds Claude throughput.",
+        "why": "Unbounded queues accumulate stale requests past caller deadlines, cause memory OOMs, and waste tokens computing answers for clients that already timed out."
+      },
+      {
+        "wrong": "Submit a multi-turn tool-using agent loop directly inside a single Message Batches API request.",
+        "why": "The Message Batches API executes single-request completions asynchronously without interactive mid-request tool loops; multi-turn agents require orchestrating discrete batch stages or realtime loops."
+      }
+    ],
+    "rule": "Measure whether RPM, ITPM, OTPM, or batch SLA binds your workload; isolate interactive vs. bulk tenants behind token-aware queues with backpressure, and offload non-blocking work to Batches.",
+    "scenarios": [
+      "High-Throughput Hybrid RAG & Grounded Synthesis Platform",
+      "Multi-Tenant Enterprise Support & Operations Fleet"
+    ],
+    "examTip": "Read the numbers in scale questions carefully: compare prompt tokens × RPM against ITPM, output tokens × RPM against OTPM, and check whether noisy-neighbor bulk jobs share interactive pools.",
+    "study": {
+      "plain": "Scaling Claude isn't just 'spin up 500 workers.' Even if your request count looks modest, huge prompts can blow past your Input Tokens Per Minute ceiling—or one enterprise customer running a midnight backfill can choke live chat for everyone else. Good scale engineering measures which limit actually bottlenecks you, isolates noisy tenants, pushes back cleanly when queues fill, and moves non-urgent work to the 50%-cheaper Batch lane.",
+      "analogy": "Like airport runway & cargo management: passenger flights (interactive chat) and overnight freighters (batch jobs) shouldn't fight for the same single gate. You weigh both plane count (RPM) and total cargo tonnage (ITPM/OTPM), hold departures at the terminal (backpressure) rather than circling until fuel runs out, and keep one airline from hogging every slot (multi-tenant isolation).",
+      "diagram": {
+        "type": "flow",
+        "title": "Token-Aware Admission, Tenant Isolation & Batch Offload",
+        "steps": [
+          { "label": "Tenant Quota Gate", "note": "Per-tenant RPM + estimated TPM check; shed/429 noisy neighbors" },
+          { "label": "Priority Lanes", "note": "Interactive realtime lane vs. async Batch API lane (50% savings)" },
+          { "label": "Bounded Queue + Backpressure", "note": "Reject stale requests past deadline TTL; honor Retry-After" },
+          { "label": "Capacity Tracker", "note": "Track binding limit: RPM vs. ITPM vs. OTPM & adjust concurrency" }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Diagnosing the binding constraint: RPM, ITPM, OTPM, and batch economics",
+          "body": "**Calculate all three rate dimensions—RPM, ITPM, and OTPM—plus batch SLA windows before tuning concurrency.**\n\nTeams frequently add worker replicas only to see `429` errors climb because they misidentified the binding constraint:\n\n- **RPM-bound**: High-volume short classifications (e.g., 500 input tokens, 20 output tokens) exhaust request-per-minute limits first.\n- **ITPM-bound**: RAG, document extraction, and multi-turn agents with 30k–100k input tokens per turn exhaust input-token-per-minute ceilings at surprisingly low RPM.\n- **OTPM-bound**: Long-form report generation or multi-file code synthesis (4k–16k output tokens per call) hits output-token limits even when RPM and ITPM look healthy.\n\nAlways inspect rate-limit response headers (`anthropic-ratelimit-requests-remaining`, `anthropic-ratelimit-input-tokens-remaining`, `anthropic-ratelimit-output-tokens-remaining`) in telemetry to pinpoint which bucket hit zero first."
+        },
+        {
+          "h": "Queueing, backpressure, and multi-tenant isolation",
+          "body": "**Pair bounded priority queues and deadline-aware backpressure with strict per-tenant token quotas.**\n\nWhen incoming load exceeds downstream Claude throughput, unbounded async queues create **queue-induced collapse**: requests wait 45 seconds in queue, the upstream caller disconnects at 30 seconds, yet the worker still executes the expensive Claude call for nobody. Enforce:\n\n1. **Bounded queues with request TTL/deadlines**: Drop or return `429 Retry-After` immediately when estimated wait time exceeds the caller's SLA.\n2. **Dual token-bucket rate limiters**: Track both request count and estimated input+output tokens per tenant.\n3. **Tenant and workload isolation**: Separate interactive user queues from background indexing/backfill jobs (ideally using separate workspaces/rate limits or strict bulk caps) so one tenant's bulk import never degrades another tenant's interactive p95 latency."
+        },
+        {
+          "h": "Batch pipeline design and capacity planning",
+          "body": "**Offload latency-tolerant bulk jobs to the Message Batches API with `custom_id` tracking and SLA-aligned submission cadence.**\n\nThe **Message Batches API** cuts token cost by **50%** and avoids consuming realtime interactive RPM/TPM pools, with processing finishing within up to 24 hours. Use it for nightly audits, bulk document extraction, offline eval runs, and test-suite generation—never for synchronous user interactions or single-request mid-turn tool loops.\n\nFor strict SLAs (for example, a 30-hour customer turnaround), submit smaller rolling batches every 2–4 hours rather than one giant daily batch so any partial failures (`custom_id`-matched timeouts or oversized docs) can be re-chunked and resubmitted well inside the deadline."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If our traffic is only 150 requests per minute, we can't possibly be rate-limited.",
+          "fact": "At 80,000 input tokens per request, 150 RPM equals 12,000,000 ITPM—which easily exceeds standard input-token quotas while RPM sits near idle."
+        },
+        {
+          "myth": "Adding more Kubernetes worker pods increases Claude throughput automatically.",
+          "fact": "Without token-aware admission control, extra pods only amplify concurrency spikes, hit `429` limits faster, and trigger retry storms."
+        },
+        {
+          "myth": "The Message Batches API is just a cheaper drop-in endpoint for any agent loop.",
+          "fact": "Batches run asynchronously (up to 24h) and do not execute interactive mid-request tool loops; multi-step pipelines using batches must stage discrete turns externally."
+        }
+      ],
+      "scenario": {
+        "title": "How one tenant's backfill starved interactive chat during peak hours",
+        "story": "A multi-tenant B2B analytics platform shared one API workspace and one Celery queue across live user Q&A and customer CSV enrichment jobs. At 10:00 AM, a large customer uploaded 40,000 rows for enrichment, each carrying a 25k-token schema/reference context. Although total RPM stayed moderate, ITPM saturated immediately—causing `429` errors across live interactive chat for all 300 other tenants. Meanwhile, Celery workers buffered 18,000 stale chat retries that ran minutes after users had already closed their browsers.\n\nThe engineering team separated interactive and bulk workloads: bulk enrichment moved to the Message Batches API in 4-hour rolling chunks (cutting batch cost by 50% and removing it from realtime ITPM), interactive tenants received per-tenant token-bucket quotas, and the gateway added a bounded queue with a 15-second deadline TTL that returns `429 Retry-After` backpressure cleanly under surges."
+      },
+      "example": {
+        "title": "Dual-bucket (RPM + ITPM) tenant isolator with deadline-aware backpressure",
+        "lang": "python",
+        "code": "import time\n\nclass TenantTokenGate:\n    def __init__(self, rpm_cap: int, itpm_cap: int):\n        self.rpm_cap = rpm_cap\n        self.itpm_cap = itpm_cap\n        self.buckets = {}  # tenant_id -> {window_min, reqs, tokens}\n\n    def admit(self, tenant_id: str, est_input_tokens: int, deadline_epoch: float) -> tuple[bool, str]:\n        if time.time() > deadline_epoch:\n            return False, \"shed_expired_deadline\"  # Backpressure: caller already timed out\n\n        win = int(time.time() // 60)\n        b = self.buckets.setdefault(tenant_id, {\"win\": win, \"reqs\": 0, \"tokens\": 0})\n        if b[\"win\"] != win:\n            b.update({\"win\": win, \"reqs\": 0, \"tokens\": 0})\n\n        if b[\"reqs\"] + 1 > self.rpm_cap:\n            return False, \"tenant_rpm_exceeded\"\n        if b[\"tokens\"] + est_input_tokens > self.itpm_cap:\n            return False, \"tenant_itpm_exceeded\"\n\n        b[\"reqs\"] += 1\n        b[\"tokens\"] += est_input_tokens\n        return True, \"admitted\"",
+        "variants": {
+          "csharp": "public sealed class TenantTokenGate(int rpmCap, int itpmCap)\n{\n    private sealed class Bucket { public long Win; public int Reqs; public int Tokens; }\n    private readonly Dictionary<string, Bucket> _buckets = new();\n\n    public (bool Admitted, string Reason) Admit(string tenantId, int estInputTokens, long deadlineEpochSec)\n    {\n        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();\n        if (now > deadlineEpochSec) return (false, \"shed_expired_deadline\");\n        var win = now / 60;\n        if (!_buckets.TryGetValue(tenantId, out var b)) { b = new Bucket { Win = win }; _buckets[tenantId] = b; }\n        if (b.Win != win) { b.Win = win; b.Reqs = 0; b.Tokens = 0; }\n        if (b.Reqs + 1 > rpmCap) return (false, \"tenant_rpm_exceeded\");\n        if (b.Tokens + estInputTokens > itpmCap) return (false, \"tenant_itpm_exceeded\");\n        b.Reqs++;\n        b.Tokens += estInputTokens;\n        return (true, \"admitted\");\n    }\n}",
+          "typescript": "export class TenantTokenGate {\n  private buckets = new Map<string, { win: number; reqs: number; tokens: number }>();\n  constructor(private rpmCap: number, private itpmCap: number) {}\n\n  admit(tenantId: string, estInputTokens: number, deadlineEpochMs: number): { ok: boolean; reason: string } {\n    const now = Date.now();\n    if (now > deadlineEpochMs) return { ok: false, reason: \"shed_expired_deadline\" };\n    const win = Math.floor(now / 60_000);\n    let b = this.buckets.get(tenantId);\n    if (!b || b.win !== win) { b = { win, reqs: 0, tokens: 0 }; this.buckets.set(tenantId, b); }\n    if (b.reqs + 1 > this.rpmCap) return { ok: false, reason: \"tenant_rpm_exceeded\" };\n    if (b.tokens + estInputTokens > this.itpmCap) return { ok: false, reason: \"tenant_itpm_exceeded\" };\n    b.reqs += 1;\n    b.tokens += estInputTokens;\n    return { ok: true, reason: \"admitted\" };\n  }\n}"
+        },
+        "notes": [
+          "Checks deadline expiration before spending Claude tokens on a request whose caller already timed out.",
+          "Enforces both `rpm_cap` and `itpm_cap` per tenant so large-prompt tenants cannot starve small-prompt tenants.",
+          "In distributed fleets, back the bucket state with Redis atomic Lua/token-bucket scripts across gateway replicas."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "High-Throughput Hybrid RAG & Grounded Synthesis Platform",
+          "title": "Pinpointing the binding quota dimension on a contract-review service",
+          "context": "A contract-analysis service runs at 80 RPM. Each request sends a 45,000-token contract + policy prompt and produces ~600 output tokens. The platform team's organization quota is 2,000 RPM, 2,000,000 ITPM, and 400,000 OTPM. Suddenly `429` errors spike at 80 RPM, and engineers are confused because RPM is only 4% of their limit.",
+          "question": "Which constraint is binding the workload and which change relieves it most directly?",
+          "options": [
+            {
+              "text": "OTPM is binding (80 × 600 = 48,000); split outputs across two smaller calls.",
+              "trace": [
+                { "who": "system", "text": "48,000 OTPM is only 12% of 400,000 OTPM; splitting calls doubles 45k input sends!" }
+              ],
+              "result": "bad",
+              "verdict": "Misidentifies the bottleneck and worsens input spend.",
+              "why": "OTPM is nowhere near 400k, and splitting into two calls doubles input token consumption from 3.6M to 7.2M ITPM."
+            },
+            {
+              "text": "ITPM is binding (80 × 45,000 = 3,600,000 > 2,000,000 ITPM); apply prompt caching on the stable policy prefix, trim/rerank contract chunks, and offload non-interactive reviews to the Message Batches API.",
+              "trace": [
+                { "who": "system", "text": "Telemetry confirms input-tokens-remaining == 0 while RPM/OTPM remain healthy" },
+                { "who": "app", "text": "Caches stable policy prefix + prunes irrelevant chunks + moves async audits to Batch API" },
+                { "who": "system", "text": "Realtime uncached ITPM drops 70%; 429s vanish" }
+              ],
+              "result": "good",
+              "verdict": "Correctly identifies ITPM and cuts uncached input volume.",
+              "why": "80 RPM × 45k tokens = 3.6M ITPM, exceeding the 2M ITPM cap. Reducing input token footprint via caching/chunk pruning and shifting async volume to Batches solves the exact bottleneck."
+            },
+            {
+              "text": "RPM is binding due to burstiness; double Kubernetes worker pods to drain the queue faster.",
+              "trace": [
+                { "who": "app", "text": "More pods send higher instantaneous ITPM bursts" },
+                { "who": "system", "text": "429 rate climbs higher" }
+              ],
+              "result": "bad",
+              "verdict": "More pods amplify the ITPM saturation.",
+              "why": "RPM is at 4% capacity; adding concurrency only hits the 2M ITPM wall faster."
+            },
+            {
+              "text": "Raise `max_tokens` from 1,000 to 8,192 so Claude finishes each contract in fewer turns.",
+              "trace": [
+                { "who": "system", "text": "Calls are already single-turn (600 output tokens); ITPM remains 3.6M" }
+              ],
+              "result": "bad",
+              "verdict": "Does not reduce input tokens per minute.",
+              "why": "Raising `max_tokens` reserves/allows more output tokens without addressing the 45k input token bottleneck."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Always multiply `RPM × avg_input_tokens` and `RPM × avg_output_tokens` against ITPM/OTPM ceilings—long-context workloads hit ITPM at deceptively low RPM."
+        },
+        {
+          "scenario": "Multi-Tenant Enterprise Support & Operations Fleet",
+          "title": "Designing multi-tenant isolation and SLA-safe batch pipelines",
+          "context": "A B2B SaaS serves 120 tenants. Five enterprise tenants run nightly compliance scans (50,000 documents each, due within a 28-hour SLA), while all 120 tenants use live support chat during the day. Currently both run on a single shared realtime worker pool with one unbounded Redis list, causing daytime chat timeouts and dropped overnight scans.",
+          "question": "Which architecture satisfies both the daytime interactive SLO and the 28-hour batch SLA at minimal cost?",
+          "options": [
+            {
+              "text": "Keep everything on the realtime pool, remove Redis queue limits, and let workers retry overnight scans indefinitely.",
+              "trace": [
+                { "who": "system", "text": "Daytime chat queues behind overnight backlog; retries burn budget on expired interactive sessions" }
+              ],
+              "result": "bad",
+              "verdict": "Guarantees noisy-neighbor starvation and wasted spend.",
+              "why": "Unbounded shared queues let bulk jobs starve live chat and waste tokens on timed-out callers."
+            },
+            {
+              "text": "Isolate interactive chat behind per-tenant token-bucket quotas and a bounded deadline-TTL queue; offload the nightly 50k-doc compliance scans to the Message Batches API in rolling 4-hour batches tracked by `custom_id`.",
+              "trace": [
+                { "who": "app", "text": "Live chat runs in isolated priority lane with per-tenant RPM/ITPM caps + 10s queue TTL" },
+                { "who": "app", "text": "Compliance scans submit rolling 4h batches (50% cheaper), leaving 24h batch SLA margin for partial retries inside 28h" },
+                { "who": "system", "text": "Interactive p95 meets SLO and batch costs drop by half" }
+              ],
+              "result": "good",
+              "verdict": "Clean workload isolation, backpressure, and SLA math.",
+              "why": "Separating interactive traffic with per-tenant quotas and TTL backpressure protects live users, while 4-hour rolling Batches cut bulk cost 50% and leave time to resubmit failed `custom_id` items inside 28 hours."
+            },
+            {
+              "text": "Move daytime interactive support chat into the Message Batches API and keep the 50,000-doc scans on realtime workers.",
+              "trace": [
+                { "who": "user", "text": "Customer waits hours for a live support chat reply" }
+              ],
+              "result": "bad",
+              "verdict": "Inverts realtime vs. async SLA matching.",
+              "why": "Interactive support needs sub-second-to-few-second responses; async Batches belong on the latency-tolerant compliance scans."
+            },
+            {
+              "text": "Submit one giant 250,000-doc batch once every 27 hours so overhead is minimized.",
+              "trace": [
+                { "who": "system", "text": "24h batch completion leaves only 3h before 28h SLA; failed docs miss deadline" }
+              ],
+              "result": "bad",
+              "verdict": "Leaves insufficient window for failure resubmission.",
+              "why": "Waiting until hour 27 or submitting one monolithic batch leaves zero headroom to chunk and resubmit failed `custom_id` documents inside the 28-hour SLA."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Isolate interactive lanes with per-tenant quotas + TTL backpressure, and schedule rolling Batches so partial failures can be retried well inside the business SLA."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why can a service running at only 5% of its RPM limit still suffer heavy `429` throttling?",
+          "a": "Large-context requests (e.g., RAG or multi-turn agent histories) multiply RPM by tens of thousands of input tokens per call, exhausting ITPM (Input Tokens Per Minute) long before RPM is reached."
+        },
+        {
+          "q": "What problem does a bounded queue with a request deadline TTL solve?",
+          "a": "It prevents queue-induced collapse where requests sit past the caller's timeout and then still consume expensive Claude tokens for disconnected users, returning fast `429 Retry-After` backpressure instead."
+        },
+        {
+          "q": "Why should a 30-hour batch SLA submit smaller rolling batches (e.g., every 4 hours) rather than one batch at hour 24?",
+          "a": "Because a batch can take up to 24 hours to complete; rolling submissions give time to inspect `custom_id` failures, chunk oversized documents, and resubmit retries before the 30-hour deadline."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A service processes 120 RPM with an average of 35,000 uncached input tokens and 400 output tokens per request. Its org quotas are 1,000 RPM, 3,000,000 ITPM, and 500,000 OTPM. Which quota is the binding constraint?",
+          "options": [
+            "RPM (120 vs. 1,000)",
+            "ITPM (4,200,000 vs. 3,000,000)",
+            "OTPM (48,000 vs. 500,000)",
+            "None; all dimensions are under 50% utilization"
+          ],
+          "answer": 1,
+          "why": "120 RPM × 35,000 input tokens = 4,200,000 ITPM, exceeding the 3,000,000 ITPM limit while RPM (12%) and OTPM (9.6%) remain well below capacity."
+        },
+        {
+          "q": "A noisy enterprise tenant launches an unthrottled document backfill that exhausts shared Claude workspace capacity for interactive users of other tenants. What is the most effective control?",
+          "options": [
+            "Increase `max_tokens` for interactive users.",
+            "Enforce per-tenant RPM/TPM quotas at the gateway and isolate bulk/backfill jobs onto separate queues or the Message Batches API.",
+            "Disable exponential backoff on interactive requests.",
+            "Lower model temperature for the noisy tenant."
+          ],
+          "answer": 1,
+          "why": "Per-tenant rate quotas plus separating async bulk backfills from the interactive pool eliminate noisy-neighbor starvation."
+        },
+        {
+          "q": "Why should a gateway drop queued requests whose caller deadline has already expired before dispatching them to Claude?",
+          "options": [
+            "To avoid burning tokens and scarce ITPM/OTPM capacity generating answers for callers that already timed out.",
+            "Because Claude rejects requests older than 5 seconds with HTTP 403.",
+            "To force all requests onto the Message Batches API.",
+            "Because expired timestamps corrupt prompt caching."
+          ],
+          "answer": 0,
+          "why": "Executing stale queued requests wastes both money and rate-limit headroom on dead connections; shedding at the queue boundary preserves capacity for live requests."
+        },
+        {
+          "q": "When is the Message Batches API the WRONG fit for a high-volume Claude workload?",
+          "options": [
+            "Overnight contract summarization with a 12-hour turnaround.",
+            "Running a 500-example nightly offline regression eval suite.",
+            "An interactive multi-turn agent that must execute local database tools mid-response within 3 seconds.",
+            "Weekly compliance classification of 100,000 archived support tickets."
+          ],
+          "answer": 2,
+          "why": "The Batches API is asynchronous (up to 24h) and does not execute mid-request interactive tool loops."
+        }
+      ]
+    }
+  },
+  {
+    "id": "2.3",
+    "domain": 2,
+    "title": "Production MCP and Change Management",
+    "summary": "Shipping changes safely in production Claude systems requires treating MCP servers, tool schemas, prompt templates, and model snapshots as versioned, deployable artifacts. Robust change management covers authenticated remote MCP deployment, backward-compatible tool/schema versioning, cross-platform gateway routing, regression testing before model migrations, and progressive canary rollouts with automated rollback.",
+    "keyPoints": [
+      "Deploy **remote MCP servers** over Streamable HTTP behind strong authentication (OAuth 2.1 / OIDC workload tokens, scoped bearer tokens, TLS, and per-tenant authorization)—never unauthenticated local `stdio` bridges exposed over the network.",
+      "Apply **tool and schema versioning** (`v1` vs. `v2` tool names or additive optional fields): never mutate required input fields or remove output properties in place while older agent releases or paused checkpoints still expect `v1`.",
+      "Manage **model version migrations** deliberately: pin production traffic to exact dated model IDs, run golden regression + behavioral/tool-calling diffs against the candidate snapshot, and test for subtle format, verbosity, refusal, or effort-level shifts before shifting traffic.",
+      "Centralize **prompt versioning and gateway routing** so prompt templates, pinned models, and cloud-platform config parity (first-party API, Bedrock, Vertex, Foundry) are versioned in Git/artifact registries and decoupled from application code deploys.",
+      "Roll out model, prompt, and MCP changes via **progressive delivery** (shadow mode -> 1%–5% canary -> cohort ramp) wired to automated rollback triggers on schema error rate, latency, cost, or judge-score regression."
+    ],
+    "traps": [
+      {
+        "wrong": "Point production services at floating unpinned model aliases so you get new Claude improvements automatically without migration work.",
+        "why": "Unpinned aliases change model behavior silently without passing your CI evaluation gates, breaking brittle downstream parsers, tool schemas, or cost budgets."
+      },
+      {
+        "wrong": "Rename required parameters or change output field types on a live MCP tool in place without versioning.",
+        "why": "Existing pinned prompts, cached tool schemas, and paused durable sessions immediately fail validation or misparse responses until re-deployed simultaneously."
+      },
+      {
+        "wrong": "Deploy a remote HTTP MCP server inside an internal network with no per-caller authentication, relying on the agent's system prompt to enforce tenant boundaries.",
+        "why": "Prompt rules are not access controls; remote MCP servers must validate authenticated caller identity and enforce tenant authorization on every tool/resource call."
+      },
+      {
+        "wrong": "Verify a model migration by checking only that HTTP 200 and valid JSON syntax are returned on 10 smoke prompts.",
+        "why": "Model updates rarely break JSON syntax when using `tool_use`; breaking changes appear in tool-selection rates, refusal calibration, citation faithfulness, verbosity/cost, and edge-case reasoning."
+      }
+    ],
+    "rule": "Authenticate remote MCP servers at the server boundary, version tool schemas additively, pin models and prompts in a central gateway, and promote every change through regression evals plus canary rollback.",
+    "scenarios": [
+      "Multi-Tenant Enterprise Support & Operations Fleet",
+      "Autonomous Coding-Agent Software Delivery Fleet"
+    ],
+    "examTip": "Look for silent breaking changes across three axes: unpinned model migrations, unversioned MCP tool schema edits, and big-bang prompt deploys lacking canary + rollback.",
+    "study": {
+      "plain": "In production, changing a prompt, upgrading a model version, or tweaking an MCP tool's JSON schema is a live code deploy—even if no Python or TypeScript line changed. If you flip everyone at once with an unpinned alias or edit an MCP tool field in place, cached sessions and downstream parsers snap. Treat prompts, schemas, and models like versioned APIs: authenticate remote MCP endpoints, keep schemas backward-compatible, test migrations against your eval suite, and roll out to 5% canary traffic first.",
+      "analogy": "Like upgrading a live microservice API and database schema together: you run expand-and-contract (`v1` alongside `v2`), authenticate every caller with real tokens, test against staging replay data, and route 5% canary traffic with an instant rollback switch before shifting 100%.",
+      "diagram": {
+        "type": "flow",
+        "title": "Gateway-Managed Change & Progressive Rollout Pipeline",
+        "steps": [
+          { "label": "Versioned Artifacts", "note": "Git-pinned prompt_v14 + pinned model_id + MCP schema v1/v2" },
+          { "label": "Offline Migration Gate", "note": "Run golden evals + tool-call diff + parity check across API/Bedrock/Vertex" },
+          { "label": "Shadow / Canary (5%)", "note": "Gateway routes 5% traffic; monitors schema errors, cost, latency, quality" },
+          { "label": "Promote or Auto-Rollback", "note": "Instant traffic revert if SLO/eval regression fires", "kind": "hook" }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Remote MCP deployment, authentication, and schema versioning",
+          "body": "**Harden remote MCP servers as first-class production microservices with authenticated identity and backward-compatible tool contracts.**\n\nWhile local developer tools use `stdio`, shared production MCP servers run over **Streamable HTTP** behind TLS and an API gateway. Never rely on network reachability or model prompts for security:\n\n- **Caller authentication & tenant authz**: Require OAuth 2.1 / OIDC workload tokens or scoped service credentials on every MCP request and verify tenant/resource ownership inside the MCP server before executing queries.\n- **Additive schema versioning**: When evolving an MCP tool, prefer additive optional parameters or publish a new versioned tool name (`get_invoice_v2` alongside `get_invoice_v1`) during transition windows. Removing required fields or altering return shapes in place breaks in-flight agents, cached prompts, and older client builds."
+        },
+        {
+          "h": "Model version migrations and behavioral regression testing",
+          "body": "**Pin production models explicitly and run targeted behavioral diffs—not just syntax smoke tests—before migrating.**\n\nUpgrading from one Claude snapshot to another can shift **non-syntactic behaviors**: tool-calling aggressiveness, adaptive thinking token consumption, refusal sensitivity on borderline queries, citation strictness, and output verbosity. Manage migrations deliberately:\n\n1. **Pin exact snapshot IDs** per route (`claude-sonnet-4-5-20250929`) and track deprecation calendars proactively.\n2. **Run migration eval suites** comparing candidate vs. baseline on golden tasks, edge-case tool trajectories, refusal false-positive rates, token cost, and latency.\n3. **Re-tune prompts and re-baseline judges** if the new snapshot shifts formatting or scoring calibration before promoting."
+        },
+        {
+          "h": "Gateway routing, configuration parity, and progressive rollout",
+          "body": "**Route Claude calls through a centralized LLM gateway that versions prompts, maintains platform parity, and supports instant canary rollback.**\n\nEmbedding prompt strings and model IDs directly inside 15 microservices forces full service redeploys to roll back a bad prompt tweak. A **gateway/routing architecture** stores versioned prompt bundles (`prompt_id@v12`), model mappings across first-party API / Bedrock / Vertex / Foundry, and traffic-splitting rules.\n\nShip changes using **progressive delivery**: start in **shadow mode** (mirroring live inputs without returning candidate outputs to users) or a **1%–5% canary cohort** pinned per session so multi-turn conversations never switch versions mid-thread. Wire automated rollback triggers to schema validation failures, p95 latency spikes, refusal-rate jumps, or online quality drops."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Prompt updates are just text tweaks and don't need versioning or canary rollouts.",
+          "fact": "A two-sentence prompt edit can double tool invocations, alter refusal rates, or break downstream assumptions; treat prompts as versioned release artifacts with eval gates and rollback."
+        },
+        {
+          "myth": "If an MCP server sits inside our corporate VPN, it doesn't need token authentication or tenant scoping.",
+          "fact": "Prompt injection or compromised internal services can invoke unauthenticated MCP endpoints laterally; every remote MCP server must authenticate callers and enforce least-privilege authorization."
+        },
+        {
+          "myth": "Switching a model mid-conversation during a 5% canary rollout is safe if both models are in the Claude family.",
+          "fact": "Routing should be sticky at the session level so a multi-turn agent finishes on the same model/prompt/schema version it started on."
+        }
+      ],
+      "scenario": {
+        "title": "The silent MCP schema change and unpinned model shift that broke checkout triage",
+        "story": "On the same Tuesday morning, two uncoordinated changes hit a retail operations agent: an external platform team renamed `order_id` to `order_uuid` in a shared remote MCP `get_order` tool without versioning, and the agent service used an unpinned model alias that rolled forward overnight. Within 20 minutes, 38% of support tool calls failed MCP parameter validation while output verbosity jumped 40%, pushing p95 latency past the SLA. Because prompt and model configs were hardcoded in the app binary, reverting took a 35-minute full CI rebuild.\n\nThe platform team instituted strict change management: remote MCP tools now follow expand-and-contract (`v1`/`v2` parallel versions behind OAuth-authenticated Streamable HTTP), models are pinned by dated snapshot ID in a central gateway config, and every prompt/model change runs through shadow replay + a session-sticky 5% canary with 30-second config rollback."
+      },
+      "example": {
+        "title": "Gateway canary routing with session stickiness and versioned MCP/prompt bundles",
+        "lang": "json",
+        "code": "{\n  \"route_id\": \"support_triage\",\n  \"sticky_key\": \"session_id\",\n  \"baseline\": {\n    \"weight\": 95,\n    \"prompt_version\": \"support_triage@v18\",\n    \"model_pinned\": \"claude-sonnet-4-5-20250929\",\n    \"platform_targets\": {\n      \"anthropic_api\": \"claude-sonnet-4-5-20250929\",\n      \"bedrock\": \"us.anthropic.claude-sonnet-4-5-20250929-v1:0\"\n    },\n    \"mcp_tool_versions\": { \"orders_mcp\": \"v1\" }\n  },\n  \"canary\": {\n    \"weight\": 5,\n    \"prompt_version\": \"support_triage@v19\",\n    \"model_pinned\": \"claude-sonnet-4-5-20250929\",\n    \"mcp_tool_versions\": { \"orders_mcp\": \"v2\" },\n    \"auto_rollback_on\": {\n      \"schema_error_rate_gt\": 0.01,\n      \"refusal_rate_delta_gt\": 0.02,\n      \"p95_latency_ms_gt\": 6500\n    }\n  }\n}",
+        "notes": [
+          "`sticky_key: \"session_id\"` ensures multi-turn sessions stay on either baseline or canary until completion.",
+          "Explicit `model_pinned` and `platform_targets` keep first-party API and Bedrock/Vertex parity version-locked.",
+          "`auto_rollback_on` ties live telemetry thresholds directly to automated canary reversion."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Tenant Enterprise Support & Operations Fleet",
+          "title": "Safely migrating an MCP tool contract used by three autonomous services",
+          "context": "A shared remote `billing_mcp` server serves three production Claude services. The billing team must change `get_invoices(customer_id)` to require `tenant_id` and return paginated cursor objects instead of a flat array. Meanwhile, two of the three agent services are mid-sprint and cannot redeploy their prompts and parsers for two weeks.",
+          "question": "Which MCP change-management rollout prevents breaking the existing consumers while letting the new consumer adopt pagination immediately?",
+          "options": [
+            {
+              "text": "Update `get_invoices` in place at midnight and ask all three teams to patch their prompts if errors appear.",
+              "trace": [
+                { "who": "claude", "text": "Service 1 & 2 still call get_invoices(customer_id) without tenant_id" },
+                { "who": "tool", "text": "MCP server rejects calls with missing required field; two services go down" }
+              ],
+              "result": "bad",
+              "verdict": "Causes immediate breaking outage across consumers.",
+              "why": "In-place breaking schema changes fail existing pinned prompts and downstream response parsers."
+            },
+            {
+              "text": "Publish `get_invoices_v2` (with required `tenant_id` and cursor pagination) alongside `get_invoices` v1 over authenticated HTTP, migrate consumers progressively via canary rollouts, and deprecate v1 only after telemetry confirms zero v1 calls.",
+              "trace": [
+                { "who": "tool", "text": "Remote MCP exposes both v1 (deprecated header) and v2 behind OAuth tenant auth" },
+                { "who": "app", "text": "Service 3 adopts v2 on canary while Services 1 & 2 stay healthy on v1" },
+                { "who": "system", "text": "Zero downtime across all three services; v1 retired cleanly after 14 days" }
+              ],
+              "result": "good",
+              "verdict": "Zero-downtime expand-and-contract versioning.",
+              "why": "Running `v1` and `v2` concurrently lets each agent service update prompts, schemas, and evals independently with full observability before retiring `v1`."
+            },
+            {
+              "text": "Disable schema validation on the MCP server so Claude can guess either the old or new argument format.",
+              "trace": [
+                { "who": "claude", "text": "Mixes old and new fields unpredictably; returns unpaginated assumptions on paginated responses" }
+              ],
+              "result": "bad",
+              "verdict": "Sacrifices contract safety and causes silent data bugs.",
+              "why": "Dropping schema validation degrades tool reliability and risks cross-tenant data leaks if `tenant_id` becomes optional."
+            },
+            {
+              "text": "Tell all three services in `CLAUDE.md` to rewrite the `get_invoices` response array into a paginated object inside the model.",
+              "trace": [
+                { "who": "system", "text": "CLAUDE.md is a coding-agent file, not a runtime MCP contract; runtime still breaks" }
+              ],
+              "result": "bad",
+              "verdict": "Confuses repo config with runtime MCP schema contracts.",
+              "why": "Runtime backend tool contracts cannot be fixed by developer `CLAUDE.md` instructions."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Use additive or parallel versioned MCP tools (`v1` alongside `v2`) behind authenticated endpoints and retire `v1` only once telemetry confirms zero callers."
+        },
+        {
+          "scenario": "Autonomous Coding-Agent Software Delivery Fleet",
+          "title": "Executing a zero-surprise model snapshot migration before deprecation",
+          "context": "A production code-triage gateway currently pins `claude-sonnet-X` (deprecated in 45 days). The team wants to migrate to `claude-sonnet-Y`. Early tests show JSON tool syntax passes 100%, so a developer proposes flipping the production config string directly to `claude-sonnet-Y` on Friday morning.",
+          "question": "Which migration workflow properly catches breaking behavioral changes and protects production SLOs?",
+          "options": [
+            {
+              "text": "Flip 100% of traffic on Friday since JSON schema syntax passed 100% on 10 smoke tests.",
+              "trace": [
+                { "who": "claude", "text": "New snapshot writes 2x longer thinking/explanations and triggers 4% more cautious refusals on security tickets" },
+                { "who": "system", "text": "Latency SLO breaches and false refusals spike over the weekend" }
+              ],
+              "result": "bad",
+              "verdict": "Misses behavioral, cost, and refusal drift.",
+              "why": "Schema validity does not test behavioral regressions in tool trajectory, refusal rate, latency, or token spend."
+            },
+            {
+              "text": "Switch to an unpinned `latest` alias so future migrations happen automatically with zero engineering effort.",
+              "trace": [
+                { "who": "system", "text": "Future upstream updates mutate production behavior silently with no eval gate" }
+              ],
+              "result": "bad",
+              "verdict": "Eliminates release control and reproducibility.",
+              "why": "Production systems should pin dated snapshots so behavioral changes are tested and rolled out deliberately."
+            },
+            {
+              "text": "Run the full golden regression + refusal + cost/latency diff suite on `claude-sonnet-Y`, tune prompts/effort if needed, verify Bedrock/Vertex parity, then roll out via shadow mode -> session-sticky 5% canary with auto-rollback.",
+              "trace": [
+                { "who": "app", "text": "Offline eval flags minor verbosity shift -> prompt/budget tuned and re-baselined" },
+                { "who": "app", "text": "Gateway routes 5% session-sticky canary across verified platform targets" },
+                { "who": "system", "text": "Telemetry confirms SLO parity; ramps cleanly to 100% weeks before deprecation" }
+              ],
+              "result": "good",
+              "verdict": "Full behavioral validation + progressive canary delivery.",
+              "why": "Testing behavioral metrics offline, validating cross-platform parity, and ramping with session-sticky canaries + rollback eliminates migration surprises."
+            },
+            {
+              "text": "Alternate individual turns within the same multi-turn session 50/50 between `claude-sonnet-X` and `claude-sonnet-Y`.",
+              "trace": [
+                { "who": "claude", "text": "Mid-session model flip causes inconsistent reasoning and cache misses on every turn" }
+              ],
+              "result": "bad",
+              "verdict": "Breaks session coherence and prompt caching.",
+              "why": "Canary routing must be sticky per session rather than splitting turns inside a single conversation."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Migrate pinned models through offline behavioral/cost/refusal diffs, prompt re-tuning, platform-parity verification, and session-sticky progressive canaries."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why must canary traffic splitting for multi-turn agents be sticky to `session_id` rather than purely per-request random?",
+          "a": "Switching model versions, prompts, or tool schemas mid-session breaks conversational coherence, invalidates prompt caches, and mixes incompatible assumptions across turns."
+        },
+        {
+          "q": "Beyond JSON syntax validity, what behavioral metrics must be checked during a Claude model version migration?",
+          "a": "Tool-selection accuracy, multi-step task completion, refusal false-positive rate, grounded citation faithfulness, output verbosity/cost, and p95 latency."
+        },
+        {
+          "q": "How should a shared remote MCP server handle breaking parameter or response changes?",
+          "a": "Introduce additive optional fields or expose a versioned tool (`v2` alongside `v1`) over authenticated Streamable HTTP, retiring `v1` only after metrics confirm all consumers migrated."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A team deploys a remote MCP server over Streamable HTTP inside a shared cloud VPC for five internal agent services. Which security control is mandatory at the MCP server itself?",
+          "options": [
+            "Relying on each agent's system prompt to pass the right `tenant_id`.",
+            "Validating cryptographic caller authentication (OAuth/OIDC workload tokens) and enforcing per-tenant authorization inside every MCP tool/resource handler.",
+            "Hardcoding one shared static admin key inside `.mcp.json` committed to Git.",
+            "Disabling TLS inside the VPC to reduce latency."
+          ],
+          "answer": 1,
+          "why": "Prompt instructions and VPC perimeter alone do not stop lateral misuse or prompt injection; remote MCP servers must authenticate callers and enforce authorization server-side."
+        },
+        {
+          "q": "During a prompt update rollout via a central gateway, schema errors remain 0%, but `cache_read` drops and average output tokens jump 35% on the 5% canary cohort. What should happen?",
+          "options": [
+            "Promote to 100% because JSON schema errors are 0%.",
+            "Trigger automated/fast rollback to the prior pinned prompt version, diagnose the verbosity/cache regression offline, and fix before re-promoting.",
+            "Switch the canary to an unpinned model alias.",
+            "Disable OpenTelemetry cost metrics."
+          ],
+          "answer": 1,
+          "why": "Cost, latency, and cache regressions are valid canary rollback triggers even when JSON schemas still parse."
+        },
+        {
+          "q": "Why does separating prompt templates and pinned model IDs into a gateway/registry beat hardcoding them in microservice binaries?",
+          "options": [
+            "It eliminates the need for evaluation suites.",
+            "It enables versioned progressive rollouts, rapid rollback without full app redeploys, and consistent cross-platform configuration parity.",
+            "It lets agents bypass MCP authentication.",
+            "It automatically converts batch jobs into realtime streaming."
+          ],
+          "answer": 1,
+          "why": "Decoupling prompt/model configuration into a versioned gateway allows instant traffic shifting, rollback, and centralized parity management across API/Bedrock/Vertex."
+        },
+        {
+          "q": "Which change to a live MCP tool `search_contracts` is backward-compatible without needing a `v2` tool name?",
+          "options": [
+            "Renaming required input parameter `query` to `search_text`.",
+            "Adding a new optional input parameter `effective_after` with a safe default while preserving existing output fields.",
+            "Changing the return type of `results` from a JSON array to a nested dictionary.",
+            "Making an optional `jurisdiction` parameter mandatory."
+          ],
+          "answer": 1,
+          "why": "Adding an optional parameter with a default preserves compatibility for existing callers; renaming required inputs, adding required params, or mutating output shapes breaks existing consumers."
+        }
+      ]
+    }
+  },
+  {
+    "id": "2.4",
+    "domain": 2,
+    "title": "Retrieval and Knowledge Grounding at Scale",
+    "summary": "Knowledge-grounded production systems fail at distinct pipeline stages: bad chunking splits tables or clauses in half, pure vector search misses exact error codes or SKUs, missing rerankers bury the true answer at rank 14, or weak synthesis prompts hallucinate instead of declaring uncertainty. Engineering retrieval at scale means choosing cleanly between RAG and agentic search, building hybrid + reranked pipelines, enforcing strict citations and confidence/uncertainty signals, and diagnosing failures by stage.",
+    "keyPoints": [
+      "Choose **RAG vs. agentic search (or hybrid)** deliberately: indexed RAG excels at low-latency retrieval across massive static/semi-static corpora (millions of chunks); **agentic search** (`Grep`, `Glob`, `Read`, scoped SQL/API lookups) excels on structured codebases, live mutable data, or multi-hop cross-references where exact structural traversal beats static embeddings.",
+      "Design **chunking and embedding strategy** around document structure (heading/section-aware semantic chunks with controlled overlap, parent-document context expansion, and preserved metadata headers like doc title, section, effective date, and ACL tags).",
+      "Combine **hybrid search** (sparse lexical BM25 for exact IDs/acronyms/error codes + dense vector embeddings for semantic synonyms) with a **cross-encoder reranker** that narrows top-50 candidates down to the highest-precision top-5–8 passages.",
+      "Enforce **grounded generation controls**: require verifiable verbatim/ID **source citations** (chunk ID, doc URL, timestamp), explicit **uncertainty declaration** (`\"insufficient evidence\"` / `\"not found\"`) when retrieved evidence is missing or conflicting, and **confidence signals** calibrated for downstream routing or UI badges.",
+      "Diagnose **retrieval-quality failures by stage**: measure (1) *corpus/ingestion coverage* -> (2) *first-stage recall@K* -> (3) *reranker precision@N* -> (4) *synthesis faithfulness & citation accuracy*, rather than blindly tweaking the synthesis prompt when retrieval never fetched the right chunk."
+    ],
+    "traps": [
+      {
+        "wrong": "Rewrite the synthesis system prompt repeatedly when the agent gives wrong answers, without inspecting whether the target chunk ever appeared in top-K retrieval.",
+        "why": "If recall@50 or reranker precision@5 dropped the relevant document, prompt tuning cannot fix an empty evidence context—it only wastes effort on the wrong pipeline stage."
+      },
+      {
+        "wrong": "Rely exclusively on dense vector similarity search for technical docs full of error codes (`ERR_QUOTA_429`), SKUs, and legal clause numbers.",
+        "why": "Dense embeddings smooth over exact alphanumeric identifiers; hybrid search pairing BM25 lexical matching with dense vectors is needed for exact-token + semantic recall."
+      },
+      {
+        "wrong": "Chunk all PDFs and markdown policies mechanically every 500 characters with zero structural awareness or metadata headers.",
+        "why": "Fixed-character slicing splits Markdown tables, policy exceptions, and code blocks mid-clause, stripping the heading/date context needed for accurate grounding."
+      },
+      {
+        "wrong": "Prompt Claude to 'always be helpful and answer the user's question' on retrieved context without an explicit insufficient-evidence escape hatch.",
+        "why": "Without explicit permission and schema structure for uncertainty (`insufficient_evidence`), Claude bridges retrieval gaps using pretraining memory, creating silent hallucinations."
+      }
+    ],
+    "rule": "Match RAG vs. agentic search to corpus dynamics, pair structure-aware chunks with hybrid BM25+vector+rerank retrieval, require verbatim citations + uncertainty outputs, and debug failures stage-by-stage.",
+    "scenarios": [
+      "High-Throughput Hybrid RAG & Grounded Synthesis Platform",
+      "Multi-Tenant Enterprise Support & Operations Fleet"
+    ],
+    "examTip": "When an exam scenario asks how to fix a RAG hallucination or missed lookup, first isolate which stage failed: ingestion/chunking, recall@K (BM25 vs. vector), reranking, or synthesis grounding.",
+    "study": {
+      "plain": "When a knowledge-grounded system gives a wrong answer, blaming 'the LLM' is usually premature. Either the cutter sliced a table in half during ingestion, the search engine couldn't match an exact error code because it only used fuzzy vectors, the right paragraph landed at rank #18 where it got cut off, or the prompt pressured Claude into guessing instead of admitting 'the retrieved docs don't say.' Fix the exact stage that broke.",
+      "analogy": "Like a research library: good librarians don't shred books into random 200-word confetti strips (chunking); they check both the exact call-number catalog and subject index (hybrid BM25 + vector), pull the top 50 folders and skim them to pick the best 5 (reranker), and require the writer to footnote page numbers or say 'source missing' instead of making up a quote.",
+      "diagram": {
+        "type": "flow",
+        "title": "Staged Retrieval & Grounded Synthesis Diagnostics",
+        "steps": [
+          { "label": "1. Structure-Aware Chunking", "note": "Preserve headings, tables, ACLs, dates + parent context" },
+          { "label": "2. Hybrid Search (K=50)", "note": "BM25 exact tokens + Dense vector semantics (Reciprocal Rank Fusion)" },
+          { "label": "3. Cross-Encoder Rerank (N=6)", "note": "Score query-passage pairs; measure precision@6" },
+          { "label": "4. Grounded Synthesis", "note": "Required [doc_id#chunk] citations + uncertainty / confidence signal" }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Agentic search vs. RAG tradeoffs at scale",
+          "body": "**Choose indexed RAG for large low-latency corpora and agentic search when live state or structural multi-hop traversal matters.**\n\n- **Indexed RAG** pre-chunks and embeds millions of documents (policies, support KBs, compliance PDFs) so retrieval runs in 50–150ms per query with predictable token budgets.\n- **Agentic search** lets Claude navigate files, codebases, or APIs iteratively (`Grep`, `Glob`, `Read`, SQL/graph queries) without stale vector indexes. It shines in software repositories, fast-changing operational runbooks, or investigative queries where following imports/cross-references dynamically beats approximate vector similarity.\n- **Hybrid approach**: Use indexed hybrid RAG for the initial corpus sweep, or give an agent bounded retrieval tools when multi-hop verification is worth the extra turns."
+        },
+        {
+          "h": "Chunking, hybrid search, and reranking architecture",
+          "body": "**Pair structure-aware chunking and metadata enrichment with two-stage hybrid retrieval (BM25 + dense) plus cross-encoder reranking.**\n\nChunk quality caps downstream accuracy. Split along semantic boundaries (sections, paragraphs, intact tables/code blocks), prepend parent metadata (`doc_title`, `section_path`, `effective_date`, `tenant_acl`) into each chunk, and optionally store a **small-to-big** pointer so retrieval matches fine-grained child chunks while returning the richer parent section to Claude.\n\nAt query time, **BM25 lexical search** catches exact error codes, identifiers, and rare terms that dense embeddings blur, while **dense vector search** catches paraphrases and conceptual matches. Merge the top ~50 candidates (e.g., via Reciprocal Rank Fusion), then pass them through a **cross-encoder reranker** to surface the best 5–8 chunks—dramatically boosting precision while keeping Claude's input tokens lean."
+        },
+        {
+          "h": "Source citation, uncertainty declaration, and confidence signals",
+          "body": "**Require verifiable citations tied to retrieved chunk IDs and explicit structured states for missing or conflicting evidence.**\n\nTo prevent plausible fabrication, design both the prompt and the output schema around grounding:\n\n- **Inline chunk/span citations**: Every factual claim must reference an explicit `source_id` (and quote/section) present in the retrieved context, verified post-generation by a lightweight citation check.\n- **Explicit uncertainty / `insufficient_evidence` status**: Instruct and schema-enable Claude to declare `\"not_found\"` or list conflicting sources with dates rather than interpolating from memory.\n- **Confidence signals**: Combine retrieval signals (top reranker score margin) with model-emitted structured confidence (`high` / `medium` / `low` + `missing_aspects`) to decide when to abstain, escalate to human review, or trigger an agentic follow-up search."
+        },
+        {
+          "h": "Diagnosing retrieval-quality failures by stage",
+          "body": "**Instrument every retrieval stage separately so engineers fix the broken stage instead of guessing.**\n\nWhen a grounded app produces an inaccurate answer, trace four sequential checkpoints on the failed query:\n\n1. **Ingestion & ACLs**: Is the authoritative document indexed, up to date, uncorrupted (tables intact), and visible to the caller's tenant ACL filter?\n2. **First-stage Recall@K**: Did the ground-truth chunk appear anywhere in the combined BM25 + vector top-50? (If not: chunking, embedding mismatch, or missing lexical/query expansion is at fault.)\n3. **Reranker Precision@N**: Did the chunk appear in top-50 but get dropped before the top-6 passed to Claude? (If so: tune reranker or adjust candidate K/metadata weighting.)\n4. **Synthesis Faithfulness**: Was the exact answer present in the top-6 chunks, yet Claude ignored it or misattributed it? (Only here is prompt/citation-schema tuning or lost-in-the-middle ordering the right fix.)"
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Passing the top 40 raw chunks to Claude is better than reranking down to 6 because Claude has a huge context window.",
+          "fact": "Flooding context with 34 noisy near-miss chunks inflates ITPM cost, raises latency, and induces lost-in-the-middle errors; a reranked top 6 raises accuracy and cuts spend."
+        },
+        {
+          "myth": "Dense vector embeddings alone handle every kind of enterprise search query.",
+          "fact": "Embeddings notoriously struggle on exact part numbers, error codes, legal citations, and rare acronyms—requiring hybrid BM25 + vector retrieval."
+        },
+        {
+          "myth": "If a RAG answer is wrong, the synthesis model hallucinated.",
+          "fact": "In production, the majority of 'RAG hallucinations' trace back to missing/stale docs, broken chunking, low first-stage recall, or dropped chunks during reranking."
+        }
+      ],
+      "scenario": {
+        "title": "Why prompt engineering couldn't fix missing Kubernetes error codes in support RAG",
+        "story": "A developer-platform support bot used pure dense vector search with 500-character fixed-width chunks and passed the top 5 vector hits directly to Claude. Whenever developers searched exact error codes like `E_MESH_409_CONFLICT` or asked about rate-limit tables inside markdown docs, the bot frequently answered 'not documented' or gave generic advice. Engineers spent two weeks rewriting the synthesis system prompt with zero improvement.\n\nA stage-by-stage diagnostic revealed the real culprits: on 70% of failed queries, the target chunk wasn't even in vector top-20 (`Recall@20 = 0.30`) because dense embeddings diluted exact error strings, and the remaining 30% had markdown rate-limit tables sliced mid-row across chunk boundaries. The team switched to heading/table-aware chunking with metadata headers, added BM25 + dense hybrid retrieval (K=50) into a cross-encoder reranker (top-6), and added explicit `[doc_id#sec]` citation verification. Grounded accuracy jumped from 58% to 93%."
+      },
+      "example": {
+        "title": "Stage-instrumented hybrid retrieval + grounded citation schema",
+        "lang": "python",
+        "code": "def answer_grounded(query: str, tenant_acl: list[str], retriever, reranker, claude) -> dict:\n    # Stage 1 & 2: Hybrid search (BM25 + dense vector) scoped by tenant ACL\n    candidates = retriever.hybrid_search(query, acl=tenant_acl, top_k=50)\n    # Stage 3: Cross-encoder rerank to high-precision top 6\n    top_chunks = reranker.rerank(query, candidates, top_n=6)\n\n    if not top_chunks or top_chunks[0][\"rerank_score\"] < 0.25:\n        # Fast abstention when retrieval confidence is below floor\n        return {\"status\": \"insufficient_evidence\", \"citations\": [], \"answer\": None}\n\n    context_xml = \"\\n\".join(\n        f\"<source id='{c['id']}' date='{c['updated_at']}'>{c['text']}</source>\" for c in top_chunks\n    )\n    resp = claude.messages.create(\n        model=\"claude-sonnet-4-5-20250929\",\n        max_tokens=1024,\n        system=(\n            \"Answer strictly from <source> blocks. Cite [id] for every claim. \"\n            \"If evidence is insufficient or conflicting, call report_answer with status='insufficient_evidence'.\"\n        ),\n        tools=[GROUNDED_ANSWER_TOOL],\n        tool_choice={\"type\": \"tool\", \"name\": \"report_answer\"},\n        messages=[{\"role\": \"user\", \"content\": f\"{context_xml}\\n\\nQuestion: {query}\"}],\n    )\n    return {\"retrieval_ids\": [c[\"id\"] for c in top_chunks], \"result\": resp.content[0].input}",
+        "variants": {
+          "csharp": "public async Task<object> AnswerGroundedAsync(string query, string[] tenantAcl, IRetriever retriever, IReranker reranker, AnthropicClient claude)\n{\n    var candidates = await retriever.HybridSearchAsync(query, tenantAcl, topK: 50);\n    var topChunks = await reranker.RerankAsync(query, candidates, topN: 6);\n    if (topChunks.Count == 0 || topChunks[0].RerankScore < 0.25)\n        return new { status = \"insufficient_evidence\", citations = Array.Empty<string>(), answer = (string?)null };\n\n    var contextXml = string.Join(\"\\n\", topChunks.Select(c => $\"<source id='{c.Id}' date='{c.UpdatedAt}'>{c.Text}</source>\"));\n    var resp = await claude.Messages.Create(new MessageCreateParams\n    {\n        Model = \"claude-sonnet-4-5-20250929\",\n        MaxTokens = 1024,\n        System = \"Answer strictly from <source> blocks. Cite [id] for every claim. Return insufficient_evidence if missing.\",\n        Tools = [GroundedAnswerTool],\n        ToolChoice = new ToolChoiceTool { Name = \"report_answer\" },\n        Messages = [new() { Role = Role.User, Content = $\"{contextXml}\\n\\nQuestion: {query}\" }],\n    });\n    return new { retrieval_ids = topChunks.Select(c => c.Id), result = resp.Content[0] };\n}",
+          "typescript": "export async function answerGrounded(\n  query: string,\n  tenantAcl: string[],\n  retriever: Retriever,\n  reranker: Reranker,\n  claude: Anthropic\n) {\n  const candidates = await retriever.hybridSearch(query, { acl: tenantAcl, topK: 50 });\n  const topChunks = await reranker.rerank(query, candidates, { topN: 6 });\n  if (!topChunks.length || topChunks[0].rerankScore < 0.25) {\n    return { status: \"insufficient_evidence\", citations: [], answer: null };\n  }\n  const contextXml = topChunks\n    .map((c) => `<source id='${c.id}' date='${c.updatedAt}'>${c.text}</source>`)\n    .join(\"\\n\");\n  const resp = await claude.messages.create({\n    model: \"claude-sonnet-4-5-20250929\",\n    max_tokens: 1024,\n    system: \"Answer strictly from <source> blocks. Cite [id] for every claim. Use status='insufficient_evidence' when missing.\",\n    tools: [GROUNDED_ANSWER_TOOL],\n    tool_choice: { type: \"tool\", name: \"report_answer\" },\n    messages: [{ role: \"user\", content: `${contextXml}\\n\\nQuestion: ${query}` }],\n  });\n  return { retrievalIds: topChunks.map((c) => c.id), result: resp.content[0] };\n}"
+        },
+        "notes": [
+          "Returning `retrieval_ids` alongside the answer enables immediate stage-by-stage diagnostics (recall vs. rerank vs. synthesis).",
+          "Checking `rerank_score` floor avoids burning generation tokens or inviting hallucination when retrieval found nothing relevant.",
+          "Forced `report_answer` tool use pairs strict citation arrays with explicit `insufficient_evidence` status handling."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "High-Throughput Hybrid RAG & Grounded Synthesis Platform",
+          "title": "Isolating why a grounded Q&A system fails on product codes and tables",
+          "context": "An internal engineering Q&A service embeds 200,000 confluence/runbook pages in fixed 400-token slices and retrieves the top-5 vector matches directly into Claude. Engineers report two recurring failures: (1) queries containing exact feature-flag keys like `FF_BILLING_V3_RETRY` miss the runbook completely, and (2) multi-column SLA threshold tables frequently get cut in half so Claude cites the wrong row.",
+          "question": "Which retrieval pipeline redesign addresses both failure modes?",
+          "options": [
+            {
+              "text": "Raise top-K from 5 to 60 raw vector chunks and keep fixed 400-token slicing.",
+              "trace": [
+                { "who": "app", "text": "Passes 60 sliced chunks (24k tokens) to Claude" },
+                { "who": "claude", "text": "Exact feature-flag string still missed by vector search; sliced tables remain broken" }
+              ],
+              "result": "bad",
+              "verdict": "Inflates cost without fixing lexical miss or broken tables.",
+              "why": "Adding more noisy vector chunks does not repair split tables and still struggles on exact alphanumeric flag keys."
+            },
+            {
+              "text": "Switch to structure-aware chunking (preserving intact tables and heading metadata), add hybrid BM25 + dense search (K=50), and apply a cross-encoder reranker down to top-6.",
+              "trace": [
+                { "who": "app", "text": "Re-indexes with heading/table-intact chunks + metadata headers" },
+                { "who": "tool", "text": "BM25 catches exact `FF_BILLING_V3_RETRY`; reranker puts full SLA table at rank 1" },
+                { "who": "claude", "text": "Produces accurate, citation-backed answer from 6 clean chunks" }
+              ],
+              "result": "good",
+              "verdict": "Fixes both ingestion structure and lexical/semantic ranking.",
+              "why": "Structure-aware chunking keeps tables intact, BM25 captures exact flag keys, and cross-encoder reranking keeps context tight and precise."
+            },
+            {
+              "text": "Rewrite the system prompt to forbid hallucinations and tell Claude to infer missing table columns from context.",
+              "trace": [
+                { "who": "claude", "text": "Guesses missing half of sliced table; still never sees missed feature flag" }
+              ],
+              "result": "bad",
+              "verdict": "Prompting cannot retrieve unseen or severed chunks.",
+              "why": "This is an ingestion and first-stage recall failure, not a synthesis-prompt failure."
+            },
+            {
+              "text": "Replace indexed RAG completely with full-repo `Grep` over 200,000 live Confluence HTML pages per user question.",
+              "trace": [
+                { "who": "system", "text": "Multi-second agentic grep across 200k docs times out interactive latency SLOs" }
+              ],
+              "result": "bad",
+              "verdict": "Violates latency and scale limits for a 200k-doc static KB.",
+              "why": "Agentic search fits codebases or bounded live traversal; a 200k-page knowledge base belongs in indexed hybrid RAG."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Debug RAG failures by stage: repair table/heading chunk boundaries at ingestion, pair BM25 with dense search for exact identifiers, and rerank before synthesis."
+        },
+        {
+          "scenario": "Multi-Tenant Enterprise Support & Operations Fleet",
+          "title": "Diagnosing retrieval stage failure vs. synthesis unfaithfulness",
+          "context": "A compliance Q&A service fails 18% of audited questions. Before changing prompts or swapping models, the reliability lead samples 50 failed audits and records three numbers: on 34 failures, the ground-truth document was present in the top-40 hybrid candidates (`Recall@40` OK) but absent from the top-5 chunks sent to Claude; on 11 failures, the exact clause was in the top-5 chunks yet Claude still stated 'not mentioned'; on 5 failures, the PDF had not been re-indexed since yesterday's update.",
+          "question": "Which prioritized remediation plan matches the staged diagnostic data?",
+          "options": [
+            {
+              "text": "Spend 100% of effort rewriting the Claude synthesis prompt first since 100% of user-visible errors came out of Claude's reply.",
+              "trace": [
+                { "who": "system", "text": "68% of failures (34/50) never reached Claude's context window; error rate stays >13%" }
+              ],
+              "result": "bad",
+              "verdict": "Targets the minority failure stage first.",
+              "why": "Prompt tuning only touches the 11/50 synthesis errors while ignoring the 34/50 ranking bottleneck."
+            },
+            {
+              "text": "Prioritize upgrading/tuning the reranker and top-N selection (addressing 34/50 failures), add explicit section-ordering + citation checks for synthesis faithfulness (11/50), and automate incremental ingestion webhooks (5/50).",
+              "trace": [
+                { "who": "app", "text": "Reranker upgrade + top-8 restores 34 missed docs into context" },
+                { "who": "claude", "text": "Structured citation prompt + position-aware ordering fixes synthesis misses" },
+                { "who": "system", "text": "Audit failure rate drops from 18% to <2%" }
+              ],
+              "result": "good",
+              "verdict": "Allocates engineering fixes proportionally to stage telemetry.",
+              "why": "Stage diagnostics prove 68% of errors occur between K=40 and N=5 (reranking), 22% in synthesis faithfulness, and 10% in ingestion freshness."
+            },
+            {
+              "text": "Disable hybrid search and use only BM25 so top-5 matches top-40 more closely.",
+              "trace": [
+                { "who": "system", "text": "Recall@40 collapses on paraphrased semantic queries" }
+              ],
+              "result": "bad",
+              "verdict": "Breaks semantic recall without fixing reranking.",
+              "why": "Recall@40 was already succeeding; dropping dense retrieval hurts recall instead of fixing the K=40->N=5 ranking drop."
+            },
+            {
+              "text": "Remove uncertainty declaration (`not mentioned`) from the prompt so Claude stops abstaining on those 11 cases.",
+              "trace": [
+                { "who": "claude", "text": "Replaces conservative misses with ungrounded guesses across edge cases" }
+              ],
+              "result": "bad",
+              "verdict": "Increases hallucinations on genuinely unanswerable queries.",
+              "why": "Removing uncertainty permission trades false abstentions for fabricated answers; fixing context ordering and citation extraction preserves grounding."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Measure ingestion freshness, Recall@K, Precision@N after reranking, and synthesis faithfulness independently so you fix the stage actually causing failures."
+        }
+      ],
+      "checks": [
+        {
+          "q": "When is agentic search (`Grep`/`Glob`/iterative traversal) preferable to indexed vector/hybrid RAG?",
+          "a": "In structured repositories, live mutable codebases, or multi-hop dependency tracing where exact structural navigation beats static chunk embeddings—whereas indexed hybrid RAG wins on huge static document corpora needing low latency."
+        },
+        {
+          "q": "Why does hybrid search (BM25 + dense vector) followed by a cross-encoder reranker outperform pure vector top-5?",
+          "a": "BM25 catches exact tokens/error codes/IDs that vectors blur, dense vectors capture semantic paraphrases, and a cross-encoder reranker jointly scores query-passage relevance to pack only the top 5–8 clean chunks into context."
+        },
+        {
+          "q": "If `Recall@50` is 95% for an answer, yet `Context@5` sent to Claude only contains it 55% of the time, which pipeline stage is failing?",
+          "a": "The ranking / reranking stage (between first-stage retrieval and final context selection), not ingestion or synthesis prompting."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A grounded legal search bot must accurately surface both conceptual clauses ('limitation of indirect damages') and exact statutory codes ('ASC 606-10-25-30'). Which retrieval setup fits best?",
+          "options": [
+            "Pure dense vector search with 300-character fixed chunks.",
+            "Structure-aware clause chunking with hybrid BM25 + dense search feeding a cross-encoder reranker.",
+            "Passing the entire 800-page statute PDF unchunked in every user turn.",
+            "Relying on Claude's pretraining memory without retrieval."
+          ],
+          "answer": 1,
+          "why": "Structure-aware chunking preserves legal clauses, BM25 hits exact statutory codes, dense search matches conceptual phrasing, and reranking narrows precision before synthesis."
+        },
+        {
+          "q": "A RAG application passes 5 retrieved chunks to Claude, none of which answer the user's question about a brand-new product fee. How should the grounding contract handle this?",
+          "options": [
+            "Encourage Claude to estimate the likely fee based on similar products.",
+            "Require verbatim chunk citations and an explicit `insufficient_evidence` / `\"not found\"` output when supporting evidence is absent or below rerank confidence.",
+            "Retry the same 5 chunks across three model tiers until one produces a number.",
+            "Hide uncertainty from the user so confidence looks 100%."
+          ],
+          "answer": 1,
+          "why": "Explicit uncertainty declarations and confidence floors prevent hallucination when retrieval returns insufficient evidence."
+        },
+        {
+          "q": "In a 4-stage RAG audit, 92% of failures already have the exact answer inside the top-5 chunks passed to Claude, yet Claude omits the caveat or cites the wrong chunk ID. Which remediation targets the actual bottleneck?",
+          "options": [
+            "Re-chunking the vector database with smaller chunks.",
+            "Adding a BM25 index to boost Recall@50.",
+            "Improving synthesis grounding: structured claim-citation schemas, explicit ordering to avoid lost-in-the-middle omission, and post-generation citation verification.",
+            "Increasing top-K from 50 to 200."
+          ],
+          "answer": 2,
+          "why": "Because the evidence is already in the top-5 context 92% of the time, the defect is at stage 4 (synthesis faithfulness and citation alignment), not first-stage retrieval."
+        },
+        {
+          "q": "Which scenario strongly favors **agentic search** (`Grep`, `Glob`, `Read`) over a static vector RAG index?",
+          "options": [
+            "Searching 5 million archived customer support PDFs within a 400ms p95 latency budget.",
+            "Tracing how a function symbol is imported, wrapped, and called across a fast-changing multi-package TypeScript monorepo.",
+            "Classifying 100,000 static insurance claims overnight.",
+            "Matching customer FAQ questions to 10,000 help-center articles."
+          ],
+          "answer": 1,
+          "why": "Live codebases with frequent edits and exact symbol/import traversal are ideal for agentic `Grep`/`Glob`/`Read` rather than stale chunked embeddings."
+        }
+      ]
+    }
+  }
+]

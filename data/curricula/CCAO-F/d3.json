@@ -1,0 +1,1097 @@
+[
+  {
+    "id": "3.1",
+    "domain": 3,
+    "title": "Capability Selection",
+    "summary": "Claude on claude.ai offers distinct capabilities—standard chat, Projects, Artifacts, research, code-executed analysis, Skills, connectors, and memory—each built for a specific kind of bottleneck. Associate practitioners match the task's inputs, computation needs, repeatability, and output format to the right combination rather than defaulting to plain chat for everything.",
+    "keyPoints": [
+      "Use `Projects` when a recurring stream of work needs persistent instructions, curated reference documents, and isolated context across multiple conversations.",
+      "Choose `Code-executed analysis` whenever numbers, spreadsheets, totals, statistical trends, or charts must be computed accurately rather than estimated in prose.",
+      "Use `Artifacts` for standalone, editable deliverables (reports, tables, interactive calculators, formatted plans) that a user will refine or share separately from chat commentary.",
+      "Select `Research` when a task requires gathering, synthesizing, and citing current external information across multiple sources rather than relying on static training knowledge.",
+      "Package repeatable, standardized multi-step workflows or house document templates as `Skills`, and use `Connectors` (such as Google Drive, Gmail, or Calendar) when Claude needs live workspace data instead of stale manual uploads."
+    ],
+    "traps": [
+      {
+        "wrong": "Pasting a 2,000-row CSV excerpt into standard chat and asking Claude to calculate totals and percentage growth in prose",
+        "why": "Language-only prediction estimates arithmetic and misses rows; exact spreadsheet math requires uploading the file for code-executed analysis."
+      },
+      {
+        "wrong": "Creating a brand-new standalone chat every week and re-uploading the same five policy PDFs and tone rules",
+        "why": "Repeating static instructions and reference files in ad-hoc chats wastes time and risks version drift; a Project stores both persistently."
+      },
+      {
+        "wrong": "Using Research mode to pull insights from internal Google Drive folders that are not on the public web",
+        "why": "Research searches external sources; internal workspace documents require a Connector (such as Google Drive) or curated Project uploads."
+      },
+      {
+        "wrong": "Relying on Memory alone to enforce strict multi-section formatting for a team-wide monthly deliverable",
+        "why": "Memory stores lightweight user preferences and facts, not structured procedural templates or shared team standards; use a Skill or Project instructions."
+      }
+    ],
+    "rule": "Match each bottleneck in the task—live data, exact math, cited external discovery, repeatable structure, or standalone output—to its dedicated capability rather than forcing plain chat to do it all.",
+    "scenarios": [
+      "Quarterly Vendor Performance Review",
+      "Cross-Department Product Launch Hub",
+      "Monthly Sales Commission Reconciliation",
+      "Brand-Standardized Client Onboarding Packet"
+    ],
+    "examTip": "When an exam scenario lists multiple symptoms—such as manual re-uploading, calculation mistakes, and inconsistent formatting—look for the answer that pairs the corresponding capabilities (e.g., Project + Code-executed analysis + Skill) rather than a single-feature fix.",
+    "study": {
+      "plain": "Plain chat is only the front door of claude.ai. Around it sit specialized tools: Projects keep your background files and rules in one place, Connectors reach into live apps like Drive and Gmail, Research looks up and cites external sources, Code-executed analysis runs real math on spreadsheets, Artifacts hold finished editable pieces on the side, Skills package repeatable procedures, and Memory carries personal preferences forward.",
+      "analogy": "Think of a well-equipped office rather than a single notepad: a filing cabinet (Projects), an inter-office courier (Connectors), a reference librarian (Research), a spreadsheet calculator (Code-executed analysis), a drafting table (Artifacts), a standard operating manual (Skills), and sticky notes on your monitor (Memory).",
+      "diagram": {
+        "type": "hub",
+        "title": "Matching task needs to claude.ai capabilities",
+        "center": {
+          "label": "Work Task",
+          "note": "Identify inputs, math, repeatability & output"
+        },
+        "spokes": [
+          {
+            "label": "Projects",
+            "note": "Shared rules + curated files for ongoing work",
+            "kind": "good"
+          },
+          {
+            "label": "Connectors",
+            "note": "Live Drive, Gmail & Calendar access",
+            "kind": "tool"
+          },
+          {
+            "label": "Code-Executed Analysis",
+            "note": "Exact spreadsheet math, filtering & charts",
+            "kind": "tool"
+          },
+          {
+            "label": "Research",
+            "note": "Multi-source external discovery with citations",
+            "kind": "step"
+          },
+          {
+            "label": "Artifacts",
+            "note": "Standalone, editable report or view",
+            "kind": "good"
+          },
+          {
+            "label": "Skills",
+            "note": "Repeatable template or multi-step workflow",
+            "kind": "step"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Beyond plain chat: diagnosing what a task actually needs",
+          "body": "**Every claude.ai capability solves a distinct bottleneck, so choosing the right combination saves rework and raises accuracy.**\n\nPlain chat works well for quick, self-contained questions, brainstorming, or drafting a one-off message where all context fits in a single prompt. Once work involves external data, exact numbers, recurring standards, or polished deliverables, plain chat hits predictable limits.\n\nBefore starting a task, scan four dimensions:\n\n- **Source material**: Is the information already in your head, on the public web (`Research`), stored statically for one stream (`Project` knowledge), or changing daily in Drive/Gmail (`Connectors`)?\n- **Computation**: Does the task require exact arithmetic, aggregations, or data visualizations (`Code-executed analysis`)?\n- **Repeatability**: Is this a one-off request, a personal preference (`Memory`), or a structured team procedure (`Skills` + `Projects`)?\n- **Delivery format**: Do you want conversational back-and-forth, or a clean standalone document/table you can iterate on directly (`Artifacts`)?"
+        },
+        {
+          "h": "Grounding work in live sources, curated files, and exact math",
+          "body": "**Use Projects for recurring reference context, Connectors for live files, and Code-executed analysis whenever math or spreadsheet data must be exact.**\n\nEach grounding tool covers a different failure mode:\n\n- **Projects** eliminate the friction of pasting background briefs and brand guidelines into every new chat. They keep related conversations grouped with shared instructions and reference files.\n- **Connectors** (such as Google Drive, Gmail, and Calendar) pull current emails, schedules, and living documents directly at task time, avoiding stale PDF exports.\n- **Research** runs structured external lookups across web sources and returns cited findings—ideal for market scans, regulatory updates, or competitor announcements.\n- **Code-executed analysis** runs actual calculations on uploaded CSVs or spreadsheets in an isolated analysis environment. Whenever a figure must balance to the cent—margins, attrition rates, survey cross-tabs—rely on code execution, never conversational math."
+        },
+        {
+          "h": "Shaping outputs and repeatable processes with Artifacts, Skills, and Memory",
+          "body": "**Choose Artifacts for standalone editable deliverables and Skills when a multi-step format or document standard must run the same way every time.**\n\n`Artifacts` separate the deliverable from the conversation. Instead of scrolling past chat explanations to copy a clean proposal, HTML summary, or comparison table, you inspect and refine the Artifact side-by-side.\n\n`Skills` go a step further: they bundle reusable instructions, formatting rules, and document-production steps so any run—or any teammate using the approved Skill—produces uniform outputs (such as an executive slide outline, structured audit log, or branded brief). `Memory`, by contrast, is lightweight and personal: it recalls preferences like \"I prefer bulleted executive summaries in US English\" across chats, rather than enforcing complex team workflows."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Asking Claude to \"double-check its math\" in standard chat guarantees accurate spreadsheet totals.",
+          "fact": "Standard text generation predicts plausible numbers rather than executing arithmetic. Upload the data and use code-executed analysis for exact calculations."
+        },
+        {
+          "myth": "Research mode searches both the public internet and your private company Google Drive automatically.",
+          "fact": "Research handles external web discovery with citations; private Drive files, emails, and calendars require configured Connectors or Project knowledge uploads."
+        },
+        {
+          "myth": "If a colleague wants to reuse your weekly reporting format, saving a Memory note is enough to share the workflow.",
+          "fact": "Memory is personal to your account and informal. Shared repeatable workflows belong in a Project paired with a Skill."
+        }
+      ],
+      "scenario": {
+        "title": "The Unreconciled Quarterly Spend Review",
+        "story": "Every quarter, Dana in Procurement Operations compiled a supplier spend review for leadership. She pasted portions of a 1,400-row CSV into plain chat, attached last quarter's contract rubric as a PDF, and asked Claude to compute category savings and draft a one-page summary. Twice, leadership caught arithmetic discrepancies in category subtotals, and Dana spent an extra hour copying prose out of chat into a formatted table.\n\nA colleague helped Dana redesign the setup on claude.ai. They created a dedicated Procurement Review Project containing the static vendor scoring rubric and formatting rules, connected Google Drive so Claude could check the latest approved supplier amendments, and had Dana upload the raw CSV for code-executed analysis to compute exact spend totals and variance charts.\n\nClaude returned the verified numbers alongside a clean Artifact formatted as an executive brief. Discrepancies dropped to zero, and Dana stopped re-pasting instructions every quarter."
+      },
+      "example": {
+        "title": "Capability selection brief for a quarterly vendor review",
+        "lang": "markdown",
+        "code": "# Workflow Setup: Quarterly Vendor Performance Review\n\n- **Workspace (`Project`)**: \"Procurement QBRs\" — stores static scoring rubric & executive tone instructions.\n- **Live Context (`Connector`: Google Drive)**: Pulls current signed supplier SLA addenda from the shared QBR folder.\n- **Exact Math (`Code-executed analysis`)**: Upload `q3_vendor_invoices.csv` to calculate on-time delivery %, spend variance, and top-5 cost drivers.\n- **External Benchmark (`Research`)**: Check recent public logistics index trends with cited sources.\n- **Deliverable (`Artifact`)**: Render a standalone 1-page Executive Scorecard ready for leadership review.",
+        "notes": [
+          "Each capability addresses a distinct requirement: static rules (Project), live amendments (Connector), exact arithmetic (Code-executed analysis), external citations (Research), and clean output (Artifact).",
+          "Raw CSV calculations are never left to prose estimation.",
+          "Separating static rubric files in the Project from live SLA files in Drive keeps context current without manual re-uploads."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Finance Operations — Monthly Variance Pack",
+          "title": "Choosing capabilities for a monthly budget variance pack",
+          "context": "A financial analyst prepares a monthly department variance pack. Each month involves a 950-row expense CSV, the latest CFO commentary guidelines stored in a shared Google Drive folder that updates mid-month, and a standalone summary table the VP edits before the board meeting.",
+          "question": "Which capability combination best accomplishes this monthly workflow?",
+          "options": [
+            {
+              "text": "Open a new standard chat each month, paste the top 50 rows of the CSV plus the CFO guidelines, and ask Claude to calculate department totals and write the summary inline.",
+              "lang": "prompt",
+              "code": "Here are the main expense rows and our CFO note. Total each department and write a summary.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Pastes partial CSV rows and manually copied guidelines into plain chat."
+                },
+                {
+                  "who": "claude",
+                  "text": "Estimates department totals in prose from the partial snippet."
+                },
+                {
+                  "who": "system",
+                  "text": "Totals omit 900 rows and drift from actual GL numbers; inline text requires manual reformatting."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Incomplete data and unreliable prose math.",
+              "why": "Pasting partial rows omits most expenses, prose arithmetic is approximate, and manual copy-pasting repeats every month."
+            },
+            {
+              "text": "Turn on Research mode to look up industry expense benchmarks, save the CFO guidelines in Memory, and ask Claude to reply with an inline bulleted summary.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Enables Research mode and asks Claude to remember CFO formatting rules."
+                },
+                {
+                  "who": "claude",
+                  "text": "Searches public web benchmarks; still lacks the 950-row internal CSV and live Drive file."
+                },
+                {
+                  "who": "system",
+                  "text": "Output cites generic web articles instead of calculating internal department variances."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Research cannot access private company data.",
+              "why": "Research targets public external sources, and Memory is unsuitable for shared, evolving CFO guidelines or spreadsheet calculations."
+            },
+            {
+              "text": "Work inside a Finance Close Project, use the Google Drive connector for the current CFO guidelines, upload the full CSV for code-executed analysis, and output the board summary as an Artifact.",
+              "lang": "markdown",
+              "code": "1. Project: \"Monthly Variance Close\" (recurring close rules)\n2. Drive Connector: read latest CFO commentary guide\n3. Upload CSV -> Code-executed analysis for exact totals\n4. Output -> Standalone Artifact table for VP review",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Loads Monthly Variance Close Project instructions and connects to Google Drive."
+                },
+                {
+                  "who": "tool",
+                  "text": "Drive Connector fetches the latest mid-month CFO commentary guidelines."
+                },
+                {
+                  "who": "tool",
+                  "text": "Code-executed analysis processes all 950 CSV rows and verifies exact department sums."
+                },
+                {
+                  "who": "claude",
+                  "text": "Generates a clean, editable Artifact table matching CFO guidelines."
+                }
+              ],
+              "result": "good",
+              "verdict": "Live context, exact math, and editable deliverable.",
+              "why": "This pairs a Project for recurring close rules, Drive Connector for live guidelines, Code-executed analysis for exact CSV math, and an Artifact for VP editing."
+            },
+            {
+              "text": "Use an Incognito chat so past months do not interfere, enable only Memory, and ask Claude to explain how to build the formulas in Excel.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Starts Incognito chat with Memory enabled."
+                },
+                {
+                  "who": "app",
+                  "text": "Incognito chat disables Memory and history; no Drive guidelines or CSV analysis run."
+                },
+                {
+                  "who": "system",
+                  "text": "Analyst still has to perform all calculations and formatting manually."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Incognito isolates the chat and skips automation.",
+              "why": "Incognito chats do not retain history or apply Memory, and asking for manual Excel instructions leaves the analysis and formatting work undone."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Combine a Project, Drive Connector, Code-executed analysis, and an Artifact when a recurring task blends live workspace rules, exact CSV math, and an editable deliverable."
+        },
+        {
+          "scenario": "Learning & Development — Branded Workshop Guides",
+          "title": "Standardizing weekly workshop packets across three facilitators",
+          "context": "Three L&D facilitators run client workshops every week. Each facilitator currently prompts Claude differently to turn raw session notes into a participant workbook, resulting in inconsistent headings, missing reflection checklists, and varied tone across deliveries.",
+          "question": "Which capability selection best makes the weekly workbook uniform across all three facilitators?",
+          "options": [
+            {
+              "text": "Have each facilitator add their preferred workbook layout to their personal claude.ai Memory so Claude remembers it over time.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Three facilitators save slightly different preferences in personal Memory."
+                },
+                {
+                  "who": "claude",
+                  "text": "Applies informal, differing preferences per user."
+                },
+                {
+                  "who": "system",
+                  "text": "Workbooks still vary by facilitator and omit required checklist sections."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Personal Memory does not enforce team standards.",
+              "why": "Memory is per-user and informal; it cannot guarantee identical section structure and checklists across three teammates."
+            },
+            {
+              "text": "Configure a shared L&D Project with brand guidelines and attach an approved workbook-generation Skill that outputs each participant packet consistently.",
+              "lang": "markdown",
+              "code": "Project: \"Client Workshop Delivery\"\n- Knowledge: Brand voice & facilitation standards\n- Skill: \"Generate Participant Workbook\" (fixed sections, reflection checklist, Artifact output)",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Facilitator opens shared Project and invokes the workbook Skill with raw notes."
+                },
+                {
+                  "who": "claude",
+                  "text": "Applies Project brand guidelines and follows the Skill's fixed section sequence."
+                },
+                {
+                  "who": "system",
+                  "text": "All three facilitators produce identically structured workbooks with checklists intact."
+                }
+              ],
+              "result": "good",
+              "verdict": "Consistent, repeatable team output every run.",
+              "why": "Pairing a shared Project with an approved Skill codifies structure, required checklists, and tone so every facilitator gets uniform results."
+            },
+            {
+              "text": "Switch every facilitator to Research mode before generating each workbook so Claude validates workshop terminology online.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Runs Research mode on raw internal workshop notes."
+                },
+                {
+                  "who": "claude",
+                  "text": "Spends time searching external web pages instead of formatting the notes."
+                },
+                {
+                  "who": "system",
+                  "text": "Formatting remains inconsistent across facilitators."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Wrong capability for internal structural formatting.",
+              "why": "Research finds external web sources; it does not standardize internal document templates across a team."
+            },
+            {
+              "text": "Ask Claude to run code-executed analysis on the raw Word document notes to enforce uniform paragraph lengths.",
+              "trace": [
+                {
+                  "who": "tool",
+                  "text": "Code-executed analysis counts characters in the notes."
+                },
+                {
+                  "who": "claude",
+                  "text": "Reports word-count statistics without a shared workbook template."
+                },
+                {
+                  "who": "system",
+                  "text": "Facilitators still receive inconsistent workbook layouts."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Code execution solves math, not template design.",
+              "why": "Code-executed analysis is for quantitative computation and data processing, not enforcing multi-user editorial structure."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Use a Project paired with a Skill when multiple teammates must produce uniformly structured deliverables on a recurring basis."
+        }
+      ],
+      "checks": [
+        {
+          "q": "When should you insist on Code-executed analysis instead of letting Claude calculate numbers directly in chat?",
+          "a": "Whenever exact arithmetic, multi-row spreadsheet aggregation, percentages, or data charts are required—because prose prediction estimates numbers rather than computing them."
+        },
+        {
+          "q": "What is the practical difference between uploading a PDF to a Project and using a Connector like Google Drive?",
+          "a": "Project uploads stay static until manually replaced, making them great for stable policies; Connectors read live documents and emails that change frequently."
+        },
+        {
+          "q": "Why choose a Skill + Project over Memory when building a repeatable team workflow?",
+          "a": "Memory is personal and informal, whereas a Project plus an approved Skill locks in shared reference material and exact procedural steps for consistent results across runs and users."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A marketing ops lead needs to verify total ad spend across 1,800 campaign rows in a CSV, pull the latest approved budget cap from a shared team folder, and produce an editable scorecard. Which combination is best?",
+          "options": [
+            "Standard chat with Memory enabled and Research mode turned on",
+            "Code-executed analysis on the CSV, a Google Drive Connector for the budget cap, and an Artifact scorecard",
+            "An Incognito chat where the top 100 CSV rows are pasted directly into the prompt",
+            "Uploading the CSV into Research mode and requesting an inline conversational summary"
+          ],
+          "answer": 1,
+          "why": "Code-executed analysis computes exact totals across all 1,800 rows, the Drive Connector fetches the live budget cap, and an Artifact gives an editable scorecard."
+        },
+        {
+          "q": "An operations coordinator wants Claude to research three emerging shipping regulations with verifiable public citations before summarizing options for management. Which capability is most essential?",
+          "options": [
+            "Incognito chat to prevent saving regulatory terms to Memory",
+            "A personal Memory rule listing shipping carriers",
+            "Code-executed analysis on an empty spreadsheet template",
+            "Research mode to gather current external sources with citations"
+          ],
+          "answer": 3,
+          "why": "Research mode searches external sources and surfaces citations so the coordinator can verify regulatory claims before presenting them."
+        },
+        {
+          "q": "Which scenario best justifies using an Artifact rather than leaving Claude's output as an inline chat reply?",
+          "options": [
+            "Creating a standalone, formatted customer onboarding checklist that you will iteratively edit and export",
+            "Asking a quick yes/no question about how to phrase a subject line",
+            "Checking whether a colleague sent an updated file in Gmail this morning",
+            "Remembering that you prefer metric units in future chats"
+          ],
+          "answer": 0,
+          "why": "Artifacts are designed for standalone, editable deliverables that sit cleanly beside the conversation rather than mixed into chat prose."
+        },
+        {
+          "q": "A regional sales team repeatedly builds weekly deal-review briefs from call notes and wants every rep's brief to follow the same five-section template. Which setup fits best?",
+          "options": [
+            "Instructing each rep to save the five-section outline in personal Memory",
+            "Using Research mode at the start of every call-note summary",
+            "Packaging the five-section structure as an approved Skill inside a shared Sales Review Project",
+            "Running every brief in an Incognito chat with manual copy-pasted instructions"
+          ],
+          "answer": 2,
+          "why": "A shared Project paired with an approved Skill delivers consistent structure across multiple users and repeated runs, unlike personal Memory or manual prompting."
+        }
+      ]
+    }
+  },
+  {
+    "id": "3.2",
+    "domain": 3,
+    "title": "Model and Effort Selection",
+    "summary": "Choosing a Claude model tier and effort level is a business trade-off among output quality, turnaround speed, and cost. Strong Associate operators reserve higher-capability models and deeper effort for complex, ambiguous, or high-stakes tasks while deliberately selecting faster, lower-cost options for routine, well-defined work.",
+    "keyPoints": [
+      "Evaluate model tiers and effort levels across three dimensions: **quality** (reasoning depth and nuance), **speed** (turnaround time), and **cost** (quota or budget consumption).",
+      "Select the **faster, lower-cost tier** with standard effort for high-volume, well-specified routine tasks such as tagging, basic reformatting, or initial triage.",
+      "Step up to a **higher-capability tier** and **higher effort** when tasks involve multi-factor trade-offs, subtle contradictions across documents, or high-consequence external deliverables.",
+      "Defend a lower-cost selection explicitly by showing that task complexity is low, criteria are unambiguous, and human or downstream checks cover any edge cases.",
+      "Never upgrade the model tier or raise effort to fix a **specification or missing-context problem**—an under-specified prompt fails at every tier."
+    ],
+    "traps": [
+      {
+        "wrong": "Always picking the largest model tier at maximum effort \"just to be safe\" for every task",
+        "why": "Using maximum capability for simple formatting or bulk classification wastes budget and slows turnaround with no meaningful gain in accuracy."
+      },
+      {
+        "wrong": "Upgrading the model tier and raising effort when a prompt failed because required source policies were never attached",
+        "why": "Deeper reasoning cannot invent missing company rules; fix the prompt or attach the source material first."
+      },
+      {
+        "wrong": "Using the fastest, lowest-cost tier with minimal effort for nuanced multi-document contract risk synthesis going directly to executives",
+        "why": "High-stakes, ambiguous synthesis benefits from stronger reasoning capacity and deeper effort to catch subtle conflicts—alongside human review."
+      },
+      {
+        "wrong": "Assuming higher effort eliminates the need for human verification on external deliverables",
+        "why": "Higher effort improves reasoning quality, not infallibility; accountability and independent verification still belong to the human owner."
+      }
+    ],
+    "rule": "Match model tier and effort to task complexity and stakes: use faster, lower-cost settings for clear, routine work, reserve higher capability and effort for complex or high-stakes judgment, and fix missing context before upgrading.",
+    "scenarios": [
+      "High-Volume Support Ticket Classification",
+      "Executive Board Risk Synthesis",
+      "Daily Marketing Copy Variation Checks",
+      "Cross-Department Budget Reallocation Analysis"
+    ],
+    "examTip": "On the exam, if a question asks you to justify choosing a faster, lower-cost option—or spots someone raising effort to solve a missing-input error—select the option that ties tier and effort to **complexity, stakes, speed, and cost** rather than always picking the most expensive tier.",
+    "study": {
+      "plain": "Claude comes in different model tiers—some built for speed and efficiency, others built for deep, complex reasoning—and you can also adjust how much thinking effort Claude puts into a reply. Using the biggest engine at maximum effort to sort routine emails is like taking a freight truck to pick up a single envelope; saving the heavy engine for hard, high-stakes analysis keeps work fast and economical.",
+      "analogy": "Think of medical or legal staffing: routine intake forms go to a streamlined standard checklist (fast, low cost), while an ambiguous multi-department dispute goes to a senior specialist for a thorough review (higher cost, justified by complexity and stakes).",
+      "diagram": {
+        "type": "compare",
+        "title": "Matching tier and effort to task profile",
+        "left": {
+          "title": "Faster, Lower-Cost Tier + Standard Effort",
+          "tone": "good",
+          "items": [
+            "Clear rules and fixed categories",
+            "Routine summaries, cleanup, or tagging",
+            "High volume or tight turnaround time",
+            "Low consequence of minor error or easy fix"
+          ]
+        },
+        "right": {
+          "title": "Higher-Capability Tier + Higher Effort",
+          "tone": "neutral",
+          "items": [
+            "Ambiguous trade-offs across many sources",
+            "Subtle policy, financial, or strategic synthesis",
+            "High consequence of error / external stakes",
+            "Complex multi-step planning or diagnosis"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "The three-way trade-off: quality, speed, and cost",
+          "body": "**Model tier and effort level should scale with reasoning complexity and consequence of error, not habit.**\n\nEvery selection balances three practical constraints:\n\n- **Quality**: How much nuanced reasoning, cross-document synthesis, or edge-case judgment does the task genuinely demand?\n- **Speed**: Does the team need near-instant turnaround during a live workflow or bulk pass, or can the task afford longer deliberation?\n- **Cost**: Higher tiers and elevated effort consume more usage quota and budget per request.\n\nExam items do not test memorized token prices or benchmark numbers. They test whether you can weigh complexity, stakes, turnaround urgency, and cost to pick—and justify—the right setting for a real workplace scenario."
+        },
+        {
+          "h": "Defending the faster, lower-cost choice",
+          "body": "**Routine classification, straightforward formatting, and quick first-pass triage perform just as reliably on a faster, lower-cost tier while saving time and budget.**\n\nStakeholders often assume \"stronger model = better\" in every situation. In reality, when instructions are crisp and the work is mechanical or repetitive, a faster, lower-cost tier delivers virtually identical accuracy in a fraction of the time.\n\nStrong justifications for the faster tier emphasize three conditions:\n\n1. **Well-bounded scope**: Categories, formatting templates, or extraction fields are explicit.\n2. **Low reasoning ambiguity**: The task transforms or sorts provided text rather than resolving competing strategic trade-offs.\n3. **High frequency or low stakes**: Savings multiply across hundreds of weekly runs, and outputs are easy to spot-check or revise."
+        },
+        {
+          "h": "When higher capability and effort pay off—and when they don't",
+          "body": "**Multi-constraint synthesis, ambiguous trade-off analysis, and high-stakes external deliverables justify a more capable model and higher effort.**\n\nReserve higher capability and elevated effort for moments where shallow reasoning would miss critical interactions: reconciling conflicting feedback from five stakeholders, spotting subtle compliance tensions in a draft policy, or designing a multi-quarter rollout plan under tight constraints.\n\nHowever, never confuse **reasoning capacity** with **missing context**. If Claude produced a generic or off-target draft because the prompt omitted the target audience, success criteria, or source document, switching to a stronger tier or turning up effort will only produce a slower, more elaborate guess. Diagnose the specification gap first; escalate tier or effort only when the task itself demands deeper reasoning."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Always choosing the highest model tier and maximum effort is the safest professional habit.",
+          "fact": "Over-provisioning routine tasks slows workflows down and wastes budget or quota without improving structured, straightforward outputs."
+        },
+        {
+          "myth": "If a response misses key company rules, raising effort will help Claude figure them out.",
+          "fact": "Effort controls how deeply Claude reasons over what it has, not access to unprovided internal policies. Supply the missing context first."
+        },
+        {
+          "myth": "Using a faster, lower-cost model means accepting sloppy work.",
+          "fact": "On well-specified tasks like triage, formatting, and short summaries, faster tiers achieve high reliability while keeping speed high and costs low."
+        }
+      ],
+      "scenario": {
+        "title": "Right-Sizing Tier and Effort in Customer Operations",
+        "story": "An operations lead rolled out Claude to help her team with two very different weekly workflows: (1) tagging 300 incoming customer feedback notes into six defined product themes every Monday morning, and (2) writing a monthly cross-functional escalation brief that reconciles recurring churn risks across Support, Billing, and Product.\n\nInitially, the team ran both tasks on the highest-capability model at maximum effort. Monday morning tagging took far longer than expected and ate into the team's weekly usage allowance, yet spot-checks showed no quality advantage over a faster tier because the six categories were unambiguous. Meanwhile, when a junior analyst tried fixing vague category definitions by cranking effort higher, misclassifications stayed high.\n\nThe lead split the configuration: Monday tagging moved to the faster, lower-cost tier at standard effort once the six category definitions were sharpened with clear boundary examples, while the monthly cross-functional brief kept the higher-capability tier and higher effort. Turnaround on Monday triage dropped sharply, usage budget stayed healthy, and executive brief quality stayed high."
+      },
+      "example": {
+        "title": "Model tier and effort selection rubric for Marketing Operations",
+        "lang": "markdown",
+        "code": "| Workflow | Complexity & Stakes | Recommended Choice | Rationale |\n|---|---|---|---|\n| Tagging 250 daily webinar Q&A entries into 5 fixed topics | Low complexity, high volume, easy spot-check | Faster, lower-cost tier · Standard effort | Clear rules; maximizes speed and budget efficiency |\n| Rewriting an approved press release into 3 social captions | Low-to-moderate, source-bounded | Faster, lower-cost tier · Standard effort | Source facts are fixed; fast turnaround matters |\n| Synthesizing conflicting legal, brand, and regional feedback into a launch go/no-go memo | High complexity, multi-constraint, high stakes | Higher-capability tier · Higher effort | Needs deep synthesis across tensions + human review |",
+        "notes": [
+          "Selection follows task complexity, ambiguity, volume, and consequence of error rather than one-size-fits-all defaults.",
+          "High-volume, well-bounded tasks benefit from speed and cost efficiency.",
+          "Even on the higher-capability tier with higher effort, high-stakes launch memos retain human review."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Customer Operations — Daily Feedback Triage",
+          "title": "Defending tier selection for high-volume feedback tagging",
+          "context": "A customer operations team processes 400 short post-call survey comments every morning, assigning each comment to one of five clearly defined service categories before a 9:30 AM standup. One team member argues they must run all 400 items through the highest-capability model at maximum effort to keep quality high.",
+          "question": "Which recommendation best addresses the team's quality, speed, and cost goals?",
+          "options": [
+            {
+              "text": "Use the faster, lower-cost model tier at standard effort with explicit category definitions, and spot-check a small sample.",
+              "lang": "markdown",
+              "code": "Selection: Faster, lower-cost tier + Standard effort\nJustification:\n- Five fixed, clearly defined categories (low reasoning ambiguity)\n- Tight 9:30 AM turnaround for 400 items\n- Lower cost per run with spot-check verification",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Runs 400 survey comments with crisp 5-category definitions on the faster tier."
+                },
+                {
+                  "who": "claude",
+                  "text": "Classifies all 400 entries rapidly before the 9:30 AM standup."
+                },
+                {
+                  "who": "system",
+                  "text": "Spot-check confirms high accuracy at a fraction of the time and cost."
+                }
+              ],
+              "result": "good",
+              "verdict": "Fast, economical, and accurate for bounded triage.",
+              "why": "Well-defined, high-volume categorization does not require maximum reasoning depth; the faster, lower-cost tier meets the 9:30 AM deadline efficiently."
+            },
+            {
+              "text": "Keep the highest-capability model at maximum effort for all 400 comments because customer data is always high stakes.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Submits 400 routine comments at maximum tier and effort."
+                },
+                {
+                  "who": "claude",
+                  "text": "Takes noticeably longer per batch and consumes heavy quota."
+                },
+                {
+                  "who": "system",
+                  "text": "Standup starts late with no meaningful tagging gain over the faster tier."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Over-provisioned speed and cost for routine work.",
+              "why": "Treating routine internal tagging as high-stakes synthesis wastes latency and budget without solving a real reasoning bottleneck."
+            },
+            {
+              "text": "Use the faster tier with no category definitions at all, relying on Claude to invent the five buckets from experience.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Prompts faster tier without defining the five service buckets."
+                },
+                {
+                  "who": "claude",
+                  "text": "Invents inconsistent labels across batches."
+                },
+                {
+                  "who": "system",
+                  "text": "Dashboard breaks because labels do not match the five official categories."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Missing specification causes inconsistent tags.",
+              "why": "Faster tiers still require clear task instructions and category boundaries; omitting definitions guarantees drift."
+            },
+            {
+              "text": "Run every comment twice—once on the faster tier and once on the highest-capability tier—and manually reconcile differences daily.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Runs 800 calls daily across both model tiers."
+                },
+                {
+                  "who": "user",
+                  "text": "Spends an hour manually comparing two outputs before standup."
+                },
+                {
+                  "who": "system",
+                  "text": "Costs and manual labor exceed running a single pass."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Doubles cost and adds manual overhead.",
+              "why": "Duplicating every routine classification across two tiers defeats the speed and cost benefits of right-sizing."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Defend the faster, lower-cost tier whenever rules are clear, volume is high, and speed or cost matters."
+        },
+        {
+          "scenario": "Corporate Strategy — Cross-Functional Risk Brief",
+          "title": "Handling an underperforming high-stakes brief",
+          "context": "A strategy manager asks Claude (on the faster tier at low effort) to synthesize four conflicting department memos—Legal, Finance, Security, and Operations—into a board recommendation on a major vendor transition. The first draft misses two subtle timeline dependencies between Security sign-off and Legal termination notice, and also omits the company's internal approval threshold (which was never uploaded).",
+          "question": "What is the best two-part adjustment before regenerating the board recommendation?",
+          "options": [
+            {
+              "text": "Keep the faster tier and low effort, and simply tell Claude to \"think harder and be more thorough\" in the next reply.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Asks the faster tier at low effort to \"be more thorough.\""
+                },
+                {
+                  "who": "claude",
+                  "text": "Writes a longer summary, still missing subtle cross-memo dependencies and the threshold."
+                },
+                {
+                  "who": "system",
+                  "text": "Board brief remains incomplete and risky."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Verbal pep talks do not fix tier or missing context.",
+              "why": "Polite phrasing cannot add missing internal thresholds or supply deeper multi-document reasoning capacity."
+            },
+            {
+              "text": "Switch to the higher-capability tier at higher effort immediately without adding the missing approval threshold, assuming deeper reasoning will infer it.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Upgrades tier and effort without uploading the approval policy."
+                },
+                {
+                  "who": "claude",
+                  "text": "Spots the Security/Legal timeline conflict, but invents or omits the internal approval threshold."
+                },
+                {
+                  "who": "system",
+                  "text": "Brief fails internal governance check due to missing policy figure."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Higher effort cannot invent unprovided company rules.",
+              "why": "Model capability improves reasoning over provided inputs, not psychic recall of private company approval thresholds."
+            },
+            {
+              "text": "Split the task into four separate Incognito chats on the faster tier so each memo stays short, then paste the summaries together without checking dependencies.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Summarizes each memo in isolation."
+                },
+                {
+                  "who": "claude",
+                  "text": "Produces four neat summaries that never compare Security and Legal dates against each other."
+                },
+                {
+                  "who": "system",
+                  "text": "Cross-department timeline conflict remains hidden."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Isolated summaries miss cross-document conflicts.",
+              "why": "The core challenge is cross-memo dependency synthesis, which cannot happen if memos are never compared together."
+            },
+            {
+              "text": "Attach the internal approval threshold policy, step up to the higher-capability tier with higher effort to reconcile cross-memo dependencies, and verify the resulting timeline before board review.",
+              "lang": "markdown",
+              "code": "1. Upload missing internal approval threshold doc\n2. Select Higher-capability tier + Higher effort\n3. Instruct Claude to cross-check Security & Legal dates explicitly\n4. Human review of every dependency before board submission",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Uploads the approval policy and switches to the higher-capability tier with higher effort."
+                },
+                {
+                  "who": "claude",
+                  "text": "Flags both Security/Legal timeline dependencies and applies the real approval threshold."
+                },
+                {
+                  "who": "system",
+                  "text": "Manager verifies each cited date against the memos and delivers an accurate board brief."
+                }
+              ],
+              "result": "good",
+              "verdict": "Context gap closed and reasoning scaled to stakes.",
+              "why": "Supplying the missing policy fixes the context gap, while stepping up tier and effort matches the multi-memo complexity and board-level stakes."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Always supply missing source context first, and step up model tier and effort when multi-source ambiguity and high stakes justify deeper reasoning."
+        }
+      ],
+      "checks": [
+        {
+          "q": "When is the faster, lower-cost model tier the better business choice than the flagship tier?",
+          "a": "When the task is well-bounded, routine, high-volume, or time-sensitive—such as categorizing clearly defined feedback, formatting notes, or running quick first-pass triage."
+        },
+        {
+          "q": "Why won't switching to a higher model tier or higher effort fix a prompt that omits internal company rules?",
+          "a": "Model tier and effort govern reasoning depth over the context provided; they cannot supply private policies or source facts that were never given to Claude."
+        },
+        {
+          "q": "What three criteria should you cite when defending a model and effort selection to a stakeholder?",
+          "a": "Output quality needed for task complexity and stakes, turnaround speed requirements, and budget/quota cost efficiency."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An HR operations coordinator sorts 600 exit-survey comments each month into four clearly defined themes using a fixed rubric. Turnaround speed and budget efficiency matter. Which choice is best?",
+          "options": [
+            "Highest-capability tier at maximum effort, because HR topics are inherently complex",
+            "A faster, lower-cost tier at standard effort, paired with explicit rubric definitions and spot-checking",
+            "Running every comment at maximum effort first, then re-running on the faster tier",
+            "Skipping rubric definitions and relying on maximum effort to invent the four themes"
+          ],
+          "answer": 1,
+          "why": "Clear rubric-based classification of 600 routine items is well suited to a faster, lower-cost tier at standard effort, saving time and quota while maintaining quality."
+        },
+        {
+          "q": "A manager switched a failing prompt to the highest model tier and raised effort, yet Claude still cited generic industry practices instead of the company's refund rules. What is the most likely reason?",
+          "options": [
+            "The manager failed to attach or include the company's internal refund rules in context",
+            "The highest tier disables all knowledge of company policies by default",
+            "Higher effort only works inside Incognito chats",
+            "The manager should have lowered effort so Claude would stick to short answers"
+          ],
+          "answer": 0,
+          "why": "Upgrading tier and effort cannot substitute for missing context; internal rules must be provided in the prompt, Project, or connected source."
+        },
+        {
+          "q": "Which task most strongly justifies selecting a higher-capability model tier and higher effort level?",
+          "options": [
+            "Converting a 10-line meeting agenda into a clean bulleted list",
+            "Standardizing phone-number formatting in 50 contact rows",
+            "Drafting a quick two-sentence Slack reminder for a team lunch",
+            "Reconciling conflicting regulatory, financial, and operational constraints in an executive launch memo"
+          ],
+          "answer": 3,
+          "why": "Multi-constraint executive synthesis carries high ambiguity and high consequence of error, justifying deeper reasoning capacity and higher effort alongside human verification."
+        },
+        {
+          "q": "A team lead wants to justify to Finance why their customer triage workflow uses Claude's faster, lower-cost tier instead of the top tier. Which argument is strongest?",
+          "options": [
+            "\"The faster tier guarantees zero mistakes, so no human verification is ever needed.\"",
+            "\"The task follows explicit criteria with low ambiguity, so the faster tier matches accuracy while cutting latency and cost.\"",
+            "\"The top tier cannot process bulleted lists or structured categories.\"",
+            "\"Using the faster tier automatically hides the conversation from memory and history.\""
+          ],
+          "answer": 1,
+          "why": "Defending a faster, lower-cost tier relies on showing that task complexity and ambiguity are low, quality holds, and speed/cost improve."
+        }
+      ]
+    }
+  },
+  {
+    "id": "3.3",
+    "domain": 3,
+    "title": "Context and Memory Management",
+    "summary": "Long conversations and accumulated memories quietly degrade output quality when old drafts, unrelated topics, or stale client details stay active. Skilled claude.ai users keep context clean by knowing when to restart with a summary, persist durable material to a Project, curate Memory through review, edits, and deletions, and use Incognito chats for isolated work.",
+    "keyPoints": [
+      "Restart in a fresh chat with a concise, verified **handoff summary** whenever a long thread accumulates contradictory revisions, shifts topics, or starts dropping early constraints.",
+      "Persist stable background context, templates, and reference documents inside a **Project** rather than relying on endless chat scrolling or repeating instructions.",
+      "Keep **Memory** accurate by reviewing stored items periodically, editing outdated preferences, and deleting memories tied to retired workflows or separate clients.",
+      "Use **Incognito chats** when handling one-off sensitive discussions or isolated side tasks that must not enter conversation history or update Memory.",
+      "Isolate unrelated workstreams into separate **Projects** or clean chats so terminology, pricing, or client assumptions never bleed across engagements."
+    ],
+    "traps": [
+      {
+        "wrong": "Staying in a 60-turn brainstorming thread and telling Claude \"ignore all earlier drafts and use only my latest rules\" for a final deliverable",
+        "why": "Rejected drafts and conflicting assumptions remain inside the conversation window and continue to tug at formatting and word choice; restarting cleanly is far more reliable."
+      },
+      {
+        "wrong": "Relying on an Incognito chat as permission to paste unredacted confidential personal data against organizational policy",
+        "why": "Incognito controls history and memory retention, not whether sensitive data was disclosed in the prompt; organizational classification and redaction rules still apply."
+      },
+      {
+        "wrong": "Turning off Memory permanently instead of deleting one stale client memory, or never reviewing Memory at all",
+        "why": "Targeted review, editing, and deletion keep useful personal preferences intact while removing stale or cross-stream contamination."
+      },
+      {
+        "wrong": "Putting all work for five different clients into a single general chat stream and hoping Memory keeps them separated",
+        "why": "Global Memory blends context across general chats; unrelated client streams belong in separate scoped Projects."
+      }
+    ],
+    "rule": "Keep every session crisp and uncontaminated: restart long or drifting chats with a clean summary, store durable context in scoped Projects, curate Memory actively, and use Incognito chats for isolated one-offs.",
+    "scenarios": [
+      "Long Contract Negotiation Thread Cleanup",
+      "Multi-Client Consulting Memory Hygiene",
+      "Isolated One-Off Policy Check via Incognito",
+      "Converting Ad-Hoc Research into a Project"
+    ],
+    "examTip": "Distinguish the four context levers cleanly: **restart + summarize** fixes bloated/drifting single threads; **Project** stores durable scoped rules/files; **Memory review/edit/delete** fixes cross-chat preference or fact bleed; **Incognito** prevents history and memory capture for an isolated session.",
+    "study": {
+      "plain": "Imagine trying to write a final report on a desk buried under twenty rejected rough drafts and sticky notes from last month's client. Even if you say \"only look at the top sheet,\" old notes keep getting mixed in. Managing context and memory means clearing the desk between phases (restarting with a clean summary), keeping each client's binder separate (Projects), pruning old sticky notes (editing or deleting Memory), and working on a clean whiteboard that wipes itself afterward (Incognito chats).",
+      "analogy": "Restarting with a summary is packing only the confirmed decisions into a clean carry-on bag instead of hauling three weeks of laundry; Memory hygiene is clearing outdated contacts from your phone so autofill stops suggesting the wrong person.",
+      "diagram": {
+        "type": "flow",
+        "title": "Managing context and memory across a work lifecycle",
+        "steps": [
+          {
+            "label": "Scope workstream",
+            "note": "Use a dedicated Project for ongoing streams; Incognito for isolated one-offs",
+            "kind": "start"
+          },
+          {
+            "label": "Work in focused chats",
+            "note": "One clear sub-task per conversation",
+            "kind": "step"
+          },
+          {
+            "label": "Spot drift or bloat",
+            "note": "Old drafts, mixed topics, or forgotten rules",
+            "kind": "decision"
+          },
+          {
+            "label": "Summarize & restart",
+            "note": "Carry only verified decisions into a fresh chat",
+            "kind": "good"
+          },
+          {
+            "label": "Curate Memory",
+            "note": "Review, edit, or delete stale/cross-client entries",
+            "kind": "end"
+          }
+        ],
+        "loop": {
+          "from": 3,
+          "to": 1,
+          "label": "Continue next phase in a clean thread"
+        }
+      },
+      "sections": [
+        {
+          "h": "When to restart and summarize instead of pushing through",
+          "body": "**As a single chat grows long or shifts topics, earlier constraints fade and conflicting drafts pollute new responses.**\n\nLong sessions accumulate dead ends: rejected outlines, outdated numbers, and side questions. Even strong models pay attention to what sits in the conversation, so yesterday's discarded discount or tone experiment can creep back into today's draft.\n\nWatch for three clear signs to **summarize and restart**:\n\n1. You have pivoted from open brainstorming to final production.\n2. Claude begins repeating previously corrected mistakes or dropping constraints set at the start.\n3. You are starting a new deliverable phase (for example, moving from research synthesis to writing the executive brief).\n\nBefore opening the new chat, ask Claude to produce a tight **verified handoff summary** of approved facts and decisions—then inspect it yourself so no rejected ideas slip into the fresh session."
+        },
+        {
+          "h": "Persisting durable context into Projects",
+          "body": "**Restart with a concise handoff summary when switching subtasks, and move durable rules or reference files into a Project instead of repeating them in chat.**\n\nChat history is temporary scaffolding; a **Project** is your durable workspace. Whenever you find yourself pasting the same background memo, glossary, or formatting checklist into a third fresh chat, promote that material into a Project.\n\nEqually important, keep unrelated streams in **separate Projects**. Mixing two products, departments, or clients in one workspace invites terminology bleed and muddled priorities."
+        },
+        {
+          "h": "Memory hygiene and Incognito chats",
+          "body": "**Memory carries preferences and facts across chats, so periodic review, editing, and deletion prevent stale or cross-stream details from leaking into new work.**\n\nMemory is convenient for durable personal context—such as your role, preferred citation style, or regional spelling—but left unattended, it silently accumulates project-specific facts (old launch dates, former client acronyms, retired tool names) that surface unexpectedly in unrelated chats.\n\nMaintain quality with two habits:\n\n- **Review, edit, and delete regularly**: Open Memory settings whenever roles change, projects close, or unexpected terms appear in outputs. Edit half-accurate preferences and delete obsolete project facts.\n- **Use Incognito chats deliberately**: Choose an Incognito chat for isolated one-off tasks, exploratory sensitivity checks, or side errands that should neither save to conversation history nor write new entries into Memory."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Telling Claude \"forget everything above this line\" completely erases earlier turns from its reasoning.",
+          "fact": "Earlier messages remain in the conversation context and can still influence tone and assumptions. Opening a fresh chat with a verified summary is the reliable reset."
+        },
+        {
+          "myth": "Incognito chats make it safe to upload restricted or unredacted personal data that company policy forbids sharing.",
+          "fact": "Incognito prevents history and memory storage, but it does not authorize uploading confidential or regulated data that policy requires redacting first."
+        },
+        {
+          "myth": "Memory automatically knows which client or project a saved fact belongs to and only uses it there.",
+          "fact": "General Memory can surface across unrelated chats unless scoped properly or cleaned up. Review and delete client-specific facts when engagements end."
+        }
+      ],
+      "scenario": {
+        "title": "Clearing Out Cross-Account Bleed in Consulting",
+        "story": "Tariq managed communications for two retail clients: NorthStar Apparel and Harbor Goods. For two months he worked out of general chats, iterating through 50-message threads on campaign taglines and letting claude.ai Memory save notes automatically.\n\nWhen drafting a Q4 launch email for Harbor Goods inside a long thread that had started with budget brainstorming, Claude slipped in NorthStar's loyalty-tier name and revived a discount offer Tariq had rejected twenty messages earlier. Telling Claude to \"ignore the old NorthStar terms\" worked for one turn, then failed again in the follow-up.\n\nTariq fixed both layers at once. He opened Memory settings, deleted three entries referencing NorthStar's loyalty program and retired Q3 dates, and created two separate Projects—one for NorthStar and one for Harbor Goods. For Harbor's launch email, he started a fresh chat inside the Harbor Project with a 6-line verified summary of approved terms. When he later needed to draft a quick personal performance-review question unrelated to either client, he used an Incognito chat so nothing leaked into Memory."
+      },
+      "example": {
+        "title": "Clean session handoff prompt and Memory hygiene checklist",
+        "lang": "prompt",
+        "code": "## Fresh Chat Handoff Summary (pasted into new chat)\nContext: Launching Harbor Goods Q4 loyalty email.\nVerified Decisions Only:\n- Offer: Free standard shipping on orders over $75 (Nov 10–17).\n- Audience: Existing email subscribers in North America.\n- Tone: Warm, concise, max 140 words, no exclamation marks.\n- Excluded: Do not include any tier names or percentage-off discounts.\n\nTask: Draft two subject lines and the email body based strictly on the verified decisions above.\n\n---\n## Weekly Memory Hygiene Check\n1. Review Memory entries -> delete retired campaign dates or client-specific terms.\n2. Edit general preferences (e.g., \"prefers concise tables\") so they stay accurate.\n3. Use Incognito chat for isolated one-offs that shouldn't touch history or Memory.",
+        "notes": [
+          "Starting a new chat with a short verified summary removes rejected drafts and conversational noise.",
+          "Explicitly stating what is excluded keeps the fresh session crisp without dragging in old history.",
+          "Periodic Memory review prevents old client or campaign specifics from bleeding into future tasks."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Account Management — Bloated Renewal Thread",
+          "title": "Fixing a 50-turn renewal chat that keeps reviving old terms",
+          "context": "An account manager has spent 50 turns in one chat exploring four different software renewal packages, pricing exceptions, and legal caveats. Now ready to write the final customer proposal email, Claude keeps mentioning a deprecated 15% multi-year discount discussed on turn 12 even after being told to stop.",
+          "question": "What is the most reliable way to get a clean, accurate proposal email?",
+          "options": [
+            {
+              "text": "Stay in the 50-turn thread and repeat \"CRITICAL: Ignore turns 1–45 completely\" in all caps at the top of the next prompt.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Adds an all-caps warning to ignore turns 1–45 inside the same 50-turn thread."
+                },
+                {
+                  "who": "claude",
+                  "text": "Still sees the deprecated 15% discount in history and weaves a reference into the footnote."
+                },
+                {
+                  "who": "system",
+                  "text": "Customer receives ambiguous wording; extra review cycle needed."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Old turns remain in context and still leak.",
+              "why": "Negative instructions inside a bloated thread are unreliable because discarded options are still sitting in the active conversation history."
+            },
+            {
+              "text": "Turn on Research mode in the same thread so Claude searches external benchmarks instead of reading the earlier pricing messages.",
+              "trace": [
+                {
+                  "who": "app",
+                  "text": "Runs Research mode inside the 50-turn conversation."
+                },
+                {
+                  "who": "claude",
+                  "text": "Combines external search snippets with the noisy 50-turn history."
+                },
+                {
+                  "who": "system",
+                  "text": "Context grows even larger and still includes deprecated terms."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Adds noise instead of clearing bloated context.",
+              "why": "Research adds more text to an already overloaded thread and does not remove rejected terms."
+            },
+            {
+              "text": "Raise the effort level to maximum on turn 51 so Claude can filter out the rejected discounts automatically.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Sets effort to maximum in the same long chat."
+                },
+                {
+                  "who": "claude",
+                  "text": "Takes longer to respond, still referencing early turn caveats."
+                },
+                {
+                  "who": "system",
+                  "text": "Core context bloat remains unaddressed."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Higher effort does not clean up stale chat history.",
+              "why": "The issue is polluted conversation context, not insufficient reasoning depth."
+            },
+            {
+              "text": "Extract and verify the final approved terms into a short summary, then open a fresh chat (inside the client's Project if recurring) to draft the proposal email.",
+              "lang": "prompt",
+              "code": "New chat inside Client Renewal Project:\nApproved terms only: 2-year renewal, $48,000/yr, Net 30, standard SLA.\nDraft a 150-word customer confirmation email.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Verifies final approved terms and opens a fresh chat."
+                },
+                {
+                  "who": "claude",
+                  "text": "Drafts a clean email grounded solely in the approved terms."
+                },
+                {
+                  "who": "system",
+                  "text": "Zero mention of the deprecated 15% discount; ready after quick human check."
+                }
+              ],
+              "result": "good",
+              "verdict": "Clean context produces an accurate final draft.",
+              "why": "Restarting with a verified summary removes all rejected drafts and conflicting assumptions from context."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "When a long chat accumulates rejected options and drifts, verify the approved facts and restart in a fresh session."
+        },
+        {
+          "scenario": "Operations Advisory — Memory Bleed and Isolated Review",
+          "title": "Handling stale cross-project memories and an isolated one-off task",
+          "context": "An operations advisor notices that every new proposal draft now automatically adds \"compliance with Midwest Cold-Chain standards\"—a requirement from a logistics engagement that ended two months ago. Separately, she needs to brainstorm sensitive layoff-communication phrasing for an internal restructuring that must not be saved to history or carry over into future chats.",
+          "question": "Which set of actions properly addresses both issues?",
+          "options": [
+            {
+              "text": "Add a prompt line saying \"Do not mention Midwest Cold-Chain\" on every new chat, and run the restructuring brainstorm in her normal work Project.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Leaves stale Memory untouched and puts restructuring notes in a normal Project."
+                },
+                {
+                  "who": "app",
+                  "text": "Restructuring details remain in Project history and may update Memory."
+                },
+                {
+                  "who": "system",
+                  "text": "Cold-Chain bleed keeps reappearing whenever she forgets the disclaimer."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Leaves stale Memory active and fails to isolate.",
+              "why": "Repeating disclaimers per chat misses the root cause in Memory, and a normal Project saves the sensitive session to history."
+            },
+            {
+              "text": "Open Memory settings to review and delete the stale Midwest Cold-Chain entry, and run the isolated restructuring brainstorm in an Incognito chat (without entering identifiable employee data).",
+              "lang": "markdown",
+              "code": "1. Settings -> Memory -> Review & delete \"Midwest Cold-Chain\" entry\n2. Open Incognito chat for restructuring phrasing (de-identified only)\n3. Result: Clean proposals + zero history/memory retention for one-off task",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Reviews Memory and deletes the ended logistics engagement entry."
+                },
+                {
+                  "who": "app",
+                  "text": "Opens an Incognito chat; history and Memory updates are disabled for the session."
+                },
+                {
+                  "who": "claude",
+                  "text": "Helps refine generic phrasing without polluting future proposals or saving history."
+                }
+              ],
+              "result": "good",
+              "verdict": "Removes stale memory and isolates the one-off task.",
+              "why": "Deleting the obsolete entry stops cross-project bleed permanently while keeping useful preferences, and Incognito isolates the one-off task from history and Memory."
+            },
+            {
+              "text": "Delete her entire claude.ai account history and run all future client work inside Incognito chats permanently.",
+              "trace": [
+                {
+                  "who": "user",
+                  "text": "Abandons Projects and normal history completely."
+                },
+                {
+                  "who": "app",
+                  "text": "Team loses reusable Project workflows and continuity."
+                },
+                {
+                  "who": "system",
+                  "text": "Daily work slows down due to constant re-uploading."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Overcorrects by discarding useful Projects and history.",
+              "why": "Selective Memory deletion and Project scoping solve cross-stream bleed without sacrificing Project continuity."
+            },
+            {
+              "text": "Keep the Midwest Cold-Chain memory in case a similar client appears next year, and switch to a faster model tier for the restructuring chat.",
+              "trace": [
+                {
+                  "who": "claude",
+                  "text": "Continues injecting Midwest Cold-Chain into unrelated client drafts."
+                },
+                {
+                  "who": "app",
+                  "text": "Faster tier still writes the restructuring session to standard history and Memory."
+                }
+              ],
+              "result": "bad",
+              "verdict": "Model tier does not control history or memory.",
+              "why": "Model tier affects reasoning and speed, not Memory persistence or conversation retention."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Review and delete obsolete Memory entries to stop cross-stream bleed, and use Incognito chats when a one-off session must not touch history or Memory."
+        }
+      ],
+      "checks": [
+        {
+          "q": "When a 40-turn conversation begins reviving rejected ideas, why is starting a fresh chat with a summary better than telling Claude to ignore earlier turns?",
+          "a": "Rejected drafts remain inside the same context window and still bias responses; a fresh chat with a verified summary removes the conflicting material completely."
+        },
+        {
+          "q": "What is the role of reviewing, editing, and deleting Memory entries?",
+          "a": "It keeps accurate personal preferences while removing outdated project facts or client-specific details that would otherwise bleed into unrelated chats."
+        },
+        {
+          "q": "What does an Incognito chat prevent—and what does it NOT replace?",
+          "a": "Incognito prevents saving to conversation history and updating Memory, but it does not replace organizational rules on redacting confidential or regulated data before upload."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "During a lengthy multi-topic chat about Q2 hiring, budget cuts, and office moves, Claude starts confusing headcount numbers from early exploratory turns with final approved figures. What should you do?",
+          "options": [
+            "Write a clean summary of only the approved figures and open a fresh chat (or dedicated Project) for the final deliverable",
+            "Tell Claude in all caps to forget the first 25 messages and keep going in the same chat",
+            "Switch to a faster model tier inside the same thread",
+            "Save the messy chat to Memory so Claude remembers the final figures later"
+          ],
+          "answer": 0,
+          "why": "Restarting in a fresh chat with a verified summary eliminates conflicting exploratory figures from the active context."
+        },
+        {
+          "q": "Every time a marketing lead starts a new ad-copy chat, Claude references a discontinued spring slogan from four months ago. Where should the lead look first to fix this?",
+          "options": [
+            "Code-executed analysis logs",
+            "Research mode citation settings",
+            "Memory settings, to review and delete the stale entry referencing the discontinued slogan",
+            "The model tier selector"
+          ],
+          "answer": 2,
+          "why": "Recurring cross-chat references to retired campaigns are a classic sign of stale Memory entries that should be edited or deleted."
+        },
+        {
+          "q": "When should a user deliberately move recurring context out of ad-hoc chats and persist it to a Project?",
+          "options": [
+            "Only when the task is a strict one-off side question that should leave no trace",
+            "Whenever multiple conversations rely on the same durable instructions, reference files, and isolated workstream scope",
+            "Whenever they want personal preferences shared globally across unrelated clients",
+            "Only after an Incognito chat expires"
+          ],
+          "answer": 1,
+          "why": "Projects persist durable instructions and curated knowledge files for a specific ongoing workstream while keeping unrelated work isolated."
+        },
+        {
+          "q": "Which statement accurately describes Incognito chats in claude.ai?",
+          "options": [
+            "They automatically anonymize all PII inside uploaded spreadsheets before Claude reads them",
+            "They merge temporary session notes directly into your shared team Project instructions",
+            "They force maximum effort and the flagship model tier automatically",
+            "They keep the session out of conversation history and prevent it from updating Memory, while organizational data-handling rules still apply"
+          ],
+          "answer": 3,
+          "why": "Incognito chats control retention (no history or Memory updates) for isolated work, without bypassing data-classification or redaction policies."
+        }
+      ]
+    }
+  }
+]

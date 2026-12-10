@@ -1,0 +1,592 @@
+[
+  {
+    "id": "4.1",
+    "domain": 4,
+    "title": "Evaluation design and LLM-as-judge calibration",
+    "summary": "Reliable Claude applications cannot be judged by ad-hoc spot checks; they require layered evaluations combining deterministic assertions, behavioral trajectory checks, and calibrated LLM-as-judge rubrics. Constructing a defensible evaluation means building stratified golden sets—including negative and out-of-scope cases—calibrating automated judges against human labels before trusting their scores, and tracking segmented metrics that prevent minority failures from hiding inside high overall averages.",
+    "keyPoints": [
+      "Layer evaluations from cheapest/strictest to richest: deterministic checks (JSON schema, regex, unit tests, exact values), behavioral checks (correct tool selection, abstention when data is missing), and calibrated LLM-as-judge scoring for open-ended quality.",
+      "Build golden sets that mirror real production segments—easy, edge-case, multi-step, and unanswerable inputs—and keep a held-out test split untouched during prompt tuning to prevent overfitting.",
+      "Calibrate every LLM-as-judge against a human-labeled calibration set: use binary or tightly anchored scales, require step-by-step reasoning before the score, and measure agreement (precision, recall, Cohen's kappa) before deploying.",
+      "Mitigate known judge biases—verbosity bias, position bias in pairwise comparisons, and same-family self-preference—using randomized ordering, concise criteria, or cross-family judging.",
+      "Report segmented metrics per category, document type, or severity rather than relying on a single aggregate pass rate that masks critical regressions in high-risk slices."
+    ],
+    "traps": [
+      {
+        "wrong": "Deploy an LLM-as-judge using a 1–10 'overall helpfulness' prompt without human calibration data.",
+        "why": "Uncalibrated 1–10 judges cluster around 7–9, reward fluent verbosity over factual accuracy, and cannot distinguish real regressions from prompt noise."
+      },
+      {
+        "wrong": "Approve a prompt release because aggregate golden-set accuracy rose from 92% to 95%.",
+        "why": "An aggregate average can hide a severe drop—such as compliance refusals or rare-category extraction falling to 40%—if that segment is small in the dataset."
+      },
+      {
+        "wrong": "Use the exact same examples for iterative prompt few-shotting and final regression evaluation.",
+        "why": "Testing on the tuning examples measures memorization, not generalization; you need an isolated held-out regression suite."
+      },
+      {
+        "wrong": "Score a tool-using support agent solely on final-reply tone without checking tool calls or abstention.",
+        "why": "A polite answer that skipped a database lookup or fabricated missing policy details passes tone checks while failing the actual behavioral requirement."
+      }
+    ],
+    "rule": "Anchor deterministic checks in code, calibrate LLM judges against human labels with segmented metrics, and never evaluate only on the examples used to tune the prompt.",
+    "scenarios": [
+      "Support Quality Evaluation Harness",
+      "RAG Faithfulness & Abstention Benchmark",
+      "Release-Gating Regression Suite"
+    ],
+    "examTip": "When an exam item asks how to validate or fix an automated evaluation, look for human-labeled calibration (measuring judge agreement), segmented per-category metrics, and matching the check type (deterministic vs behavioral vs judge) to the failure risk.",
+    "study": {
+      "plain": "Testing a Claude app is not like testing a traditional calculator where `2 + 2` always equals `4`. You combine hard rules (did it output valid JSON and call the right tool?) with a grading rubric for open-ended writing—and before you trust an AI grader to score thousands of outputs, you test the AI grader against human experts on a sample set to make sure they agree.",
+      "analogy": "Training an automated essay grader is like calibrating teaching assistants before grading final exams: first you write a concrete checklist instead of saying 'grade fairly', then every TA grades the same 50 benchmark papers alongside the professor until their scores match closely, and only then do they grade the full class.",
+      "diagram": {
+        "type": "flow",
+        "title": "Calibrated evaluation design workflow",
+        "steps": [
+          {
+            "label": "Define quality & risk metrics",
+            "note": "Groundedness, tool choice, schema pass, per-segment floors",
+            "kind": "start"
+          },
+          {
+            "label": "Build stratified golden set",
+            "note": "Normal, edge, adversarial & unanswerable inputs + held-out split",
+            "kind": "step"
+          },
+          {
+            "label": "Run deterministic & behavioral checks",
+            "note": "Schema validation, unit tests, tool trajectory, abstention",
+            "kind": "tool"
+          },
+          {
+            "label": "Calibrate LLM-as-judge vs humans",
+            "note": "Anchored rubric + reasoning-first; check precision/recall/kappa",
+            "kind": "decision"
+          },
+          {
+            "label": "Gate release on segmented scores",
+            "note": "Track regressions per slice, not just one global mean",
+            "kind": "end"
+          }
+        ],
+        "loop": {
+          "from": 3,
+          "to": 0,
+          "label": "Low human agreement: refine rubric anchors & examples"
+        }
+      },
+      "sections": [
+        {
+          "h": "Matching evaluation layers to quality goals",
+          "body": "**Choose deterministic and behavioral checks wherever correctness can be verified objectively, reserving LLM-as-judge for semantic judgment.**\n\nOverusing LLM-as-judge for things code can verify adds cost, latency, and variance. A resilient evaluation harness stacks three complementary layers:\n\n- **Deterministic checks**: JSON Schema validation, SQL/code execution against test suites, exact identifier matching, citation ID existence, and numeric tolerances.\n- **Behavioral checks**: Did the agent invoke the expected tool sequence (`get_customer` before `process_refund`)? Did it abstain and return `'not found'` on negative test cases where the answer is absent from context?\n- **LLM-as-judge checks**: Does the synthesized answer stay faithful to retrieved sources without unsupported claims, follow tone policies, and address every part of a multi-part question?"
+        },
+        {
+          "h": "Constructing golden sets and regression suites",
+          "body": "**A golden set must stratify across production categories and include negative cases so regressions cannot hide inside a single overall score.**\n\nTeams often curate 30 happy-path prompts, see 96% pass rates, and get blindsided in production. Defensible golden sets include:\n\n- **Stratified coverage**: Representative samples across every document format, user intent, language, and complexity tier—scored separately per slice so a 98% easy-query score does not mask 55% accuracy on complex disputes.\n- **Negative and boundary cases**: Queries with missing documents, contradictory records, ambiguous customer names, or prompt-injection payloads.\n- **Dev vs held-out split**: Keep a blind regression set separate from the dev examples used when iterating on prompts or few-shot examples, preventing silent overfitting."
+        },
+        {
+          "h": "Calibrating LLM-as-judge harnesses against human labels",
+          "body": "**An LLM-as-judge is only as trustworthy as its measured agreement against human domain experts on a labeled calibration set.**\n\nUnverified AI judges suffer from predictable distortions: **verbosity bias** (preferring longer answers even when padded or wrong), **position bias** (favoring option A in pairwise A/B grading), and **self-preference bias** (rating outputs from the same model higher).\n\nFollow a disciplined calibration loop:\n1. Have domain experts label 50–150 stratified examples with pass/fail (or a tight 3–4 point anchored scale) and brief rationales.\n2. Configure the judge to output **reasoning before verdict** via a structured schema (`tool_use`), using explicit behavioral anchors rather than vague adjectives.\n3. Measure judge-vs-human **precision, recall, false-positive rate, and Cohen's kappa**.\n4. Inspect disagreements, tighten rubric edge cases, swap A/B order in pairwise comparisons, and re-measure until agreement meets your target."
+        },
+        {
+          "h": "Selecting defensible metrics for CI and release gates",
+          "body": "**Pick metrics tied directly to the cost of false positives versus false negatives, and measure consistency across repeated runs for non-deterministic agents.**\n\nDifferent components demand different decision metrics:\n\n- **High-cost errors (compliance, medical, financial)**: Prioritize **recall of violations** and low **false-pass rate** on critical slices over raw accuracy.\n- **Developer tools / code review**: Track **false-positive rate** alongside precision; noisy false alarms cause engineers to ignore real warnings.\n- **Stochastic agent reliability**: Run critical eval cases multiple times to track both `pass@k` (capable of succeeding at least once) and `pass^k` (succeeds consistently across all `k` trials)."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If an LLM-as-judge uses a detailed 1-to-10 scale, its scores are automatically fine-grained and reliable.",
+          "fact": "Wide numerical scales without strict per-score anchors produce noisy, uncalibrated ratings; binary pass/fail or 3-level anchored rubrics calibrated against human labels are far more reproducible."
+        },
+        {
+          "myth": "A 95% overall pass rate proves the application is safe to deploy.",
+          "fact": "Aggregate accuracy hides poor performance on minority or high-severity segments (such as complex edge cases or specific document templates); metrics must be segmented."
+        },
+        {
+          "myth": "LLM-as-judge replaces deterministic unit and schema tests.",
+          "fact": "Never spend LLM judge tokens to check syntax, JSON schema compliance, or exact tool arguments—deterministic code checks are faster, free, and 100% exact."
+        }
+      ],
+      "scenario": {
+        "title": "The 94% pass rate that hid broken dispute handling",
+        "story": "An e-commerce support team built an automated QA pipeline using Claude as a 1–10 judge with the prompt: 'Rate how helpful and accurate this support reply is.' Their dashboard reported a steady 94% pass rate (scores >= 7), so they shipped a prompt update to production.\n\nWithin days, escalations surged on partial-refund disputes. Auditing 80 real transcripts showed why: the judge consistently gave 8/10 to long, empathetic replies that quoted wrong refund rules, while penalizing terse but policy-accurate answers. Worse, 70% of the eval set consisted of simple order-tracking questions that masked a 58% failure rate on partial refunds.\n\nThe engineers rebuilt the evaluation properly. They curated a stratified 120-case golden set with human expert labels across four categories—including unanswerable policy edge cases—switched the judge to a binary groundedness + policy-compliance rubric requiring step-by-step reasoning before scoring, and tuned the rubric until judge-vs-human Cohen's kappa exceeded 0.85. They also added deterministic checks for tool call order and segmented CI gates per ticket category, catching two regressions before the next release."
+      },
+      "example": {
+        "title": "Calibrating a structured LLM-as-judge against human labels",
+        "lang": "python",
+        "code": "import anthropic\n\nclient = anthropic.Anthropic()\n\nJUDGE_TOOL = {\n    \"name\": \"record_judgment\",\n    \"description\": \"Record groundedness evaluation with reasoning before verdict.\",\n    \"input_schema\": {\n        \"type\": \"object\",\n        \"properties\": {\n            \"reasoning\": {\"type\": \"string\", \"description\": \"Step-by-step comparison against source context\"},\n            \"grounded\": {\"type\": \"boolean\", \"description\": \"True only if every claim is supported by context\"}\n        },\n        \"required\": [\"reasoning\", \"grounded\"],\n        \"additionalProperties\": False\n    }\n}\n\ndef run_judge(context: str, answer: str) -> bool:\n    resp = client.messages.create(\n        model=\"claude-sonnet-4-5\",\n        max_tokens=512,\n        temperature=0,\n        system=\"Evaluate strictly against the supplied context. Do not reward length or tone.\",\n        tools=[JUDGE_TOOL],\n        tool_choice={\"type\": \"tool\", \"name\": \"record_judgment\"},\n        messages=[{\"role\": \"user\", \"content\": f\"Context:\\n{context}\\n\\nAnswer:\\n{answer}\"}]\n    )\n    tool_block = next(b for b in resp.content if b.type == \"tool_use\")\n    return tool_block.input[\"grounded\"]\n\ndef calibration_metrics(labeled_cases: list[dict]) -> dict:\n    tp = fp = tn = fn = 0\n    for case in labeled_cases:\n        pred = run_judge(case[\"context\"], case[\"answer\"])\n        gold = case[\"human_grounded\"]\n        tp += int(pred and gold)\n        fp += int(pred and not gold)\n        tn += int(not pred and not gold)\n        fn += int(not pred and gold)\n    precision = tp / (tp + fp) if (tp + fp) else 0.0\n    recall = tp / (tp + fn) if (tp + fn) else 0.0\n    return {\"precision\": round(precision, 3), \"recall\": round(recall, 3), \"fp\": fp, \"fn\": fn}",
+        "variants": {
+          "csharp": "using System.Text.Json;\nusing Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n\nTool judgeTool = new()\n{\n    Name = \"record_judgment\",\n    Description = \"Record groundedness evaluation with reasoning before verdict.\",\n    InputSchema = new InputSchema\n    {\n        Properties = new Dictionary<string, JsonElement>\n        {\n            [\"reasoning\"] = JsonSerializer.SerializeToElement(new { type = \"string\", description = \"Step-by-step comparison against source context\" }),\n            [\"grounded\"] = JsonSerializer.SerializeToElement(new { type = \"boolean\", description = \"True only if every claim is supported by context\" })\n        },\n        Required = [\"reasoning\", \"grounded\"]\n    }\n};\n\nasync Task<bool> RunJudgeAsync(string context, string answer)\n{\n    var resp = await client.Messages.Create(new MessageCreateParams\n    {\n        Model = \"claude-sonnet-4-5\",\n        MaxTokens = 512,\n        Temperature = 0,\n        System = \"Evaluate strictly against the supplied context. Do not reward length or tone.\",\n        Tools = [judgeTool],\n        ToolChoice = new ToolChoiceTool { Name = \"record_judgment\" },\n        Messages = [new() { Role = Role.User, Content = $\"Context:\\n{context}\\n\\nAnswer:\\n{answer}\" }]\n    });\n    var toolUse = resp.Content.Select(b => b.TryPickToolUse(out var t) ? t : null).First(t => t != null)!;\n    return toolUse.Input[\"grounded\"].GetBoolean();\n}",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\n\nconst client = new Anthropic();\n\nconst JUDGE_TOOL: Anthropic.Tool = {\n  name: \"record_judgment\",\n  description: \"Record groundedness evaluation with reasoning before verdict.\",\n  input_schema: {\n    type: \"object\",\n    properties: {\n      reasoning: { type: \"string\", description: \"Step-by-step comparison against source context\" },\n      grounded: { type: \"boolean\", description: \"True only if every claim is supported by context\" },\n    },\n    required: [\"reasoning\", \"grounded\"],\n    additionalProperties: false,\n  },\n};\n\nasync function runJudge(context: string, answer: str): Promise<boolean> {\n  const resp = await client.messages.create({\n    model: \"claude-sonnet-4-5\",\n    max_tokens: 512,\n    temperature: 0,\n    system: \"Evaluate strictly against the supplied context. Do not reward length or tone.\",\n    tools: [JUDGE_TOOL],\n    tool_choice: { type: \"tool\", name: \"record_judgment\" },\n    messages: [{ role: \"user\", content: `Context:\\n${context}\\n\\nAnswer:\\n${answer}` }],\n  });\n  const block = resp.content.find((b): b is Anthropic.ToolUseBlock => b.type === \"tool_use\")!;\n  return Boolean((block.input as { grounded: boolean }).grounded);\n}\n\nfunction calibrationMetrics(cases: Array<{ context: string; answer: string; humanGrounded: boolean }>, preds: boolean[]) {\n  let tp = 0, fp = 0, fn = 0;\n  cases.forEach((c, i) => {\n    const p = preds[i], g = c.humanGrounded;\n    if (p && g) tp++; else if (p && !g) fp++; else if (!p && g) fn++;\n  });\n  return { precision: +(tp / (tp + fp || 1)).toFixed(3), recall: +(tp / (tp + fn || 1)).toFixed(3), fp, fn };\n}"
+        },
+        "notes": [
+          "Forcing `record_judgment` with `reasoning` before `grounded` forces the judge to cite evidence before emitting its boolean decision.",
+          "Using `temperature=0` reduces scoring variance across repeated evaluation runs.",
+          "`calibration_metrics` measures false positives (`fp`) and false negatives (`fn`) against human ground truth before the judge is trusted in CI."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Support Quality Evaluation Harness",
+          "title": "Uncalibrated 1–10 judge approves hallucinated policy answers",
+          "context": "A team built an LLM-as-judge that scores support responses from 1 to 10 on 'helpfulness and clarity'. Overall scores average 8.6/10, yet human auditors report that 18% of responses invent non-existent refund exceptions, especially on multi-item orders.",
+          "question": "What evaluation redesign fixes the blind spot?",
+          "options": [
+            {
+              "text": "Raise the passing threshold from 7/10 to 9/10 and switch the judge to a larger model without changing the rubric.",
+              "trace": [
+                { "who": "app", "text": "Re-runs the same vague rubric on a larger model with threshold 9." },
+                { "who": "claude", "text": "Still rewards polite, confident prose over policy fidelity; rejects concise true answers." },
+                { "who": "system", "text": "False-pass rate on invented policy exceptions remains high." }
+              ],
+              "result": "bad",
+              "verdict": "Threshold tuning cannot fix an unanchored rubric.",
+              "why": "Raising a vague score cutoff penalizes concise correct answers without anchoring the judge to factual policy compliance or measuring human agreement."
+            },
+            {
+              "text": "Replace the uncalibrated 1–10 prompt with a binary policy-groundedness rubric on a stratified human-labeled calibration set, require reasoning before verdict, and report per-ticket-type agreement metrics.",
+              "lang": "python",
+              "code": "# Calibrate judge on stratified human labels before gating CI\nmetrics = calibration_metrics(human_labeled_stratified_set)\nassert metrics[\"precision\"] >= 0.90 and metrics[\"recall\"] >= 0.90\n# Report segmented scores: simple_tracking vs multi_item_refund",
+              "variants": {
+                "csharp": "var metrics = CalibrationMetrics(humanLabeledStratifiedSet);\nif (metrics.Precision < 0.90 || metrics.Recall < 0.90) throw new Exception(\"Recalibrate rubric\");",
+                "typescript": "const metrics = calibrationMetrics(humanLabeledStratifiedSet, judgePreds);\nif (metrics.precision < 0.9 || metrics.recall < 0.9) throw new Error(\"Recalibrate rubric\");"
+              },
+              "trace": [
+                { "who": "user", "text": "Domain experts label 100 stratified cases across simple and multi-item refunds." },
+                { "who": "app", "text": "Judge runs binary groundedness schema with `reasoning` before `grounded`." },
+                { "who": "system", "text": "Calibration shows 93% agreement with humans; multi-item refund hallucinations are surfaced per segment." }
+              ],
+              "result": "good",
+              "verdict": "Calibrated rubric + segmented tracking exposes hidden failures.",
+              "why": "Anchoring to human labels validates judge accuracy, binary reasoning-first scoring removes verbosity bias, and segmented metrics isolate multi-item refund errors."
+            },
+            {
+              "text": "Compute embedding cosine similarity between the model answer and the policy PDF instead of using an LLM judge.",
+              "trace": [
+                { "who": "app", "text": "Measures vector similarity between reply and policy text." },
+                { "who": "system", "text": "Contradictory phrasing ('refund IS allowed' vs 'refund IS NOT allowed') scores almost identically in embedding space." }
+              ],
+              "result": "bad",
+              "verdict": "Embeddings miss negation and subtle policy contradictions.",
+              "why": "Cosine similarity measures topical overlap, not logical entailment or whether a specific exception was fabricated."
+            },
+            {
+              "text": "Expand the golden set with 500 synthetic easy order-tracking questions generated by Claude.",
+              "trace": [
+                { "who": "app", "text": "Dilutes multi-item refund share even further in the aggregate score." },
+                { "who": "system", "text": "Dashboard shows 96% overall pass rate while multi-item refunds stay broken." }
+              ],
+              "result": "bad",
+              "verdict": "Dilutes failure rate with easy synthetic cases.",
+              "why": "Adding easy samples inflates the headline average without measuring judge reliability or segment-level accuracy."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Calibrate anchored binary/low-point judges against stratified human labels and gate releases on per-segment metrics."
+        },
+        {
+          "scenario": "RAG Faithfulness & Abstention Benchmark",
+          "title": "Evaluating a legal Q&A assistant that guesses when clauses are missing",
+          "context": "A legal research assistant answers contract questions from retrieved excerpts and must return `'not found in provided documents'` when a clause is absent. The team needs an evaluation suite that measures citation correctness, abstention on unanswerable queries, and answer faithfulness.",
+          "question": "Which evaluation design measures all three goals defensibly?",
+          "options": [
+            {
+              "text": "Run an LLM-as-judge asking 'Rate answer completeness 1–5' on 100 real user questions.",
+              "trace": [
+                { "who": "app", "text": "Judge sees no unanswerable cases and no citation-ID checks." },
+                { "who": "system", "text": "Answers that sound thorough by inventing plausible clauses score 5/5." }
+              ],
+              "result": "bad",
+              "verdict": "Rewards guessing and ignores citations and abstention.",
+              "why": "Completeness scoring without negative test cases or citation verification fails to detect ungrounded fabrication."
+            },
+            {
+              "text": "Run exact string-match (BLEU/ROUGE) against reference lawyer memos.",
+              "trace": [
+                { "who": "app", "text": "Valid paraphrases score poorly; wrong citations in fluent sentences still share n-grams." },
+                { "who": "system", "text": "Metric correlates poorly with actual legal faithfulness." }
+              ],
+              "result": "bad",
+              "verdict": "Lexical overlap penalizes valid phrasing and misses citation errors.",
+              "why": "N-gram overlap cannot verify whether a cited section actually supports the claim or whether valid abstention occurred."
+            },
+            {
+              "text": "Use a stratified golden set with both answerable and unanswerable queries, combining deterministic checks (cited doc IDs exist, exact abstention on negative cases) with a human-calibrated faithfulness judge.",
+              "trace": [
+                { "who": "app", "text": "Runs 60 answerable + 40 unanswerable golden cases." },
+                { "who": "tool", "text": "Deterministic check verifies every cited `clause_id` exists and flags any non-abstention on negative set." },
+                { "who": "claude", "text": "Calibrated faithfulness judge verifies claims match cited clause text." },
+                { "who": "system", "text": "Separate metrics reported: citation precision, abstention recall, and faithfulness." }
+              ],
+              "result": "good",
+              "verdict": "Tests abstention, deterministic citations, and calibrated faithfulness.",
+              "why": "Combining deterministic ID/abstention assertions with a calibrated faithfulness judge on positive and negative slices directly measures every quality requirement."
+            },
+            {
+              "text": "Ask the assistant itself at the end of every reply to output a 0–100 confidence score and fail the build if confidence drops below 80.",
+              "trace": [
+                { "who": "claude", "text": "Outputs `confidence: 92` alongside a hallucinated indemnity clause." },
+                { "who": "system", "text": "Self-reported confidence passes CI despite fabricated legal advice." }
+              ],
+              "result": "bad",
+              "verdict": "Unvalidated self-confidence is unreliable on hallucinations.",
+              "why": "Unverified model self-confidence cannot replace independent deterministic and human-calibrated evaluation checks."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Pair negative abstention cases and deterministic citation checks with a calibrated faithfulness judge."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why should an LLM-as-judge schema place `reasoning` before `verdict`?",
+          "a": "Generating the step-by-step comparison against rubric criteria first grounds the final boolean/categorical verdict and improves calibration agreement with human raters."
+        },
+        {
+          "q": "What is the danger of using only an aggregate pass rate across an entire golden set?",
+          "a": "High volume in easy categories can mask severe accuracy regressions in smaller, high-stakes segments such as complex edge cases or rare document types."
+        },
+        {
+          "q": "Which parts of an agent evaluation should stay deterministic rather than going to an LLM judge?",
+          "a": "Schema validity, tool-call ordering/arguments, exact numeric calculations, citation ID existence, and expected abstention tokens on negative test cases."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A team builds a pairwise A/B LLM-as-judge to compare two prompt versions, but notices the judge picks whichever answer appears first 68% of the time even on identical outputs. What bias is occurring and how do you fix it?",
+          "options": [
+            "Self-preference bias; switch to a smaller model tier for both prompts",
+            "Overfitting bias; remove all few-shot examples from the judge",
+            "Position bias; randomize A/B ordering and run swapped-order verification",
+            "Verbosity bias; cap `max_tokens` at 50 for the judge response"
+          ],
+          "answer": 2,
+          "why": "Favoring the first position in pairwise comparisons is position bias; evaluating in both orders (A/B and B/A) or randomizing placement neutralizes it."
+        },
+        {
+          "q": "Before trusting an automated LLM-as-judge to gate production deployments of a clinical summary app, what must the engineering team establish?",
+          "options": [
+            "Calibrated agreement (precision/recall or Cohen's kappa) between the judge and a stratified human-labeled dataset",
+            "That the judge runs with `temperature=1.0` so its scores reflect natural variance",
+            "That the judge uses the exact same 20 examples that were placed in the prompt's few-shot section",
+            "A single composite score averaging fluency, length, and formatting into a 1–100 index"
+          ],
+          "answer": 0,
+          "why": "Automated judges must be empirically calibrated against human expert labels on a held-out stratified dataset before gating releases."
+        },
+        {
+          "q": "An extraction agent has a 96% overall F1 score on a 500-document golden set, yet customers report frequent failures on scanned PDF invoices. Which metric practice would have caught this pre-release?",
+          "options": [
+            "Increasing `max_tokens` during evaluation runs",
+            "Running the golden set twice and averaging the two global F1 scores",
+            "Switching from JSON schema validation to regex post-checks",
+            "Reporting segmented metrics broken down by document type and source format"
+          ],
+          "answer": 3,
+          "why": "Segmented metrics isolate per-format performance so a minority segment like scanned PDFs cannot hide behind a high global average."
+        },
+        {
+          "q": "You are designing an eval for a customer-service agent whose policy states: verify identity before issuing refunds, and return `'escalate'` on fraud flags. Which evaluation combination fits best?",
+          "options": [
+            "An LLM-as-judge grading friendliness on a 1–10 scale",
+            "Deterministic behavioral assertions on tool-call sequence and `'escalate'` output, paired with a calibrated judge for reply quality",
+            "Embedding similarity between the agent's reply and an ideal transcript",
+            "Checking that `stop_reason` equals `\"end_turn\"` on every test prompt"
+          ],
+          "answer": 1,
+          "why": "Prerequisite tool ordering and required escalation outputs are verifiable deterministically, while nuanced reply quality uses a calibrated judge."
+        }
+      ]
+    }
+  },
+  {
+    "id": "4.2",
+    "domain": 4,
+    "title": "Failure-mode diagnosis and root-cause recovery",
+    "summary": "When a Claude application hallucinates, refuses benign inputs, stops short of calling a tool, loses earlier context, or drifts from its output format, the defect often lives in the integration harness rather than the model weights. Effective debugging means reading API traces and payloads to classify the exact failure mode, isolating whether the root cause sits in application code or prompt/schema design, and applying a fix that eliminates the cause instead of papering over the symptom.",
+    "keyPoints": [
+      "Classify trace symptoms precisely: hallucination (unsupported fabrication), false refusal (over-triggered safety/policy block), under-acting (prose instead of required tool use), context loss (forgotten facts), format drift (broken structure), and inconsistent output (high variance).",
+      "Inspect the actual outbound `messages` payload and inbound `stop_reason` first to isolate integration-layer bugs—such as stripped `tool_use` blocks, overwritten history, ignored `max_tokens`/`refusal` stop reasons, or broken streaming block handling.",
+      "Isolate prompt/schema-layer bugs when the outbound payload is intact: non-nullable `required` fields force fabrication, vague tool descriptions cause under-acting or misrouting, and missing grounding/abstention rules invite hallucination.",
+      "Avoid symptom-masking patches—like regex cleanup for free-text JSON (use strict structured output), raising `max_tokens` to hide truncated loops (fix `stop_reason` / loop termination), or adding prompt reminders for context that the harness never sent.",
+      "Build minimal reproducible test cases from failing traces and add them to your regression suite so diagnosed failures stay fixed."
+    ],
+    "traps": [
+      {
+        "wrong": "Add 'Do not forget what tools returned earlier' to the system prompt when an agent repeatedly asks for data it already fetched.",
+        "why": "If the integration layer stripped `tool_use` blocks, truncated history, or replaced `tool_result` payloads with `'OK'`, no system-prompt wording can restore data Claude never received."
+      },
+      {
+        "wrong": "Write a regex wrapper to strip markdown ```json fences when `json.loads` fails intermittently.",
+        "why": "Regex cleanup masks format drift while leaving schema violations, trailing prose, and missing fields intact; use structured output / `tool_use` with strict JSON Schema instead."
+      },
+      {
+        "wrong": "Simply double `max_tokens` when users report cut-off answers or skipped follow-up steps.",
+        "why": "If the app ignores `stop_reason == \"max_tokens\"` or exits a streaming handler on `content_block_stop`, raising `max_tokens` hides the integration bug until a longer input triggers it again."
+      },
+      {
+        "wrong": "Loosen safety instructions across the entire prompt or disable guardrails when a compliance tool refuses valid analysis requests.",
+        "why": "False refusals usually stem from ambiguous policy phrasing or missing domain framing (e.g., classifying defensive security review vs exploit generation); tighten boundaries rather than dropping safety."
+      }
+    ],
+    "rule": "Read the raw outbound request and inbound `stop_reason` trace before editing prompts: fix integration bugs in harness code and specification/schema bugs in prompts and tools.",
+    "scenarios": [
+      "Trace Debugging: Multi-Turn Agent Harness",
+      "Extraction Pipeline Format Drift & Fabrication",
+      "False Refusal in Security Triage"
+    ],
+    "examTip": "In trace-diagnosis questions, inspect what was actually sent in `messages` and what `stop_reason` came back; the most tempting wrong options blame the model prompt for an integration bug (or paper over a schema defect with regex/retries).",
+    "study": {
+      "plain": "When a Claude feature misbehaves, it is tempting to immediately rewrite the prompt. Often, though, Claude never saw the data it needed because the app dropped part of the conversation history, or Claude stopped because it hit a token limit that the app ignored. Good debugging reads the exact request and response trace to separate plumbing bugs from prompt or schema bugs.",
+      "analogy": "If a pilot keeps asking air traffic control for the runway number they were just given, you check whether their headset cable is unplugged (integration layer) before rewriting the flight manual (prompt layer).",
+      "diagram": {
+        "type": "compare",
+        "title": "Isolating failure root causes from API traces",
+        "left": {
+          "title": "Integration-layer causes",
+          "tone": "neutral",
+          "items": [
+            "Stripped `tool_use` or `thinking` blocks in `messages`",
+            "Truncated/summarized `tool_result` dropping key IDs",
+            "Ignored `stop_reason` (`max_tokens`, `refusal`, `pause_turn`)",
+            "Streaming closed on `content_block_stop` instead of `message_stop`",
+            "Free-text prompt used where strict schema/tool was needed"
+          ]
+        },
+        "right": {
+          "title": "Model / prompt / schema causes",
+          "tone": "neutral",
+          "items": [
+            "Non-nullable `required` fields forcing fabricated values",
+            "No `'not found'` escape hatch in grounding instructions",
+            "Vague tool descriptions causing under-acting or wrong calls",
+            "Overbroad policy phrasing triggering false refusals",
+            "Missing few-shot anchors or high `temperature` causing variance"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "Six core failure modes and how they appear in traces",
+          "body": "**Every production failure leaves a distinct signature across the request payload, tool trajectory, and `stop_reason`.**\n\n- **Hallucination**: Model cites an ID, date, or clause absent from retrieved `tool_result`s or user text—often triggered by missing `'not found'` instructions or non-nullable required schema fields.\n- **False refusal**: Response returns `stop_reason: \"refusal\"` or polite boilerplate declining a legitimate request (e.g., analyzing malware indicators in a SOC dashboard) due to missing defensive framing or overly broad bans.\n- **Under-acting**: Model replies with `'I will look into that'` (`stop_reason: \"end_turn\"`) without emitting a `tool_use` block, or stops after one tool when more were needed.\n- **Context loss**: Model asks again for facts supplied earlier in the conversation or violates an early constraint.\n- **Format drift**: Output adds conversational preamble, markdown fences, or renamed keys that crash downstream parsers.\n- **Inconsistent output**: Identical inputs yield different classifications or formats across runs."
+        },
+        {
+          "h": "Isolating integration-layer vs model-layer root causes",
+          "body": "**Inspect the exact serialized `messages` array sent to the API and the raw `response` metadata before touching a single word of the prompt.**\n\nMany failures blamed on 'Claude forgetting' are pure integration bugs:\n\n1. **Check outbound `messages`**: Were `assistant` turns saved with their full `content` array (preserving `tool_use` blocks and IDs), or did the app store only `text`?\n2. **Check `tool_result` fidelity**: Did a context-saving middleware shrink a 40-field order payload down to `'Lookup OK'`, erasing the order status Claude needed?\n3. **Check `stop_reason` and stream handling**: Did the UI stop rendering on `content_block_stop` (cutting off multi-block responses) instead of waiting for `message_stop` and checking `message_delta.stop_reason`?\n4. **Check API parameters**: Was `temperature` left high on a deterministic classification task, or was `tool_choice` left `\"auto\"` when a structured extraction call was mandatory?"
+        },
+        {
+          "h": "Fixing root causes rather than masking symptoms",
+          "body": "**Choose structural fixes—strict schemas, `tool_choice`, nullable fields, and intact history—over brittle post-processing or prompt band-aids.**\n\nCompare symptom-masking against root-cause recovery:\n\n- **Format drift**: *Mask* = regex stripping ````json` fences + retry loop. *Root fix* = structured outputs / `tool_use` with strict JSON Schema and `tool_choice`.\n- **Fabricated optional values**: *Mask* = prompting `'NEVER guess!'` while keeping `renewal_date` in `required` as `string`. *Root fix* = allow `null` (`[\"string\", \"null\"]`) and explicitly instruct returning `null` when absent.\n- **Under-acting**: *Mask* = telling the user to ask again. *Root fix* = clarify tool `description` with concrete trigger examples, or set `tool_choice: \"any\"` / forced tool selection on mandatory first steps.\n- **False refusals**: *Mask* = deleting safety rules. *Root fix* = clarify authorized defensive/benign intent in `system` context and keep user input clearly delimited from instructions."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "If Claude asks for information the user already gave or a tool already returned, the model's context window is failing.",
+          "fact": "First inspect the serialized `messages` list: applications frequently drop `tool_use` blocks, summarize away key IDs, or overwrite session state in the integration layer."
+        },
+        {
+          "myth": "Adding `\"Return ONLY raw JSON with no markdown\"` eliminates format drift permanently.",
+          "fact": "Free-text formatting instructions remain probabilistic; schema-enforced structured outputs or `tool_use` eliminate syntax drift structurally."
+        },
+        {
+          "myth": "Retries fix hallucinated missing fields during document extraction.",
+          "fact": "Retrying cannot create information absent from the source document; you must make missing fields nullable/optional and instruct Claude to emit `null` or `'not found'`."
+        }
+      ],
+      "scenario": {
+        "title": "The 'forgetful' support bot that actually had amnesia in Python",
+        "story": "A fintech team noticed their customer-support agent repeatedly failed two-step verification. Traces from users looked baffling: the user supplied an email, Claude requested `lookup_customer`, the tool returned `customer_id: C-902`, and then Claude replied: 'To check your transfers, please share your customer ID.' Everyone assumed Claude was losing context mid-conversation.\n\nWhen a developer logged the actual JSON sent on turn 2, the bug jumped out immediately. To persist chat logs cleanly in Postgres, the backend extracted only `text` blocks from `response.content` and stored tool results as plain-text notes in a summary field that was only loaded on session restart—not appended as valid `assistant` (`tool_use`) + `user` (`tool_result`) turns.\n\nUpdating the harness to preserve full `response.content` blocks, pair every `tool_use_id` with its structured `tool_result`, and assert on `stop_reason` resolved the 'amnesia' overnight. Zero prompt edits were needed."
+      },
+      "example": {
+        "title": "Trace-safe loop handling `stop_reason` and preserving full blocks",
+        "lang": "python",
+        "code": "def step_agent(client, messages: list[dict], tools: list[dict]) -> tuple[str, list[dict]]:\n    resp = client.messages.create(\n        model=\"claude-sonnet-4-5\",\n        max_tokens=2048,\n        tools=tools,\n        messages=messages,\n    )\n    # Preserve FULL content blocks (thinking, text, tool_use) so context is never lost\n    messages.append({\"role\": \"assistant\", \"content\": resp.content})\n\n    if resp.stop_reason == \"end_turn\":\n        text = \"\".join(b.text for b in resp.content if b.type == \"text\")\n        return \"complete\", messages if text else messages\n\n    if resp.stop_reason == \"max_tokens\":\n        # Surface truncation explicitly instead of showing half-finished text as complete\n        return \"truncated\", messages\n\n    if resp.stop_reason == \"refusal\":\n        return \"refused\", messages\n\n    if resp.stop_reason == \"tool_use\":\n        tool_results = []\n        for block in resp.content:\n            if block.type == \"tool_use\":\n                result_json = execute_tool(block.name, block.input)\n                tool_results.append({\n                    \"type\": \"tool_result\",\n                    \"tool_use_id\": block.id,\n                    \"content\": result_json,\n                })\n        messages.append({\"role\": \"user\", \"content\": tool_results})\n        return \"continue\", messages\n\n    return resp.stop_reason or \"unknown\", messages",
+        "variants": {
+          "csharp": "async Task<(string Status, List<MessageParam> Messages)> StepAgentAsync(\n    AnthropicClient client, List<MessageParam> messages, List<Tool> tools)\n{\n    var resp = await client.Messages.Create(new MessageCreateParams\n    {\n        Model = \"claude-sonnet-4-5\",\n        MaxTokens = 2048,\n        Tools = tools,\n        Messages = messages\n    });\n    // Preserve FULL content blocks so tool_use/thinking context stays intact\n    messages.Add(new() { Role = Role.Assistant, Content = ToParams(resp.Content) });\n\n    if (resp.StopReason == \"end_turn\") return (\"complete\", messages);\n    if (resp.StopReason == \"max_tokens\") return (\"truncated\", messages);\n    if (resp.StopReason == \"refusal\") return (\"refused\", messages);\n\n    if (resp.StopReason == \"tool_use\")\n    {\n        List<ContentBlockParam> results = [];\n        foreach (var block in resp.Content)\n        {\n            if (block.TryPickToolUse(out var toolUse))\n            {\n                string resultJson = ExecuteTool(toolUse.Name, toolUse.Input);\n                results.Add(new ToolResultBlockParam { ToolUseID = toolUse.ID, Content = resultJson });\n            }\n        }\n        messages.Add(new() { Role = Role.User, Content = results });\n        return (\"continue\", messages);\n    }\n    return (resp.StopReason ?? \"unknown\", messages);\n}",
+          "typescript": "async function stepAgent(\n  client: Anthropic,\n  messages: Anthropic.MessageParam[],\n  tools: Anthropic.Tool[],\n): Promise<{ status: string; messages: Anthropic.MessageParam[] }> {\n  const resp = await client.messages.create({\n    model: \"claude-sonnet-4-5\",\n    max_tokens: 2048,\n    tools,\n    messages,\n  });\n  // Preserve FULL content blocks so tool_use/thinking context is never dropped\n  messages.push({ role: \"assistant\", content: resp.content });\n\n  if (resp.stop_reason === \"end_turn\") return { status: \"complete\", messages };\n  if (resp.stop_reason === \"max_tokens\") return { status: \"truncated\", messages };\n  if (resp.stop_reason === \"refusal\") return { status: \"refused\", messages };\n\n  if (resp.stop_reason === \"tool_use\") {\n    const toolResults: Anthropic.ToolResultBlockParam[] = [];\n    for (const block of resp.content) {\n      if (block.type === \"tool_use\") {\n        const resultJson = executeTool(block.name, block.input);\n        toolResults.push({ type: \"tool_result\", tool_use_id: block.id, content: resultJson });\n      }\n    }\n    messages.push({ role: \"user\", content: toolResults });\n    return { status: \"continue\", messages };\n  }\n  return { status: resp.stop_reason ?? \"unknown\", messages };\n}"
+        },
+        "notes": [
+          "Appending `resp.content` verbatim preserves `tool_use` blocks and IDs so turn-to-turn reasoning stays intact.",
+          "Branching explicitly on `max_tokens` and `refusal` prevents truncated or refused replies from silently rendering as complete answers.",
+          "Inspecting serialized `messages` and `stop_reason` in logs immediately separates harness bugs from prompt/model behavior."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Trace Debugging: Multi-Turn Agent Harness",
+          "title": "Billing agent under-acts and asks for data it just retrieved",
+          "context": "A billing assistant calls `get_account_by_email` on turn 1, receives `{\"account_id\": \"ACC-771\", \"tier\": \"pro\"}`, and then on turn 2 replies to the user: 'Could you share your account ID so I can pull your invoices?' Inspecting the backend trace shows turn 2's `messages` array only kept the assistant's text string (`\"Checking your account now.\"`) and discarded the `tool_use` and `tool_result` blocks to save DB storage.",
+          "question": "Which fix addresses the actual root cause?",
+          "options": [
+            {
+              "text": "Preserve the full `assistant` `tool_use` content blocks and `user` `tool_result` blocks in `messages` across turns.",
+              "lang": "python",
+              "code": "# Fix in conversation state builder:\nmessages.append({\"role\": \"assistant\", \"content\": resp.content})\nmessages.append({\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": tu.id, \"content\": result}]})",
+              "variants": {
+                "csharp": "messages.Add(new() { Role = Role.Assistant, Content = ToParams(resp.Content) });\nmessages.Add(new() { Role = Role.User, Content = [new ToolResultBlockParam { ToolUseID = tu.Id, Content = result }] });",
+                "typescript": "messages.push({ role: \"assistant\", content: resp.content });\nmessages.push({ role: \"user\", content: [{ type: \"tool_result\", tool_use_id: tu.id, content: result }] });"
+              },
+              "trace": [
+                { "who": "app", "text": "Sends full `tool_use` + `tool_result` (`ACC-771`) in turn 2 `messages`." },
+                { "who": "claude", "text": "Reads `ACC-771` from history and calls `get_invoices(account_id=\"ACC-771\")`." },
+                { "who": "system", "text": "Invoices retrieved; user receives complete answer with zero redundant questions." }
+              ],
+              "result": "good",
+              "verdict": "Fixes the integration-layer context drop directly.",
+              "why": "The failure originated in the integration harness stripping `tool_use`/`tool_result` blocks; preserving them gives Claude the retrieved `account_id` it needs to proceed."
+            },
+            {
+              "text": "Add a system prompt rule: 'Never ask the customer for their account ID; always call `get_invoices` immediately.'",
+              "trace": [
+                { "who": "app", "text": "Still strips `tool_use` and `tool_result` before turn 2." },
+                { "who": "claude", "text": "Has no `account_id` in context, so it either guesses an ID or refuses to call `get_invoices`." }
+              ],
+              "result": "bad",
+              "verdict": "Prompt wording cannot supply stripped data.",
+              "why": "When the harness removes `tool_result` from `messages`, Claude literally cannot see `ACC-771`."
+            },
+            {
+              "text": "Set `tool_choice: {\"type\": \"tool\", \"name\": \"get_invoices\"}` on every turn of the conversation.",
+              "trace": [
+                { "who": "app", "text": "Forces `get_invoices` on turn 1 before email lookup, and turn 2 still lacks `ACC-771`." },
+                { "who": "claude", "text": "Hallucinates `account_id: \"unknown\"` to satisfy the forced tool call; loop never reaches `end_turn`." }
+              ],
+              "result": "bad",
+              "verdict": "Forcing the tool leaves it without `account_id` and breaks termination.",
+              "why": "Forcing one tool on every turn breaks `get_account_by_email`, blocks `end_turn`, and still leaves `tool_result` missing."
+            },
+            {
+              "text": "Switch to a higher-effort model tier so the model remembers tool outputs across turns better.",
+              "trace": [
+                { "who": "app", "text": "Sends the same stripped `messages` payload to a larger model." },
+                { "who": "claude", "text": "Still asks for the account ID because `ACC-771` is not in the API request." }
+              ],
+              "result": "bad",
+              "verdict": "Model upgrades cannot read data omitted from the request.",
+              "why": "Higher-tier reasoning cannot recover fields that the application harness failed to send."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Inspect serialized `messages` payloads first; dropped `tool_use`/`tool_result` blocks look like 'model forgetfulness' but are integration bugs."
+        },
+        {
+          "scenario": "Extraction Pipeline Format Drift & Fabrication",
+          "title": "Contract extractor emits invalid JSON and invents missing renewal dates",
+          "context": "An ingestion worker prompts Claude in free text to output JSON with `vendor` (string), `value_usd` (number), and `auto_renewal_days` (integer). Two defects occur: 9% of replies wrap JSON in explanatory text causing `json.loads` to fail, and when a contract has no auto-renewal clause, Claude fabricates `30`.",
+          "question": "Which root-cause fix eliminates both defects?",
+          "options": [
+            {
+              "text": "Strip markdown fences with a regex before `json.loads` and append 'Do not guess numbers' to the user prompt.",
+              "trace": [
+                { "who": "app", "text": "Still uses free-text prompting; regex fails on trailing notes like 'Note: currency converted'." },
+                { "who": "claude", "text": "Still occasionally guesses `30` because no explicit nullable path exists." }
+              ],
+              "result": "bad",
+              "verdict": "Regex papers over format drift and leaves guessing intact.",
+              "why": "Regex parsing breaks on unexpected prose variations, and negative instructions alone are weaker than structural nullable fields."
+            },
+            {
+              "text": "Automatically retry any failed `json.loads` or validation error up to 5 times with `temperature=0.8`.",
+              "trace": [
+                { "who": "app", "text": "Retries on `json.loads` error; adds 5x latency and cost." },
+                { "who": "claude", "text": "Still invents `30` when no renewal clause exists—because the clause is absent from the PDF, not fixed by retrying." }
+              ],
+              "result": "bad",
+              "verdict": "Retries cannot recover facts missing from the source document.",
+              "why": "High temperature worsens inconsistency and retries cannot fix missing source data."
+            },
+            {
+              "text": "Make `auto_renewal_days` a required string and instruct Claude to explain missing clauses inside the integer field.",
+              "trace": [
+                { "who": "claude", "text": "Writes `'none mentioned'` into a field downstream code expects as an integer." },
+                { "who": "system", "text": "Downstream billing database throws type-cast error." }
+              ],
+              "result": "bad",
+              "verdict": "Breaks downstream numeric typing.",
+              "why": "Mixing prose explanations into numeric fields breaks downstream parsers just like format drift."
+            },
+            {
+              "text": "Use schema-enforced structured output (`tool_use` with `tool_choice`), make `auto_renewal_days` nullable (`[\"integer\", \"null\"]`), and instruct returning `null` when absent.",
+              "lang": "python",
+              "code": "EXTRACT_SCHEMA = {\n    \"type\": \"object\",\n    \"properties\": {\n        \"vendor\": {\"type\": \"string\"},\n        \"value_usd\": {\"type\": \"number\"},\n        \"auto_renewal_days\": {\"type\": [\"integer\", \"null\"]}\n    },\n    \"required\": [\"vendor\", \"value_usd\", \"auto_renewal_days\"],\n    \"additionalProperties\": False\n}",
+              "variants": {
+                "csharp": "var schema = new {\n  type = \"object\",\n  properties = new {\n    vendor = new { type = \"string\" },\n    value_usd = new { type = \"number\" },\n    auto_renewal_days = new { type = new[] { \"integer\", \"null\" } }\n  },\n  required = new[] { \"vendor\", \"value_usd\", \"auto_renewal_days\" }\n};",
+                "typescript": "const extractSchema = {\n  type: \"object\",\n  properties: {\n    vendor: { type: \"string\" },\n    value_usd: { type: \"number\" },\n    auto_renewal_days: { type: [\"integer\", \"null\"] },\n  },\n  required: [\"vendor\", \"value_usd\", \"auto_renewal_days\"],\n  additionalProperties: false,\n};"
+              },
+              "trace": [
+                { "who": "app", "text": "Calls Messages API with forced schema-validated `tool_use` and nullable `auto_renewal_days`." },
+                { "who": "claude", "text": "Returns `{\"vendor\": \"Acme\", \"value_usd\": 42000, \"auto_renewal_days\": null}`." },
+                { "who": "system", "text": "Zero JSON parse errors and zero fabricated renewal terms." }
+              ],
+              "result": "good",
+              "verdict": "Eliminates syntax drift and removes pressure to fabricate.",
+              "why": "Schema-enforced `tool_use` guarantees valid JSON structure, while making `auto_renewal_days` nullable gives Claude a clean escape hatch instead of guessing an integer."
+            }
+          ],
+          "answer": 3,
+          "takeaway": "Enforce JSON syntax structurally with schemas/`tool_use` and give absent source fields an explicit `null` or `'not found'` path."
+        }
+      ],
+      "checks": [
+        {
+          "q": "In a streaming Messages API client, why can checking `content_block_stop` instead of `message_stop` cause silent answer truncation?",
+          "a": "`content_block_stop` only ends one content block (for instance, a thinking or first text block), whereas `message_stop` marks the end of the full message and `message_delta` carries the `stop_reason`."
+        },
+        {
+          "q": "When should you inspect outbound `messages` before editing a prompt during debugging?",
+          "a": "Whenever traces show context loss, repeated questions, or under-acting—because dropped `tool_use` blocks, summarized `tool_result`s, or omitted history in the harness look identical to model forgetfulness."
+        },
+        {
+          "q": "Why does making an optional extraction field `required` and non-nullable increase hallucination?",
+          "a": "Strict schemas force the model to supply a value of that type; without `null` or an explicit `'not found'` option, the model guesses a plausible value to satisfy the schema."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "Users report that long answers in a streaming web app occasionally stop mid-sentence with no error banner. Server logs show `message_delta` emitted `stop_reason: \"max_tokens\"`, which the handler ignored because it exited as soon as `content_block_stop` fired. What is the root-cause fix?",
+          "options": [
+            "Raise `max_tokens` from 1024 to 4096 without changing the stream handler",
+            "Treat `message_stop` as the terminal stream event and inspect `message_delta.stop_reason` to handle `max_tokens` explicitly",
+            "Add 'Always finish every sentence cleanly' to the system prompt",
+            "Retry the HTTP request whenever the output ends without a period"
+          ],
+          "answer": 1,
+          "why": "The defect sits in stream event handling: `message_stop` ends the message and `message_delta.stop_reason` reveals `max_tokens` truncation so the app can resume or warn properly."
+        },
+        {
+          "q": "A security log-triage app sends raw HTTP request logs inside the user message, and suddenly returns `stop_reason: \"refusal\"` on legitimate SOC tickets containing SQL-injection strings. What is the best diagnosis and fix?",
+          "options": [
+            "Integration bug in `max_tokens`; increase the output budget",
+            "Model non-determinism; lower `temperature` from 0.2 to 0",
+            "Format drift; enforce a JSON schema with `tool_choice: \"any\"`",
+            "False refusal due to missing defensive framing and un-delimited untrusted logs; frame the authorized defensive triage role in `system` and wrap raw logs in clear data delimiters"
+          ],
+          "answer": 3,
+          "why": "Raw attack payloads without defensive SOC framing can look like an exploit request; framing the authorized analysis context and isolating untrusted log data resolves false refusals without weakening guardrails."
+        },
+        {
+          "q": "A code-classification API call returns `'bug'` on Monday and `'style'` on Tuesday for the exact same diff. Logs show `temperature=0.9`, no few-shot examples, and vague category definitions. Which changes address inconsistent output at the root?",
+          "options": [
+            "Lower `temperature` toward `0`, write explicit boundary criteria per category, and add 2–4 targeted few-shot examples",
+            "Wrap the call in a 3-attempt retry loop and return the first response",
+            "Switch from `tool_use` structured output to free-text markdown bullets",
+            "Remove the system prompt so the model relies solely on the diff text"
+          ],
+          "answer": 0,
+          "why": "High sampling temperature plus ambiguous category boundaries and zero anchors directly cause label inconsistency; lowering `temperature` and anchoring criteria with few-shot examples stabilizes output."
+        },
+        {
+          "q": "During an agentic loop, Claude calls `search_docs`, receives 200 lines of results, and on the next turn replies `'I have not checked the docs yet—please tell me where they are.'` What should you inspect FIRST?",
+          "options": [
+            "Whether `effort` is set to `\"low\"`",
+            "Whether `temperature` is set to `0`",
+            "Whether the application harness actually appended the `assistant` `tool_use` block and `user` `tool_result` content to `messages` before the next API call",
+            "Whether the prompt contains a typo in the word `'documentation'`"
+          ],
+          "answer": 2,
+          "why": "Acting as if a completed tool call never happened is a classic signature of the harness failing to append `tool_use` and `tool_result` blocks to `messages`."
+        }
+      ]
+    }
+  }
+]

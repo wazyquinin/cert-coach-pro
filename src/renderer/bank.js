@@ -6,6 +6,77 @@
 'use strict';
 
 const bank = { items: [], jobs: [] };
+let _curCache = { key: '', items: [] };
+function curriculumItems() {
+  const ls = typeof learn !== 'undefined' && Array.isArray(learn.lessons) ? learn.lessons : [];
+  const examId = CERT ? CERT.id : 'CCAR-F';
+  const key = `${examId}:${ls.length}`;
+  if (_curCache.key === key) return _curCache.items;
+  const out = [];
+  for (const l of ls) {
+    const s = l.study || {};
+    const dName = DOMAIN_FULL[l.domain] || `Domain ${l.domain}`;
+    const scens = Array.isArray(l.scenarios) && l.scenarios.length ? l.scenarios : [dName];
+    (s.quiz || []).forEach((q, qi) => {
+      if (!q || !q.q || !Array.isArray(q.options) || q.options.length !== 4) return;
+      const ans = LETTERS[q.answer] || 'A';
+      out.push({
+        id: `cur:${examId}:${l.id}:q${qi}`,
+        fromCurriculum: true,
+        curKind: 'quiz',
+        task_statement: l.id,
+        scenario: scens[qi % scens.length] || dName,
+        difficulty: 'Exam-level',
+        format: 'single',
+        question: q.q,
+        options: { A: q.options[0], B: q.options[1], C: q.options[2], D: q.options[3] },
+        correct: [ans],
+        why: q.why || '',
+        concept: l.title,
+        explanation: [
+          l.rule ? `**Decision rule:** ${l.rule}` : '',
+          q.why || '',
+          l.examTip ? `**Exam tip:** ${l.examTip}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+      });
+    });
+    (s.labs || []).forEach((lab, li) => {
+      if (!lab || !lab.question || !Array.isArray(lab.options) || lab.options.length !== 4) return;
+      const ans = LETTERS[lab.answer] || 'A';
+      const win = lab.options[lab.answer] || {};
+      const traceMd = (win.trace || []).map((t) => `- **${t.who}:** ${t.text}`).join('\n');
+      const optsMd = lab.options.map((o, oi) => `- **${LETTERS[oi]} (${o.verdict}):** ${o.why}`).join('\n');
+      out.push({
+        id: `cur:${examId}:${l.id}:l${li}`,
+        fromCurriculum: true,
+        curKind: 'lab',
+        task_statement: l.id,
+        scenario: lab.scenario || dName,
+        difficulty: 'Expert',
+        format: 'single',
+        question: `${lab.context ? `${lab.context}\n\n` : ''}${lab.question}`,
+        options: { A: lab.options[0].text, B: lab.options[1].text, C: lab.options[2].text, D: lab.options[3].text },
+        correct: [ans],
+        why: `${win.verdict ? `${win.verdict} — ` : ''}${win.why || ''}`.trim(),
+        concept: `${l.title}${lab.title ? ` · ${lab.title}` : ''}`,
+        explanation: [
+          lab.takeaway ? `**Takeaway:** ${lab.takeaway}` : '',
+          traceMd ? `**Winning execution trace:**\n${traceMd}` : '',
+          optsMd ? `**Option breakdown:**\n${optsMd}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+      });
+    });
+  }
+  _curCache = { key, items: out };
+  return out;
+}
+const allOfflineItems = () => [...bank.items, ...curriculumItems()];
+const findOfflineItem = (id) => bank.items.find((it) => it.id === id) || curriculumItems().find((it) => it.id === id) || null;
+const sourceItemsFor = (src = plan.source) => (src === 'curriculum' ? curriculumItems() : src === 'allOffline' ? allOfflineItems() : bank.items);
 const LETTERS = ['A', 'B', 'C', 'D'];
 const DOMAIN_FULL = {
   1: 'Agentic Architecture & Orchestration',
@@ -37,16 +108,27 @@ const MOCK_MIX = { 'Exam-level': 0.75, Expert: 0.25 };
 const DIFFICULTIES = ['Exam-level', 'Expert', 'Diabolical']; // easiest first
 
 // ---------- Bank state ----------
-async function refreshBank() {
+async function refreshBankData() {
   try {
     const r = await ipc.listBank();
-    bank.items = r.bank;
-    bank.jobs = r.jobs;
+    bank.items = r.bank || [];
+    bank.jobs = r.jobs || [];
+    return true;
   } catch {
-    return;
+    return false;
   }
-  // Default to the bank once it has questions, unless the user chose a source themselves.
-  if (!sourceTouched || !hasLive()) pick('source', bank.items.length || !hasLive() ? 'bank' : 'live');
+}
+
+function syncBankSource() {
+  const curN = curriculumItems().length;
+  if (!sourceTouched) pick('source', bank.items.length ? 'bank' : curN ? 'curriculum' : hasLive() ? 'live' : 'curriculum');
+  else if (plan.source === 'live' && !hasLive()) pick('source', bank.items.length ? 'bank' : 'curriculum');
+}
+
+async function refreshBank() {
+  if (!(await refreshBankData())) return;
+  // Default to the custom bank if it has questions, otherwise the built-in curriculum pool.
+  syncBankSource();
   renderBankCard();
   renderPlan();
   if (bank.jobs.some((j) => j.status === 'in_progress')) pollBankNow();
@@ -120,8 +202,9 @@ function srsState() {
 function srsSummary() {
   const st = srsState();
   const tomorrow = dayStart(Date.now()) + DAY;
-  const known = new Set(bank.items.map((it) => it.id));
-  const due = bank.items.filter((it) => st[it.id] && st[it.id].due < tomorrow);
+  const pool = allOfflineItems();
+  const known = new Set(pool.map((it) => it.id));
+  const due = pool.filter((it) => st[it.id] && st[it.id].due < tomorrow);
   const later = Object.entries(st).filter(([id, s]) => known.has(id) && s.due >= tomorrow);
   const next = later.length ? Math.min(...later.map(([, s]) => s.due)) : 0;
   return { due, later: later.length, next };
@@ -144,41 +227,64 @@ $('#srsStart').addEventListener('click', () => {
   startBankSession({ length: String(due.length), focus: 'review', items: due, level: 'adaptive', title: 'Spaced review' });
 });
 
-function bankPool(focus, domain, scenario) {
+function bankPool(focus, domain, scenario, src = plan.source) {
+  const items = sourceItemsFor(src);
   if (focus === 'review') return srsSummary().due;
   if (focus === 'missed') {
     const stats = bankStats();
-    return bank.items.filter((it) => stats[it.id] && !stats[it.id].lastCorrect);
+    return allOfflineItems().filter((it) => stats[it.id] && !stats[it.id].lastCorrect);
   }
-  if (focus === 'domain') return bank.items.filter((it) => it.task_statement[0] === String(domain));
-  if (focus === 'scenario') return bank.items.filter((it) => it.scenario === scenario);
-  if (focus === 'weak') return bank.items.filter((it) => weakTasks.includes(it.task_statement));
-  return bank.items;
+  if (focus === 'domain') return items.filter((it) => it.task_statement[0] === String(domain));
+  if (focus === 'scenario') return items.filter((it) => it.scenario === scenario);
+  if (focus === 'weak') return items.filter((it) => weakTasks.includes(it.task_statement));
+  return items;
+}
+
+function buildDiagnosticPool(srcItems = allOfflineItems()) {
+  const stats = bankStats();
+  const out = [];
+  for (const d of DOMAINS) {
+    const inDom = srcItems.filter((it) => it.task_statement[0] === String(d));
+    const sorted = shuffle(inDom).sort((a, b) => (stats[a.id] ? 1 : 0) - (stats[b.id] ? 1 : 0));
+    const qz = sorted.find((it) => it.difficulty === 'Exam-level') || sorted[0];
+    const lb = sorted.find((it) => it !== qz && it.difficulty !== 'Exam-level') || sorted.find((it) => it !== qz);
+    if (qz) out.push(qz);
+    if (lb) out.push(lb);
+  }
+  return out;
 }
 
 // Shown after the plan summary on the Train tab.
 function bankAvailability() {
-  const pool = bankPool(plan.length === 'mock' || plan.length === 'exam' ? 'all' : plan.focus, $('#domainSel').value, $('#scenarioSel').value);
+  const srcItems = sourceItemsFor(plan.source);
+  const pool = bankPool(plan.length === 'mock' || plan.length === 'exam' ? 'all' : plan.focus, $('#domainSel').value, $('#scenarioSel').value, plan.source);
   const stats = bankStats();
   const unseen = pool.filter((it) => !stats[it.id]).length;
-  if (!bank.items.length) return ' · your bank is empty';
+  if (!srcItems.length) return plan.source === 'bank' ? ' · your custom bank is empty' : ' · no questions available';
   if (plan.focus === 'missed' && plan.length !== 'mock') return pool.length ? ` · ${pool.length} to retry` : ' · nothing to retry yet';
-  if (!pool.length) return ' · no bank questions for this focus yet';
-  return ` · ${pool.length} in bank (${unseen} unseen)`;
+  if (!pool.length) return ' · no matching questions for this focus yet';
+  return ` · ${pool.length} available (${unseen} unseen)`;
 }
 
 function renderBankCard() {
   const stats = bankStats();
+  const curN = curriculumItems().length;
   const n = bank.items.length;
-  const unseen = bank.items.filter((it) => !stats[it.id]).length;
-  const missed = bank.items.filter((it) => stats[it.id] && !stats[it.id].lastCorrect).length;
+  const offlineAll = allOfflineItems();
+  const unseenAll = offlineAll.filter((it) => !stats[it.id]).length;
+  const missed = offlineAll.filter((it) => stats[it.id] && !stats[it.id].lastCorrect).length;
   const builtIn = bank.items.filter((it) => it.builtIn).length;
   const mine = n - builtIn;
   const byDomain = DOMAINS.map((d) => `D${d} ${bank.items.filter((it) => it.task_statement[0] === String(d)).length}`).join(' · ');
   $('#bankStatus').innerHTML = n
-    ? `<div class="bank-nums"><b>${n}</b> question${n === 1 ? '' : 's'} · <b>${unseen}</b> unseen · <b>${missed}</b> to retry</div><div class="muted">${builtIn ? `${builtIn} built-in${mine ? ` + ${mine} generated` : ''} · ` : ''}${byDomain}</div>`
-    : '<div class="muted">Empty. Generate a collection once with your API key, then practise instantly and offline at no API cost.</div>';
-  $('#sourceBankText').textContent = n ? `${unseen} unseen · instant, no API cost` : 'Empty: import or generate questions';
+    ? `<div class="bank-nums"><b>${n}</b> custom bank question${n === 1 ? '' : 's'} · <b>${curN}</b> curriculum items</div><div class="muted">${builtIn ? `${builtIn} built-in${mine ? ` + ${mine} generated` : ''} · ` : ''}${byDomain}</div>`
+    : `<div class="muted">Custom bank is empty. Practise with <b>${curN} built-in curriculum questions &amp; labs</b> right now, generate more with your API key, or import a bank file.</div>`;
+  if ($('#sourceCurText')) {
+    const curUnseen = curriculumItems().filter((it) => !stats[it.id]).length;
+    $('#sourceCurText').textContent = curN ? `${curUnseen}/${curN} unseen · quizzes & labs` : 'Loading curriculum…';
+  }
+  const unseenBank = bank.items.filter((it) => !stats[it.id]).length;
+  $('#sourceBankText').textContent = n ? `${unseenBank}/${n} unseen · generated/imported` : 'Empty: generate or import';
   $('#sourceLiveText').textContent = hasLive() ? 'Fresh questions, uses the API' : 'Needs an API key (Settings)';
   $('#missedText').textContent = missed ? `${missed} question${missed === 1 ? '' : 's'} you got wrong` : 'Nothing to retry yet';
   $('#focusMissed').disabled = !missed;
@@ -190,6 +296,7 @@ function renderBankCard() {
   $('#genBox').hidden = !hasLive();
   $('#genLocked').hidden = hasLive();
   if (n < 20 && hasLive()) $('#genBox').open = true; // small bank: keep the generator in view
+  void unseenAll;
 
   $('#bankJobs').innerHTML = bank.jobs
     .filter((j) => j.status === 'in_progress' || (j.endedAt && Date.now() - Date.parse(j.endedAt) < 6 * 3600e3))
@@ -313,12 +420,13 @@ function buildSpecs(count, focusValue, levelValue) {
   const letters = answerSequence(count * 2);
   // Which option is the longest, balanced across A–D independently of the key, so length carries no signal.
   const longest = answerSequence(count);
-  // The guide (v1.0) also has multiple-response items; it gives no share, so about one in six is Select TWO.
+  // The guide also has multiple-response items; it gives no share, so about one in six is Select TWO.
   const twos = new Set(shuffle([...Array(count).keys()]).slice(0, Math.round(count / 6)));
   // Least-used scenario whose primary domains include the task's domain, so all six stay even.
   const scenarioUsed = {};
   for (const it of bank.items) scenarioUsed[it.scenario] = (scenarioUsed[it.scenario] || 0) + 1;
   const scenarioFor = (task) => {
+    if (!SCENARIOS.length) return '';
     const fits = SCENARIOS.filter((s) => SCENARIO_DOMAINS[s].includes(Number(task[0])));
     const s = shuffle(fits).sort((a, b) => (scenarioUsed[a] || 0) - (scenarioUsed[b] || 0))[0];
     scenarioUsed[s] = (scenarioUsed[s] || 0) + 1;
@@ -451,9 +559,11 @@ function questionHead(item, label, showTask = true) {
     <div class="q-stem">${inline(item.question)}</div>`;
 }
 
-const optionsHTML = (item) =>
+const optionsHTML = (item, allowStrike = false) =>
   `<div class="q-opts">${LETTERS.map(
-    (l) => `<button type="button" class="q-opt" data-letter="${l}"><span class="q-letter">${l}</span><span class="q-text">${inline(item.options[l])}</span></button>`
+    (l) => `<button type="button" class="q-opt" data-letter="${l}"><span class="q-letter">${l}</span><span class="q-text">${inline(item.options[l])}</span>${
+      allowStrike ? `<span class="q-strike" data-strike="${l}" title="Cross out option (right-click or Shift+${l})">✕</span>` : ''
+    }</button>`
   ).join('')}</div>`;
 
 // Green for the key, red for a wrong pick; `picked` keeps the user's own choice visible.
@@ -475,9 +585,9 @@ function renderQuestionCard(item, num, total, onAnswer) {
   const twoNote = two
     ? `<div class="q-two-note">Two answers are correct. The real exam marks these the same way: the official guide says “each item states how many responses to select”.</div>`
     : '';
-  el.innerHTML = `${questionHead(item, `Question ${num} of ${total}`, false)}${twoNote}${optionsHTML(item)}
+  el.innerHTML = `${questionHead(item, `Question ${num} of ${total}`, false)}${twoNote}${optionsHTML(item, true)}
     <div class="q-actions">
-      <span class="muted tiny">${two ? 'Choose two options, then Submit' : 'Click an option'} · keys <kbd>A</kbd>–<kbd>D</kbd>${two ? ' · <kbd>Enter</kbd> submits' : ''} · <kbd>S</kbd> skips</span>
+      <span class="muted tiny">${two ? 'Choose two options, then Submit' : 'Click an option'} · <kbd>A</kbd>–<kbd>D</kbd> · <kbd>Shift+A–D</kbd> cross out${two ? ' · <kbd>Enter</kbd> submit' : ''} · <kbd>S</kbd> skip</span>
       <span class="row">${saveBtn(item.id)}<button type="button" class="ghost small-btn" data-act="skip">Skip</button>${two ? '<button type="button" class="primary" data-act="submit" disabled>Submit</button>' : ''}</span>
     </div>`;
   const picked = [];
@@ -487,7 +597,19 @@ function renderQuestionCard(item, num, total, onAnswer) {
     el.querySelectorAll('button:not(.q-save)').forEach((b) => (b.disabled = true));
     onAnswer(letters, el);
   };
+  el.addEventListener('contextmenu', (e) => {
+    const opt = e.target.closest('.q-opt');
+    if (!opt || el.classList.contains('done')) return;
+    e.preventDefault();
+    opt.classList.toggle('eliminated');
+  });
   el.addEventListener('click', (e) => {
+    const st = e.target.closest('.q-strike');
+    if (st && !el.classList.contains('done')) {
+      e.stopPropagation();
+      st.closest('.q-opt').classList.toggle('eliminated');
+      return;
+    }
     const b = e.target.closest('button');
     if (b && b.dataset.save) {
       const on = toggleSaved(b.dataset.save);
@@ -547,13 +669,17 @@ function updateSessionBar() {
 
 async function startBankSession(opts) {
   if (!bank.items.length) await refreshBank(); // clicked before the bank finished loading
-  const mock = opts.length === 'mock';
-  const focus = mock ? 'all' : opts.focus;
-  const pool = opts.items || bankPool(focus, opts.domain, opts.scenario);
-  const wanted = mock ? 20 : opts.length === 'all' ? pool.length : Number(opts.length) || pool.length;
+  const mock = opts.length === 'mock' || !!opts.mock;
+  const focus = mock && !opts.items ? 'all' : opts.focus;
+  const src = opts.source || plan.source;
+  const pool = opts.items || bankPool(focus, opts.domain, opts.scenario, src);
+  const wanted = opts.length === 'mock' ? 20 : opts.length === 'all' ? pool.length : Number(opts.length) || pool.length;
   if (!pool.length) {
     if (focus === 'missed') return toast('Nothing to retry: you have no missed questions right now.');
-    if (!hasLive()) return toast('No bank questions match this focus yet. Pick another domain or scenario.');
+    if (src === 'bank' && curriculumItems().length) {
+      return startBankSession({ ...opts, source: 'curriculum', title: opts.title });
+    }
+    if (!hasLive()) return toast('No offline questions match this focus yet. Pick another domain or scenario.');
     if (confirm('Your question bank has no questions for this yet.\n\nOK: open the generator to create some (they arrive within about an hour).\nCancel: stay here.')) {
       openGenerator(focus, opts);
     }
@@ -563,7 +689,7 @@ async function startBankSession(opts) {
   if (chat.running) await ipc.abort(chat.requestId);
   qCache = await ipc.listQuestions();
   const n = Math.min(wanted, pool.length);
-  const title = `Bank · ${opts.title}`;
+  const title = `${src === 'curriculum' && !opts.items ? 'Curriculum' : 'Bank'} · ${opts.title}`;
   Object.assign(chat, {
     sessionId: `b${Date.now()}`,
     mode: 'practice',
@@ -592,10 +718,12 @@ async function startBankSession(opts) {
   $('#costChip').textContent = 'offline · $0';
   updateSessionBar();
   show('chat');
-  const kind = { 5: 'Quick drill', 10: 'Quiz', mock: 'Mock exam', all: 'Practice all' }[opts.length] || 'Session';
+  const kind = opts.isDiagnostic ? 'Baseline diagnostic' : { 5: 'Quick drill', 10: 'Quiz', mock: 'Mock exam', all: 'Practice all' }[opts.length] || 'Session';
   const more = pool.length > n ? ` · ${pool.length - n} more available afterwards` : '';
   addNotice(`⚡ ${kind}: ${n} question${n > 1 ? 's' : ''}${n < wanted ? ` (only ${n} available for this focus)` : ''}${more} · offline, no API cost`);
-  if (mock) addNotice(`Mock exam: no feedback until the end, like the real exam. Time budget ${clock(n * 120)} (2 minutes per question).`);
+  const secPerQ = Math.round((((CERT && CERT.minutes) || 120) * 60) / ((CERT && CERT.items) || 60));
+  if (opts.isDiagnostic) addNotice('🧭 Baseline diagnostic: balanced across every domain to map your starting strengths and gaps. Feedback is shown at the end.');
+  else if (mock) addNotice(`Mock exam: no feedback until the end, like the real exam. Time budget ${clock(n * secPerQ)} (${clock(secPerQ)} per question).`);
   nextBankQuestion();
 }
 
@@ -621,7 +749,7 @@ const savedKey = () => `savedQs:${CERT.id}`;
 const savedIds = () => getStore(savedKey(), []);
 const savedItems = () => {
   const ids = new Set(savedIds());
-  return bank.items.filter((it) => ids.has(it.id));
+  return allOfflineItems().filter((it) => ids.has(it.id));
 };
 function toggleSaved(id) {
   const ids = savedIds();
@@ -864,7 +992,7 @@ function finishBankSession() {
   if (answered) renderReview(segment, from);
 
   if (answered) {
-    ipc.addHistory({
+    const entry = {
       kind: 'practice',
       title: part > 1 ? `${chat.title} (part ${part})` : chat.title,
       correct,
@@ -876,7 +1004,9 @@ function finishBankSession() {
       model: 'Offline bank',
       cost: 0,
       date: new Date().toISOString(),
-    });
+    };
+    ipc.addHistory(entry);
+    if (typeof histCache !== 'undefined' && Array.isArray(histCache)) histCache.unshift({ exam: CERT && CERT.id, ...entry });
     addNotice('✓ Result saved to Progress');
   }
   // Keep going in the same session while the bank still has unused questions for this focus.
@@ -924,6 +1054,12 @@ document.addEventListener('keydown', (e) => {
   const card = $('#log .qcard:not(.done)');
   if (card) {
     const l = LETTERS.includes(k) ? k : LETTERS['1234'.indexOf(k)];
+    if (l && e.shiftKey) {
+      const opt = card.querySelector(`[data-letter="${l}"]`);
+      if (opt) opt.classList.toggle('eliminated');
+      e.preventDefault();
+      return;
+    }
     const target = l ? card.querySelector(`[data-letter="${l}"]`) : k === 'Enter' ? card.querySelector('[data-act="submit"]') : k === 'S' ? card.querySelector('[data-act="skip"]') : null;
     if (target) {
       e.preventDefault();

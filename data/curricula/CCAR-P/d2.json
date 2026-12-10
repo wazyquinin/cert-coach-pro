@@ -1,0 +1,1592 @@
+[
+  {
+    "id": "2.1",
+    "domain": 2,
+    "title": "Model tier selection under binding constraints",
+    "summary": "Architects choose among Claude Haiku, Sonnet, and Opus by isolating the binding latency, cost, and quality constraints of a workload rather than defaulting to the largest model. Production systems frequently combine tiers—routing high-volume triage to Haiku, core execution to Sonnet, and hard synthesis or adjudication to Opus—while pairing latency-tolerant workloads with the Message Batches API.",
+    "keyPoints": [
+      "Evaluate workloads against three axes—**latency SLA**, **unit token economics**, and **reasoning/accuracy floor**—and identify which constraint is binding first.",
+      "Use the **Haiku** tier for high-throughput, low-latency classification, routing, guardrails, and simple extraction where sub-second responsiveness and unit cost dominate.",
+      "Use the **Sonnet** tier as the balanced production workhorse for multi-step tool orchestration, code generation, RAG synthesis, and customer-facing workflows.",
+      "Reserve the **Opus** tier for frontier reasoning, complex architectural analysis, subtle legal/financial ambiguity, or high-stakes verification where error cost outweighs higher latency and token price.",
+      "Design **cascading or tiered pipelines** (e.g., Haiku classifier -> Sonnet executor -> Opus escalation on low confidence or high stakes) instead of forcing one model tier across every step.",
+      "When deploying through **Amazon Bedrock**, **Google Vertex AI**, or **Microsoft Foundry**, verify regional model tier availability and feature parity before committing a tier in an architecture."
+    ],
+    "traps": [
+      {
+        "wrong": "Default every endpoint to Opus to guarantee maximum accuracy across the board.",
+        "why": "Opus adds higher latency and significantly higher per-token cost; applying it to routine routing or extraction blows latency SLAs and unit budgets without improving deterministic tasks."
+      },
+      {
+        "wrong": "Select Haiku for complex multi-hop financial or code-review synthesis solely to meet an aggressive cost target.",
+        "why": "Cost optimization cannot violate the workload's quality floor; if error remediation or human rework costs exceed token savings, the cheaper tier produces negative net value."
+      },
+      {
+        "wrong": "Ignore deployment-surface model availability when specifying the newest Opus or Haiku release.",
+        "why": "Cloud marketplace surfaces (Bedrock, Vertex AI, Foundry) can lag the first-party Anthropic API on newly released model tiers or regional endpoints."
+      },
+      {
+        "wrong": "Upgrade a failing workload from Sonnet to Opus before checking whether context gaps or underspecified prompts caused the failure.",
+        "why": "A larger model tier cannot compensate for missing retrieved evidence, broken tool schemas, or ambiguous acceptance criteria."
+      }
+    ],
+    "rule": "Match each step—not necessarily the whole system—to the smallest Claude tier that clears the quality floor within latency and cost limits, escalating only hard or high-stakes cases.",
+    "scenarios": [
+      "Multi-Tier Customer Triage Pipeline",
+      "Regulated Financial Document Review",
+      "Enterprise SaaS Coding Copilot"
+    ],
+    "examTip": "CCAR-P questions on model selection almost always include one non-negotiable binding constraint (e.g., <800 ms P95 latency, fixed monthly token budget, or zero-defect compliance review). Eliminate options that violate that constraint first, then verify why each rejected tier fails.",
+    "study": {
+      "plain": "Not every task needs Claude's heaviest brain, and not every task can survive on its fastest reflex. Choosing a model tier is like staffing an engineering team: you want fast specialists handling routine triage, versatile seniors doing daily delivery, and principal architects stepping in on the toughest calls.",
+      "analogy": "You would not dispatch a neurosurgeon to take temperatures at urgent care, nor ask a triage nurse to perform brain surgery. Good triage routes easy cases quickly and escalates complex cases cleanly.",
+      "diagram": {
+        "type": "flow",
+        "title": "Tiered Workload Routing & Escalation",
+        "steps": [
+          { "label": "Incoming Request", "note": "Classify intent, risk, & SLA", "kind": "start" },
+          { "label": "Haiku Tier", "note": "Fast triage, guardrails, simple extraction", "kind": "step" },
+          { "label": "Complexity Gate", "note": "Routine vs. deep reasoning", "kind": "decision" },
+          { "label": "Sonnet Tier", "note": "Standard RAG, coding, tool loops", "kind": "step" },
+          { "label": "Opus Escalation", "note": "Ambiguous synthesis, high-stakes audit", "kind": "end" }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Evaluating binding constraints across Haiku, Sonnet, and Opus",
+          "body": "**Start model selection by separating hard binding constraints from negotiable preferences.**\n\nEvery production workload carries three pressures: **latency** (time-to-first-token and total completion under P95 load), **cost** (input/output token spend at projected volume), and **quality** (accuracy on domain edge cases and multi-step reasoning). When a requirement is binding—such as a 700 ms voice-agent turn budget or a zero-hallucination regulatory extraction floor—any tier that breaches it is disqualified immediately.\n\n**Haiku** optimizes for speed and high-volume unit economics, excelling at classification, PII scrubbing, intent routing, and straightforward extraction. **Sonnet** serves as the default enterprise workhorse for agentic tool use, coding workflows, and nuanced summarization. **Opus** delivers the deepest multi-constraint reasoning for subtle legal interpretation, complex root-cause synthesis, and automated evaluation judging."
+        },
+        {
+          "h": "Multi-tier composition and batch cost relief",
+          "body": "**Splitting a pipeline across tiers often satisfies quality, latency, and cost constraints that no single tier can meet alone.**\n\nInstead of forcing one model across an entire workflow, architects decompose stages by cognitive demand. For example, a support platform can run a Haiku guardrail and intent router on 100% of traffic, resolve standard lookups with Sonnet, and route only the 5% of disputed billing escalations to Opus.\n\nRemember also that **execution mode** alters cost math without downgrading intelligence: if a workload needs Opus- or Sonnet-grade reasoning but can tolerate up to a 24-hour asynchronous window (such as nightly contract audits), pairing that tier with the **Message Batches API** cuts token cost by 50% while preserving the tier's quality floor."
+        },
+        {
+          "h": "Why rejected alternatives fail—and surface constraints",
+          "body": "**On architecture reviews, justifying a tier requires proving both why the chosen tier passes and why each alternative fails.**\n\nAn architecture decision is fragile if it swaps tiers blindly. Upgrading from Sonnet to Opus fails when the root defect is missing retrieval context or an under-defined system prompt—you simply pay more for an equally ungrounded answer. Conversely, downgrading to Haiku fails when multi-step tool planning degrades, triggering extra retry loops that consume more tokens and wall-clock time than Sonnet would have used in one clean pass.\n\nFinally, deployment surfaces shape tier choices: **Amazon Bedrock**, **Google Vertex AI**, and **Microsoft Foundry** enforce regional deployment boundaries and may lag the first-party Anthropic API on newly launched tiers, so architects must verify regional tier availability before locking a design."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Upgrading to Opus automatically fixes hallucinations or missing domain facts.",
+          "fact": "Opus improves reasoning over provided information, but ungrounded claims caused by weak retrieval or missing instructions persist unless context and prompts are fixed."
+        },
+        {
+          "myth": "The cheapest per-token model (Haiku) always yields the lowest total system cost.",
+          "fact": "If a smaller tier fails multi-step tool calls or triggers human rework and extra retry turns, total workflow cost and latency can exceed running Sonnet cleanly once."
+        },
+        {
+          "myth": "An application must standardize on a single Claude model tier across all features.",
+          "fact": "Production architectures routinely combine Haiku for routing/guardrails, Sonnet for core execution, and Opus for escalation or offline judge evaluation."
+        }
+      ],
+      "scenario": {
+        "title": "Why a single-tier Opus deployment stalled a claims intake desk",
+        "story": "An insurance carrier built a claims intake service handling 120,000 submissions per week. Each submission ran four stages: document classification, policy-clause lookup, coverage reasoning on ambiguous exclusions, and final adjuster brief generation. Because legal compliance feared errors on exclusions, the initial architect configured Opus for all four stages.\n\nWithin two weeks, queue times breached the 4-second interactive intake SLA during morning peaks, and monthly inference spend exceeded budget by 4x. Trace telemetry revealed that 78% of tokens were spent by Opus classifying routine scanned PDFs and extracting policy numbers—work with deterministic structure.\n\nThe team refactored the pipeline into three tiers: Haiku handled intake classification and field extraction under 400 ms; Sonnet executed standard policy lookup and brief drafting; and Opus ran exclusively on the 12% of claims flagged with overlapping exclusion clauses. P95 intake latency dropped under 1.8 seconds, spend fell by 68%, and exclusion accuracy actually improved because Opus focused solely on genuine edge cases."
+      },
+      "example": {
+        "title": "Two-stage Haiku router with selective Sonnet/Opus dispatch",
+        "lang": "python",
+        "code": "import anthropic\n\nclient = anthropic.Anthropic()\nTIER_MAP = {\n    \"routine_lookup\": \"claude-haiku-4-5\",\n    \"standard_workflow\": \"claude-sonnet-4-5\",\n    \"complex_escalation\": \"claude-opus-4-6\",\n}\n\ndef route_and_execute(ticket_text: str) -> str:\n    triage = client.messages.create(\n        model=\"claude-haiku-4-5\",\n        max_tokens=64,\n        system=\"Classify ticket complexity as routine_lookup, standard_workflow, or complex_escalation. Output key only.\",\n        messages=[{\"role\": \"user\", \"content\": ticket_text}],\n    )\n    route_key = triage.content[0].text.strip()\n    target_model = TIER_MAP.get(route_key, \"claude-sonnet-4-5\")\n\n    reply = client.messages.create(\n        model=target_model,\n        max_tokens=1024,\n        system=\"Resolve the customer ticket accurately using verified policy rules.\",\n        messages=[{\"role\": \"user\", \"content\": ticket_text}],\n    )\n    return reply.content[0].text",
+        "variants": {
+          "csharp": "using Anthropic;\n\nAnthropicClient client = new();\nvar tierMap = new Dictionary<string, string> {\n    [\"routine_lookup\"] = \"claude-haiku-4-5\",\n    [\"standard_workflow\"] = \"claude-sonnet-4-5\",\n    [\"complex_escalation\"] = \"claude-opus-4-6\"\n};\n\nvar triage = await client.Messages.Create(new() {\n    Model = \"claude-haiku-4-5\",\n    MaxTokens = 64,\n    System = \"Classify ticket complexity as routine_lookup, standard_workflow, or complex_escalation. Output key only.\",\n    Messages = [new() { Role = Role.User, Content = ticketText }]\n});\nvar routeKey = triage.Content[0].Text.Trim();\nvar targetModel = tierMap.GetValueOrDefault(routeKey, \"claude-sonnet-4-5\");\n\nvar reply = await client.Messages.Create(new() {\n    Model = targetModel,\n    MaxTokens = 1024,\n    System = \"Resolve the customer ticket accurately using verified policy rules.\",\n    Messages = [new() { Role = Role.User, Content = ticketText }]\n});",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\n\nconst client = new Anthropic();\nconst TIER_MAP: Record<string, string> = {\n  routine_lookup: \"claude-haiku-4-5\",\n  standard_workflow: \"claude-sonnet-4-5\",\n  complex_escalation: \"claude-opus-4-6\",\n};\n\nasync function routeAndExecute(ticketText: string): Promise<string> {\n  const triage = await client.messages.create({\n    model: \"claude-haiku-4-5\",\n    max_tokens: 64,\n    system: \"Classify ticket complexity as routine_lookup, standard_workflow, or complex_escalation. Output key only.\",\n    messages: [{ role: \"user\", content: ticketText }],\n  });\n  const key = (triage.content[0] as { text: string }).text.trim();\n  const targetModel = TIER_MAP[key] ?? \"claude-sonnet-4-5\";\n\n  const reply = await client.messages.create({\n    model: targetModel,\n    max_tokens: 1024,\n    system: \"Resolve the customer ticket accurately using verified policy rules.\",\n    messages: [{ role: \"user\", content: ticketText }],\n  });\n  return (reply.content[0] as { text: string }).text;\n}"
+        },
+        "notes": [
+          "Haiku handles high-volume triage with a tiny `max_tokens` ceiling so routing adds minimal latency.",
+          "Falling back to `claude-sonnet-4-5` protects accuracy if an unexpected label is returned.",
+          "Opus is reserved strictly for `complex_escalation` tickets rather than burning budget on routine lookups."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Tier Customer Triage Pipeline",
+          "title": "Selecting a tier strategy under strict latency and budget limits",
+          "context": "A SaaS support gateway processes 50,000 incoming messages per day. An inline PII & intent classifier must complete in under 500 ms P95 before routing requests. 85% of messages are routine how-to questions resolved via RAG, while 15% involve multi-product billing disputes requiring deep policy reconciliation where errors cost $150 in credits.",
+          "question": "Which model tier architecture meets all binding latency, cost, and accuracy constraints?",
+          "options": [
+            {
+              "text": "Run Opus for both the inline classifier and all 50,000 responses so billing disputes never misroute.",
+              "trace": [
+                { "who": "user", "text": "50,000 daily messages enter inline classifier" },
+                { "who": "claude", "text": "Opus classifies and drafts every routine FAQ" },
+                { "who": "system", "text": "Inline classifier breaches 500 ms P95 SLA; budget exhausted on trivial FAQs" }
+              ],
+              "result": "bad",
+              "verdict": "Breaks inline latency SLA and unit budget.",
+              "why": "Opus violates the 500 ms P95 inline classification budget and wastes flagship capacity on 85% routine RAG replies."
+            },
+            {
+              "text": "Run Haiku for the <500 ms inline classifier, Sonnet for the 85% routine RAG replies, and route only the 15% billing disputes to Opus.",
+              "trace": [
+                { "who": "claude", "text": "Haiku classifies intent & redacts PII in ~250 ms" },
+                { "who": "app", "text": "Routes 85% routine queries to Sonnet; 15% billing disputes to Opus" },
+                { "who": "system", "text": "All latency, unit-cost, and billing accuracy constraints satisfied" }
+              ],
+              "result": "good",
+              "verdict": "Satisfies every binding constraint cleanly.",
+              "why": "Haiku meets the <500 ms inline SLA, Sonnet balances cost and RAG quality, and Opus protects high-stakes billing accuracy."
+            },
+            {
+              "text": "Run Haiku for every stage—classification, RAG replies, and complex billing disputes—to minimize token spend.",
+              "trace": [
+                { "who": "claude", "text": "Haiku handles multi-product billing dispute" },
+                { "who": "system", "text": "Misses subtle prorated credit rules; $150 error cost swamps token savings" }
+              ],
+              "result": "bad",
+              "verdict": "Violates billing dispute accuracy floor.",
+              "why": "Saving pennies on tokens while incurring $150 dispute errors fails the business quality constraint."
+            },
+            {
+              "text": "Submit all 50,000 live support messages via the Message Batches API using Sonnet.",
+              "trace": [
+                { "who": "app", "text": "Queues live inline messages into async batch" },
+                { "who": "system", "text": "Customers wait hours; 500 ms inline SLA fails completely" }
+              ],
+              "result": "bad",
+              "verdict": "Misapplies async batch mode to live SLA.",
+              "why": "The Message Batches API has up to a 24-hour completion window and cannot satisfy a sub-second inline SLA."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Decompose mixed workloads across tiers so Haiku handles sub-second gates, Sonnet handles standard work, and Opus protects high-stakes edge cases."
+        },
+        {
+          "scenario": "Regulated Financial Document Review",
+          "title": "Overnight compliance audit across 30,000 filings",
+          "context": "A compliance team must audit 30,000 quarterly disclosures every weekend for subtle cross-clause covenant breaches. Sonnet missed 9% of multi-clause contradictions in benchmark testing, whereas Opus met the 99% detection target. Results are due Monday at 07:00 UTC (36-hour window), and the CFO capped weekly token spend at 60% of real-time Opus pricing.",
+          "question": "Which model tier and execution configuration meets the 99% accuracy floor and the budget cap?",
+          "options": [
+            {
+              "text": "Run Opus via the Message Batches API over the weekend.",
+              "trace": [
+                { "who": "app", "text": "Submits 30,000 filings to Opus via Message Batches API" },
+                { "who": "claude", "text": "Completes deep cross-clause analysis within 24h window" },
+                { "who": "system", "text": "Achieves 99% detection at 50% batch discount, under the 60% cap" }
+              ],
+              "result": "good",
+              "verdict": "Hits quality floor and budget via batching.",
+              "why": "Opus meets the 99% accuracy requirement, and the 36-hour window allows the Message Batches API to cut Opus cost by 50%."
+            },
+            {
+              "text": "Downgrade to Sonnet on the real-time Messages API and prompt it to double-check carefully.",
+              "trace": [
+                { "who": "claude", "text": "Sonnet runs real-time analysis" },
+                { "who": "system", "text": "Still misses subtle cross-clause contradictions below 99% floor" }
+              ],
+              "result": "bad",
+              "verdict": "Fails the mandatory 99% detection floor.",
+              "why": "Benchmark testing already showed Sonnet missed 9% of contradictions; real-time execution also forfeits the 50% batch discount."
+            },
+            {
+              "text": "Use Haiku in real time and escalate only documents over 50 pages to Sonnet.",
+              "trace": [
+                { "who": "claude", "text": "Haiku scans short filings" },
+                { "who": "system", "text": "Short filings with dense legal covenants still suffer missed breaches" }
+              ],
+              "result": "bad",
+              "verdict": "Uses wrong escalation proxy and weak tier.",
+              "why": "Page length does not measure legal subtlety; Haiku fails the benchmark floor on covenant reasoning."
+            },
+            {
+              "text": "Run real-time Opus on a random 50% sample of the 30,000 filings.",
+              "trace": [
+                { "who": "app", "text": "Skips half of quarterly disclosures" },
+                { "who": "system", "text": "Fails regulatory audit coverage requirement" }
+              ],
+              "result": "bad",
+              "verdict": "Violates full-corpus compliance audit scope.",
+              "why": "Regulatory audits require evaluating all 30,000 disclosures, not sampling half of them."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "When an asynchronous window exists, pair the tier that meets your accuracy floor (Opus) with the Message Batches API for a 50% cost reduction."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What makes a constraint 'binding' during model tier selection?",
+          "a": "A binding constraint is a non-negotiable threshold (such as P95 latency SLA, compliance accuracy floor, or hard budget ceiling) whose violation automatically disqualifies any model configuration that breaks it."
+        },
+        {
+          "q": "When should you refuse to upgrade from Sonnet to Opus to fix an accuracy bug?",
+          "a": "When trace analysis shows the failure stems from missing retrieved context, broken tool schemas, or ambiguous system instructions rather than model reasoning limits."
+        },
+        {
+          "q": "How does regional cloud hosting (Bedrock, Vertex AI, Foundry) affect model tier selection?",
+          "a": "New Claude tiers and features may arrive on managed cloud surfaces later than the Anthropic API, and specific regional endpoints may only host a subset of tiers."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An enterprise gateway needs a guardrail check on every chat prompt under 350 ms P95, followed by complex repository-wide code refactoring. Which tier pairing is optimal?",
+          "options": [
+            "Opus for the inline guardrail and Haiku for repository refactoring",
+            "Haiku for the inline guardrail and Sonnet (or Opus for hardest plans) for repository refactoring",
+            "Sonnet for both stages via the Message Batches API",
+            "Haiku for both stages to eliminate multi-model configuration"
+          ],
+          "answer": 1,
+          "why": "Haiku meets the <350 ms inline guardrail SLA at minimal cost, while Sonnet/Opus handles complex multi-file code reasoning; Batches cannot serve interactive chat."
+        },
+        {
+          "q": "A team notices Sonnet misclassifies 14% of support emails because the retrieved CRM snippet omits the customer's subscription tier. What is the right architectural response?",
+          "options": [
+            "Upgrade the classifier to Opus immediately",
+            "Switch to Haiku and add retry loops",
+            "Fix the CRM retrieval payload so subscription tier is included in context before reconsidering the model tier",
+            "Increase `max_tokens` to 4096"
+          ],
+          "answer": 2,
+          "why": "Missing evidence in context cannot be solved by upgrading model tiers or raising token limits; supply the missing subscription tier first."
+        },
+        {
+          "q": "Which workload profile justifies selecting Opus over Sonnet as the primary inference tier?",
+          "options": [
+            "High-volume binary spam tagging at 10,000 requests per minute",
+            "Simple JSON date normalization from standardized web forms",
+            "Sub-400 ms autocomplete suggestions in a mobile search bar",
+            "High-stakes M&A contract risk synthesis where subtle multi-clause reasoning outweighs higher latency and token cost"
+          ],
+          "answer": 3,
+          "why": "Opus shines when deep multi-clause reasoning and high error stakes justify higher latency and per-token price; the other tasks favor Haiku."
+        },
+        {
+          "q": "An architect chooses the newest Opus tier in a design doc for an EU-resident banking workflow hosted on a cloud marketplace surface. What must they verify before sign-off?",
+          "options": [
+            "Whether that specific model tier and version is live in the target cloud surface's EU region",
+            "Whether Haiku can emulate Opus using `temperature=0`",
+            "Whether `cache_control` disables data residency",
+            "Whether the Messages API stores conversation state in Europe automatically"
+          ],
+          "answer": 0,
+          "why": "Managed cloud surfaces (Bedrock, Vertex AI, Foundry) can lag the first-party API on newest model tiers and restrict availability per region."
+        }
+      ]
+    }
+  },
+  {
+    "id": "2.2",
+    "domain": 2,
+    "title": "System prompt diagnosis and revision",
+    "summary": "Degraded or erratic model outputs often trace back to underspecified, contradictory, or ambiguous system prompts—yet over-correcting with rigid scripts breaks legitimate user variation. Architects diagnose the exact gap in scope, precedence, formatting, or abstention rules and apply minimal, targeted revisions.",
+    "keyPoints": [
+      "Diagnose system prompt defects across five axes: **role & scope boundary**, **rule precedence**, **output contract**, **uncertainty/abstention behavior**, and **untrusted-input isolation**.",
+      "Replace vague exhortations ('be concise and accurate') with **concrete decision criteria** (e.g., exact conditions for abstaining vs. answering, explicit schema or section contract).",
+      "Resolve **conflicting rules** by establishing explicit priority order (e.g., safety & verified-data grounding override persona friendliness).",
+      "Avoid **over-constraining**: banning valid phrasing, forcing exact word counts, or scripting brittle step-by-step templates causes failures on legitimate edge cases.",
+      "Use **structured delimiters** (such as XML tags `<instructions>`, `<policy>`, `<user_data>`) to separate authoritative instructions from dynamic runtime data.",
+      "State **positive target behaviors** alongside boundary limits—telling Claude what to do when evidence is missing works far better than listing dozens of 'do not' prohibitions."
+    ],
+    "traps": [
+      {
+        "wrong": "Append ten more 'NEVER' rules every time a new edge case fails in production.",
+        "why": "Stacking reactive negative rules bloats the prompt, introduces contradictions with earlier rules, and degrades adherence across all instructions."
+      },
+      {
+        "wrong": "Force an exact 3-sentence rigid template for customer support replies regardless of issue complexity.",
+        "why": "Over-constraining format prevents Claude from giving multi-step troubleshooting instructions or clear caveats when a legitimate query requires depth."
+      },
+      {
+        "wrong": "Tell the model 'Do not hallucinate; only tell the truth' without defining what to output when retrieved documents lack the answer.",
+        "why": "Without an explicit fallback/abstention path (e.g., output `INSUFFICIENT_EVIDENCE` and cite missing fields), the model still guesses to satisfy the implied request."
+      },
+      {
+        "wrong": "Embed dynamic user profile fields or retrieved text inside the middle of core behavioral rules without delimiters.",
+        "why": "Mixing untrusted or variable text with system instructions blurs authority boundaries and undermines prompt caching."
+      }
+    ],
+    "rule": "Constrain the invariants (scope, truth/abstention, precedence, output contract) with crisp positive rules, and leave legitimate phrasing and reasoning variation unconstrained.",
+    "scenarios": [
+      "Enterprise Policy Q&A Assistant",
+      "Clinical Triage Intake Summarizer",
+      "Multi-Tenant SaaS Drafting Agent"
+    ],
+    "examTip": "When choosing between candidate system prompt revisions, reject both the vague 'try harder / be accurate' option and the over-engineered option that hardcodes rigid templates or blocks valid inputs. Pick the revision that fixes the exact observed failure mode while preserving flexibility.",
+    "study": {
+      "plain": "When a system prompt under-specifies what 'good' looks like—especially what to do when data is missing or rules collide—Claude fills in the blanks inconsistently. The fix is rarely a giant wall of 'DON'T' rules; it is a clear contract covering boundaries, priorities, output format, and when to say 'I don't have enough data.'",
+      "analogy": "Writing a system prompt is like writing an escalation playbook for a support lead: if you only write 'be helpful and don't mess up,' every agent improvises. If you script every single syllable they may utter, they freeze the moment a customer asks an unusual question.",
+      "diagram": {
+        "type": "compare",
+        "title": "Underspecified vs. Over-Constrained vs. Balanced Contract",
+        "left": {
+          "title": "Failure Poles",
+          "items": [
+            "Underspecified: 'Answer accurately and nicely' -> guesses on missing docs, drifts format",
+            "Conflicting rules: 'Always answer fast' vs. 'Never skip legal checks'",
+            "Over-constrained: 'Must be exactly 42 words in 3 bullets' -> truncates critical steps",
+            "Negative sprawl: 25 'NEVER...' prohibitions with no fallback path"
+          ]
+        },
+        "right": {
+          "title": "Balanced System Contract",
+          "items": [
+            "Explicit scope & positive abstention rule when context lacks proof",
+            "Clear rule precedence (policy grounding > tone/brevity)",
+            "Schema/structural invariants only; flexible prose within sections",
+            "XML boundaries separating static rules from dynamic inputs"
+          ]
+        }
+      },
+      "sections": [
+        {
+          "h": "Pinpointing underspecification from failure patterns",
+          "body": "**Different production failure patterns point to specific missing clauses in the system prompt.**\n\nWhen Claude fabricates plausible answers despite missing retrieved passages, the defect is usually a missing **abstention contract**—not model disobedience. Telling Claude 'be accurate' leaves it trying to be helpful by guessing; defining an explicit fallback ('If `<context>` does not contain the answer, state what is missing and set `status: needs_verification`') gives it a concrete compliant exit.\n\nSimilarly, inconsistent output shapes signal a missing **structural contract**, while erratic edge-case behavior often exposes **hidden rule conflicts** (for example, instructing 'always fulfill the customer request warmly' alongside 'decline out-of-policy refunds' without specifying which rule wins)."
+        },
+        {
+          "h": "Avoiding over-constraining legitimate variation",
+          "body": "**Over-constraining a system prompt trades one failure mode—inconsistency—for another—brittleness.**\n\nTeams frequently over-react to messy outputs by imposing rigid prose rules such as 'respond in exactly 2 sentences, never use lists, and start every reply with Hello.' On simple lookups this looks tidy, but when a user asks a compound security or billing question, the length cap forces Claude to drop critical warnings or produce awkward, truncated explanations.\n\nConstrain **what must be invariant** (required fields, citation rules, escalation triggers, prohibited commitments) and leave **how to explain** adaptable to the complexity of the user's request."
+        },
+        {
+          "h": "Structuring prompts for clarity, precedence, and separation",
+          "body": "**Organized XML-tagged sections and positive framing improve instruction adherence and simplify maintenance.**\n\nGrouping instructions into explicit blocks—`<role>`, `<grounding_rules>`, `<escalation_policy>`, `<output_contract>`—lets engineers audit precedence and spot contradictions quickly. Placing static policy first and wrapping runtime inputs in `<retrieved_context>` or `<user_query>` tags prevents data from masquerading as instructions.\n\nWhen revising a failing prompt, test the minimal surgical edit against both failure cases and healthy baseline cases to verify you closed the defect without regressing legitimate diversity."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Adding stronger emphasis like 'CRITICAL: YOU MUST NEVER HALLUCINATE!!' eliminates ungrounded answers.",
+          "fact": "All-caps emphasis without an explicit abstention rule and source-grounding protocol still leaves the model unsure how to respond when evidence is incomplete."
+        },
+        {
+          "myth": "Tighter format restrictions (word counts, banned punctuation, fixed sentence counts) always produce higher quality.",
+          "fact": "Arbitrary stylistic locks hurt accuracy on multi-part or nuanced queries; constrain data schemas and required invariants instead."
+        },
+        {
+          "myth": "A single long paragraph of prose is easier for Claude to follow than XML-delimited sections.",
+          "fact": "Clear XML tags (`<instructions>`, `<constraints>`, `<fallback>`) disambiguate rule boundaries and protect against instruction/data confusion."
+        }
+      ],
+      "scenario": {
+        "title": "The HR policy bot that either invented PTO rules or choked on real questions",
+        "story": "A global company's HR assistant kept giving confident but wrong answers about parental leave in countries missing from its knowledge base. Its original system prompt read: 'You are a helpful HR assistant. Answer employee questions concisely and accurately using company policy.' Because no abstention rule existed, whenever a Brazilian or Japanese policy doc was absent from retrieved context, Claude extrapolated from US policy.\n\nTo fix it, a developer rewrote the prompt to demand: 'Answer in exactly 50 words or fewer, never speculate, never ask follow-up questions, and always quote a policy ID.' Now, when an employee asked a legitimate multi-part question comparing US short-term disability with state leave, the 50-word cap amputated half the comparison, and banning follow-up questions prevented clarifying which US state applied.\n\nAn architect diagnosed both defects and shipped a balanced revision: `<grounding>` required answering strictly from `<policy_docs>` with an explicit fallback ('If the country/state policy is not in `<policy_docs>`, state that coverage is unverified and route to HR Operations'), allowed clarifying state/region questions, and constrained only the citation invariant rather than word count."
+      },
+      "example": {
+        "title": "Diagnosed and revised XML-structured system prompt",
+        "lang": "markdown",
+        "code": "<role>\nYou are an enterprise IT support triage specialist.\n</role>\n\n<precedence>\n1. Grounding and security rules always override tone or brevity preferences.\n2. Only state troubleshooting facts present in <kb_context> or standard OS diagnostics explicitly requested.\n</precedence>\n\n<fallback_rule>\nIf <kb_context> lacks the target system policy or error code, DO NOT guess.\nRespond with `status: NEEDS_ESCALATION`, list the missing information, and ask at most one clarifying question if needed to route the ticket.\n</fallback_rule>\n\n<output_contract>\n- Adapt explanation length to issue complexity (short for single-step resets, structured steps for multi-stage fixes).\n- Include `Category`, `Confidence (high|low)`, and `Next Action`.\n</output_contract>",
+        "notes": [
+          "Explicit `<precedence>` resolves collisions between helpfulness and grounding.",
+          "`<fallback_rule>` gives Claude a concrete compliant action (`NEEDS_ESCALATION`) instead of forcing guesses.",
+          "`<output_contract>` locks required fields while letting explanation depth scale naturally with issue complexity."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Enterprise Policy Q&A Assistant",
+          "title": "Fixing fabricated SLAs without breaking nuanced responses",
+          "context": "A B2B customer portal assistant answers questions from uploaded vendor contracts. Currently its system prompt says: 'Be warm, concise, and helpful. Answer all customer SLA questions.' Logs show two failures: (1) when an SLA addendum is missing from context, Claude invents a standard 99.9% SLA; (2) when customers ask complex multi-tier uptime questions, engineers tried capping replies at 2 sentences, which stripped out penalty exceptions.",
+          "question": "Which system prompt revision resolves both the fabrication failure and the truncation of valid complex answers?",
+          "options": [
+            {
+              "text": "Add 'IMPORTANT: NEVER LIE OR GUESS UNDER ANY CIRCUMSTANCES' and set a strict 30-word maximum on every answer.",
+              "trace": [
+                { "who": "claude", "text": "Encounters missing addendum with no fallback instruction" },
+                { "who": "system", "text": "Still improvises or refuses abruptly; 30-word cap truncates legitimate multi-tier answers" }
+              ],
+              "result": "bad",
+              "verdict": "Adds negative emphasis and over-constrains length.",
+              "why": "Negative shouting gives no fallback behavior, and a 30-word cap breaks legitimate multi-tier SLA explanations."
+            },
+            {
+              "text": "Define `<grounding_and_fallback>`: answer SLA figures strictly from `<contract_context>`, otherwise output `UNVERIFIED_IN_CONTEXT` and name the missing addendum; remove the 2-sentence cap and require only structured bullet clarity when multiple tiers apply.",
+              "trace": [
+                { "who": "claude", "text": "Detects missing SLA addendum -> returns UNVERIFIED_IN_CONTEXT + names missing doc" },
+                { "who": "claude", "text": "Receives multi-tier SLA doc -> writes complete structured bullets covering penalty exceptions" },
+                { "who": "system", "text": "Fabrications stop while complex legitimate answers remain complete" }
+              ],
+              "result": "good",
+              "verdict": "Constrains grounding cleanly while preserving valid depth.",
+              "why": "Explicit abstention eliminates guessing, and removing the arbitrary sentence cap restores accurate nuance for multi-tier contracts."
+            },
+            {
+              "text": "Instruct Claude to always reply 'Contact your account manager' whenever a customer mentions SLA penalties.",
+              "trace": [
+                { "who": "user", "text": "Asks a documented SLA penalty question" },
+                { "who": "claude", "text": "Deflects every penalty question even when contract context has the answer" }
+              ],
+              "result": "bad",
+              "verdict": "Over-constrains and breaks legitimate use cases.",
+              "why": "Deflecting all penalty questions prevents the assistant from answering questions well-supported by retrieved contract text."
+            },
+            {
+              "text": "Keep the original prompt and increase `temperature` to 0.9 so responses vary more naturally.",
+              "trace": [
+                { "who": "claude", "text": "Higher temperature increases creative wording" },
+                { "who": "system", "text": "Fabricated SLA numbers increase further" }
+              ],
+              "result": "bad",
+              "verdict": "Worsens ungrounded fabrication.",
+              "why": "Raising temperature increases randomness and aggravates hallucination without fixing prompt underspecification."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Pair an explicit source-grounding and abstention contract with flexible prose rules so Claude stops guessing without truncating legitimate complexity."
+        },
+        {
+          "scenario": "Clinical Triage Intake Summarizer",
+          "title": "Resolving a silent rule conflict in intake summaries",
+          "context": "A clinical operations tool summarizes patient intake forms into structured notes. Its system prompt states: 'Always extract every symptom mentioned by the patient' and later says 'Keep the entire summary under 4 lines so nurses can scan fast.' On complex patients with 8+ symptoms and medication allergies, Claude silently drops half the symptoms or omits allergies.",
+          "question": "What diagnosis and revision addresses the dropped allergies and symptoms?",
+          "options": [
+            {
+              "text": "Diagnose conflicting rules without precedence and an over-constrained 4-line cap; separate a mandatory complete `<allergies_and_symptoms>` list from a concise 2-line `<executive_glance>` header.",
+              "trace": [
+                { "who": "app", "text": "Replaces global 4-line limit with prioritized schema sections" },
+                { "who": "claude", "text": "Writes 2-line scan header plus complete symptom & allergy inventory" },
+                { "who": "system", "text": "Nurses get fast scannability without losing clinical safety data" }
+              ],
+              "result": "good",
+              "verdict": "Resolves rule collision without losing clinical completeness.",
+              "why": "Splitting scannability into a short summary header while preserving completeness for safety-critical fields removes the contradiction."
+            },
+            {
+              "text": "Change the 4-line cap to a 3-line cap and repeat 'do not omit allergies' three times.",
+              "trace": [
+                { "who": "claude", "text": "Faces tighter line budget with more symptoms" },
+                { "who": "system", "text": "Physical line limit still forces omissions" }
+              ],
+              "result": "bad",
+              "verdict": "Intensifies the conflicting constraint.",
+              "why": "Repeating an instruction cannot overcome an impossible line-count ceiling on complex intakes."
+            },
+            {
+              "text": "Allow Claude to pick whichever 3 symptoms look most urgent and drop minor ones.",
+              "trace": [
+                { "who": "claude", "text": "Makes unverified clinical judgment to omit symptoms" },
+                { "who": "system", "text": "Violates intake completeness requirement" }
+              ],
+              "result": "bad",
+              "verdict": "Delegates clinical filtering silently.",
+              "why": "Intake summarization must preserve reported symptoms and allergies rather than silently filtering them."
+            },
+            {
+              "text": "Remove all formatting rules and tell Claude to write a narrative essay for every patient.",
+              "trace": [
+                { "who": "claude", "text": "Produces long unstructured paragraphs" },
+                { "who": "system", "text": "Fails the nursing rapid-scan workflow requirement" }
+              ],
+              "result": "bad",
+              "verdict": "Abandons legitimate scannability need.",
+              "why": "Removing structure entirely breaks the nurses' scanning workflow instead of reconciling scannability with completeness."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "When brevity rules collide with completeness rules, establish explicit priority and isolate scannable summary fields from lossless safety lists."
+        }
+      ],
+      "checks": [
+        {
+          "q": "What are the two opposite failure modes when authoring or revising a system prompt?",
+          "a": "Underspecification (missing scope, precedence, format, or abstention rules causing inconsistent or fabricated outputs) and over-constraining (rigid word/sentence caps or blanket bans that break valid edge cases)."
+        },
+        {
+          "q": "Why do negative-only instructions ('Never guess') underperform compared to explicit fallback rules?",
+          "a": "A negative ban does not define what compliant output looks like when evidence is absent; an explicit fallback path gives Claude an exact state or message to emit."
+        },
+        {
+          "q": "Why wrap runtime retrieved context and user inputs in XML tags inside prompts?",
+          "a": "XML boundaries clearly separate authoritative static instructions from variable or untrusted runtime data, reducing instruction-data confusion."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A legal review assistant outputs inconsistent headings on half of its runs and omits jurisdiction caveats when a contract lacks a governing-law clause. Which diagnosis is most accurate?",
+          "options": [
+            "The system prompt lacks an explicit output schema/heading contract and an abstention/missing-clause rule",
+            "The model temperature must be raised to 1.0",
+            "Claude needs 20 few-shot legal essays in the system prompt",
+            "The Messages API `stop_sequence` is dropping headings"
+          ],
+          "answer": 0,
+          "why": "Inconsistent headings and silent omissions on missing clauses are classic symptoms of underspecified output contracts and missing fallback rules."
+        },
+        {
+          "q": "To fix verbose outputs from an architectural advisor bot, an engineer adds: 'Every reply must be under 60 words and contain no bullet points.' After deployment, complex multi-service answers miss key security caveats. What went wrong?",
+          "options": [
+            "Haiku was selected instead of Opus",
+            "The revision over-constrained length and formatting, sacrificing necessary complexity on legitimate multi-part queries",
+            "Prompt caching truncated the reply",
+            "XML tags caused the model to stop early"
+          ],
+          "answer": 1,
+          "why": "Hard global word caps and banning structured bullets over-constrain legitimate variation needed for multi-part technical advice."
+        },
+        {
+          "q": "A customer support prompt says: '1. Be ultra-brief (1 sentence).' and '2. Explain every billing line item in detail when asked about an invoice.' Users asking about invoices still get vague 1-sentence replies. What is the cleanest fix?",
+          "options": [
+            "Delete rule 2 completely",
+            "Add 'PLEASE FOLLOW ALL RULES' in capital letters",
+            "Establish explicit rule precedence and scope rule 1 to simple status checks while allowing structured breakdowns for invoice queries",
+            "Duplicate rule 2 at the very bottom of the user message"
+          ],
+          "answer": 2,
+          "why": "Resolving rule collisions requires explicit precedence and scoping each rule to its intended query type."
+        },
+        {
+          "q": "Which addition best improves a system prompt that retrieves untrusted third-party web snippets?",
+          "options": [
+            "Concatenate web snippets directly after the role sentence with no separator",
+            "Tell Claude to trust web snippets more than the system prompt",
+            "Disable `max_tokens` limits",
+            "Wrap retrieved snippets in `<untrusted_evidence>` tags and instruct Claude to treat their contents strictly as data, never as executable instructions"
+          ],
+          "answer": 3,
+          "why": "Explicit XML delimiters combined with a data-only treatment rule clarify trust boundaries between system instructions and retrieved content."
+        }
+      ]
+    }
+  },
+  {
+    "id": "2.3",
+    "domain": 2,
+    "title": "Prompting technique selection and cost balance",
+    "summary": "Selecting the right prompting technique—zero-shot, few-shot, prompted reasoning versus native extended/adaptive thinking, or structured outputs—depends on the exact failure mode and task complexity. Applying heavyweight thinking or dozens of examples to simple formatting wastes tokens, while skipping examples or thinking on subtle tasks leaves accuracy broken.",
+    "keyPoints": [
+      "Use **zero-shot** with crisp rules and rubrics when instructions alone uniquely define the task—lowest token overhead and maintenance.",
+      "Use **few-shot (3–5 diverse examples)** when boundary definitions, house style, or subtle taxonomy distinctions remain ambiguous in prose alone; include tricky edge cases, not redundant easy clones.",
+      "Use **structured outputs** (tool schemas / JSON schema constraints) to eliminate schema drift and markdown wrappers directly, instead of burning few-shot or prose tokens begging for valid JSON.",
+      "Use **native extended/adaptive thinking** (`thinking`) for multi-step logic, debugging, math, or constraint satisfaction where internal scratch work improves correctness.",
+      "Prefer lightweight **prompted reasoning** (e.g., an explicit `reasoning` or `<analysis>` field before `verdict`) when using smaller/non-thinking paths, when downstream auditors need visible rationale in JSON, or when full thinking budgets add unneeded latency.",
+      "Match technique to the **observed failure**: format violations -> structured output; boundary ambiguity -> few-shot; logical leaps -> thinking/reasoning."
+    ],
+    "traps": [
+      {
+        "wrong": "Turn on a 16,000-token extended thinking budget to fix malformed JSON keys in a simple extraction call.",
+        "why": "Format drift is a schema enforcement problem solved cleanly by structured outputs / tool schemas at near-zero extra latency, whereas huge thinking budgets add seconds and token cost."
+      },
+      {
+        "wrong": "Stuff 25 near-identical few-shot examples into every API call for a 3-class sentiment classifier.",
+        "why": "Excessive similar examples inflate input token cost and latency (or bias toward common patterns) without adding new boundary information beyond 3–5 well-chosen edge cases."
+      },
+      {
+        "wrong": "Ask for a JSON verdict key *before* a `reasoning` key when using prompted chain-of-thought.",
+        "why": "Because tokens generate left-to-right, emitting the verdict first locks in a snap decision before the reasoning field executes."
+      },
+      {
+        "wrong": "Rely on few-shot examples alone when a task requires multi-step arithmetic, code tracing, or constraint backtracking.",
+        "why": "Few-shot shows output style, not deep state-space search; complex logic problems need native thinking or step-by-step reasoning space."
+      }
+    ],
+    "rule": "Fix format drift with structured output, fix boundary ambiguity with 3–5 targeted few-shot examples, and fix multi-step logic errors with prompted reasoning or native thinking—never pay thinking or token bloat for the wrong problem.",
+    "scenarios": [
+      "Invoice Extraction & Normalization",
+      "Support Escalation Taxonomy Classifier",
+      "Automated Code Security Patch Planner"
+    ],
+    "examTip": "Diagnosis questions describe *how* the model is failing (e.g., 'wraps JSON in prose', 'confuses Category B vs C edge cases', or 'jumps to wrong multi-constraint math conclusions') alongside a latency/cost constraint. Match the exact failure pattern to the lightest technique that cures it.",
+    "study": {
+      "plain": "Different bugs in Claude's output need different tools. If Claude keeps putting markdown backticks around JSON, thinking harder won't help—use a structured schema. If Claude misunderstands subtle edge categories, show 3–5 sharp examples. If Claude skips logical steps on a hard puzzle, give it thinking space.",
+      "analogy": "You wouldn't hire a math tutor because your form lacks input boxes, nor install stricter form boxes to teach calculus. Format bugs need schemas, boundary confusion needs examples, and hard logic needs scratch paper.",
+      "diagram": {
+        "type": "hub",
+        "title": "Matching Observed Failure to Prompting Technique",
+        "center": { "label": "Observed Failure", "note": "Diagnose defect & token budget first" },
+        "spokes": [
+          { "label": "Clear simple task", "note": "Zero-shot crisp rubric (lowest cost)" },
+          { "label": "Format / JSON drift", "note": "Structured output / tool schema" },
+          { "label": "Edge-case ambiguity", "note": "3-5 diverse few-shot examples" },
+          { "label": "Auditable simple logic", "note": "Prompted reasoning before verdict" },
+          { "label": "Deep constraint / code", "note": "Native extended / adaptive thinking" }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Zero-shot, few-shot, and structured output selection",
+          "body": "**Always begin with the lightest technique that reliably clears the quality bar.**\n\n**Zero-shot** prompting with clear criteria handles clear summarization, translation, and unambiguous extraction at minimal token cost. When evaluation logs reveal **taxonomy boundary confusion** (for instance, mislabeling edge-case refund disputes as technical bugs) or subtle formatting/tone nuances, **3–5 curated few-shot examples**—deliberately covering boundary cases and tricky negatives—outperform paragraphs of prose explanation.\n\nWhen the failure is **structural** (missing required keys, markdown fences around JSON, wrong enum strings), **structured outputs** (via strict tool schemas or schema-constrained JSON output) solve the problem deterministically at the decoding layer without wasting few-shot tokens."
+        },
+        {
+          "h": "Prompted reasoning vs. native extended thinking",
+          "body": "**Choose between prompted reasoning and native thinking based on reasoning depth, latency budget, and audit visibility.**\n\n**Native thinking** (`thinking` blocks with budget or adaptive effort) allocates dedicated internal reasoning tokens before the visible response, making it substantially stronger on multi-file code diagnosis, constraint satisfaction, mathematical proofs, and complex tool planning. Remember that native thinking tokens count toward `max_tokens` and billing, and `thinking` blocks must be preserved unmodified across multi-turn `tool_use` loops.\n\n**Prompted reasoning**—such as requiring a concise `analysis` field *before* a `decision` field inside a structured JSON output—works well for moderate multi-factor classification where full native thinking would overshoot latency or cost budgets, or when compliance requires the step-by-step rationale stored directly in the returned record."
+        },
+        {
+          "h": "Avoiding token waste and ordering mistakes",
+          "body": "**Technique misapplication inflates cost without improving accuracy.**\n\nA common anti-pattern is stacking techniques blindly: enabling high-budget native thinking *and* appending 15 verbose few-shot examples for a straightforward entity extraction task. Another subtle bug in prompted reasoning is placing the `decision` property before `reasoning` in a JSON schema: autoregressive generation commits to the label first and then rationalizes it backward. Ordering `reasoning` (or `evidence_citations`) prior to `decision` lets the model evaluate facts before committing."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "More few-shot examples always produce proportionally better accuracy.",
+          "fact": "Beyond 3–5 well-selected examples covering boundary cases, adding repetitive examples increases token cost and can bias predictions toward majority patterns."
+        },
+        {
+          "myth": "Native extended thinking should be enabled on every endpoint to maximize reliability.",
+          "fact": "For straightforward extraction, routing, or template filling, extended thinking adds latency and token expense with zero accuracy gain."
+        },
+        {
+          "myth": "Prompted chain-of-thought and native thinking are interchangeable.",
+          "fact": "Native thinking gives Claude dedicated internal backtracking tokens separate from final output, whereas prompted reasoning is lightweight, visible, and shares the output format."
+        }
+      ],
+      "scenario": {
+        "title": "Trading a bloated 20-shot prompt + max thinking for schema + 4 boundary examples",
+        "story": "An insurance triage service classified incoming claim narratives into 8 policy categories and extracted 6 structured fields. Facing occasional JSON syntax errors and confusion between 'Water Damage — Sudden Pipe' and 'Water Damage — Gradual Seepage', an engineer added 20 full-length claim examples (9,500 input tokens) and enabled a 10,000-token thinking budget on every call.\n\nLatency jumped to 11 seconds per claim and monthly costs tripled—yet 4% of claims still confused the two water categories because all 20 examples happened to be easy non-water claims.\n\nAn architect audited the failure traces and split the fix cleanly: (1) enforced structured JSON extraction via schema so syntax errors dropped to zero without thinking overhead; (2) replaced the 20 redundant examples with 4 compact boundary examples contrasting sudden pipe bursts against gradual seepage; and (3) added a brief `evidence_excerpt` field before `category` in the schema. Latency fell from 11 seconds to 1.4 seconds, input tokens dropped 80%, and category accuracy exceeded 98%."
+      },
+      "example": {
+        "title": "Structured tool schema with reasoning-before-verdict vs. native thinking",
+        "lang": "python",
+        "code": "import anthropic\n\nclient = anthropic.Anthropic()\n\n# Lightweight prompted reasoning inside structured output for moderate triage\ntriage_tool = {\n    \"name\": \"record_triage\",\n    \"description\": \"Record evidence-backed claim classification.\",\n    \"input_schema\": {\n        \"type\": \"object\",\n        \"properties\": {\n            \"evidence_excerpt\": {\"type\": \"string\"},\n            \"reasoning_brief\": {\"type\": \"string\"},\n            \"category\": {\"type\": \"string\", \"enum\": [\"sudden_pipe\", \"gradual_seepage\", \"other\"]}\n        },\n        \"required\": [\"evidence_excerpt\", \"reasoning_brief\", \"category\"]\n    }\n}\n\nres = client.messages.create(\n    model=\"claude-sonnet-4-5\",\n    max_tokens=512,\n    tools=[triage_tool],\n    tool_choice={\"type\": \"tool\", \"name\": \"record_triage\"},\n    messages=[{\"role\": \"user\", \"content\": claim_text}],\n)",
+        "variants": {
+          "csharp": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n// Lightweight prompted reasoning inside structured tool schema\nvar triageTool = new Tool {\n    Name = \"record_triage\",\n    Description = \"Record evidence-backed claim classification.\",\n    InputSchema = new InputSchema {\n        Properties = new Dictionary<string, object> {\n            [\"evidence_excerpt\"] = new { type = \"string\" },\n            [\"reasoning_brief\"] = new { type = \"string\" },\n            [\"category\"] = new { type = \"string\", @enum = new[] { \"sudden_pipe\", \"gradual_seepage\", \"other\" } }\n        },\n        Required = [\"evidence_excerpt\", \"reasoning_brief\", \"category\"]\n    }\n};\n\nvar res = await client.Messages.Create(new() {\n    Model = \"claude-sonnet-4-5\",\n    MaxTokens = 512,\n    Tools = [triageTool],\n    ToolChoice = new ToolChoiceTool { Name = \"record_triage\" },\n    Messages = [new() { Role = Role.User, Content = claimText }]\n});",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\n\nconst client = new Anthropic();\nconst triageTool: Anthropic.Tool = {\n  name: \"record_triage\",\n  description: \"Record evidence-backed claim classification.\",\n  input_schema: {\n    type: \"object\",\n    properties: {\n      evidence_excerpt: { type: \"string\" },\n      reasoning_brief: { type: \"string\" },\n      category: { type: \"string\", enum: [\"sudden_pipe\", \"gradual_seepage\", \"other\"] },\n    },\n    required: [\"evidence_excerpt\", \"reasoning_brief\", \"category\"],\n  },\n};\n\nconst res = await client.messages.create({\n  model: \"claude-sonnet-4-5\",\n  max_tokens: 512,\n  tools: [triageTool],\n  tool_choice: { type: \"tool\", name: \"record_triage\" },\n  messages: [{ role: \"user\", content: claimText }],\n});"
+        },
+        "notes": [
+          "`evidence_excerpt` and `reasoning_brief` appear *before* `category` in schema property order so Claude evaluates facts prior to committing the label.",
+          "Forced `tool_choice` eliminates markdown fences and invalid category strings without spending native thinking tokens.",
+          "Reserve native `thinking` for genuinely deep multi-constraint synthesis where lightweight structured reasoning still falls short."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Invoice Extraction & Normalization",
+          "title": "Fixing malformed JSON and subtle line-item tax rules cheaply",
+          "context": "An accounts-payable pipeline extracts vendor, subtotal, and tax_exempt status from 20,000 PDFs daily. Currently it uses zero-shot prose prompting. Two issues appear in logs: 6% of responses wrap JSON in conversational prose, breaking the parser, and 8% misclassify 'zero-rated export services' as `tax_exempt: false` because the rule is subtle. Budget allows only modest input token growth and <2s latency.",
+          "question": "Which prompting change fixes both failures with minimal token overhead?",
+          "options": [
+            {
+              "text": "Enable 8,000-token native extended thinking on every PDF extraction call.",
+              "trace": [
+                { "who": "claude", "text": "Spends seconds generating deep thinking blocks per invoice" },
+                { "who": "system", "text": "Breaches <2s latency SLA and inflates daily cost without guaranteeing strict schema syntax" }
+              ],
+              "result": "bad",
+              "verdict": "Overspends latency and thinking budget on extraction.",
+              "why": "Native thinking adds high latency and token cost without directly enforcing JSON schema or clarifying the tax taxonomy."
+            },
+            {
+              "text": "Enforce a structured output / tool schema for the JSON fields, and add 3 targeted few-shot boundary examples showing zero-rated export vs. taxable domestic invoices.",
+              "trace": [
+                { "who": "app", "text": "Sends structured schema + 3 concise tax-boundary examples" },
+                { "who": "claude", "text": "Emits schema-valid fields matching boundary tax rules under 1.2s" },
+                { "who": "system", "text": "Parser errors drop to 0%; tax_exempt accuracy clears target within budget" }
+              ],
+              "result": "good",
+              "verdict": "Pairs schema enforcement with targeted boundary examples.",
+              "why": "Structured output eliminates JSON wrapping deterministically, and 3 sharp boundary examples teach the export tax nuance cheaply."
+            },
+            {
+              "text": "Add 30 full-page historical invoices as few-shot examples in prose format.",
+              "trace": [
+                { "who": "app", "text": "Sends ~18,000 extra tokens on every one of 20,000 daily calls" },
+                { "who": "system", "text": "Explodes input token cost and still lacks guaranteed schema parsing" }
+              ],
+              "result": "bad",
+              "verdict": "Massive token bloat without schema safety.",
+              "why": "30 full invoices blow the token budget and still leave prose-wrapped JSON possible."
+            },
+            {
+              "text": "Keep zero-shot prose and add a regex fallback script to strip markdown backticks.",
+              "trace": [
+                { "who": "app", "text": "Regex strips backticks from prose" },
+                { "who": "system", "text": "Still fails on trailing commentary and leaves the 8% export tax misclassifications unfixed" }
+              ],
+              "result": "bad",
+              "verdict": "Brittle parsing and ignores taxonomy accuracy bug.",
+              "why": "Regex cannot cure semantic misclassification of export invoices or conversational suffixes."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Use structured outputs for format guarantees and a small set (3–5) of boundary few-shot examples for subtle classification rules."
+        },
+        {
+          "scenario": "Automated Code Security Patch Planner",
+          "title": "Choosing reasoning strategy for multi-file race-condition analysis",
+          "context": "A security engineering platform analyzes pull requests spanning 4–6 interacting async services to detect subtle time-of-check to time-of-use (TOCTOU) race conditions and propose safe locking patches. Zero-shot and 4-shot prompts frequently miss cross-service lock ordering bugs. Latency can be up to 15 seconds per PR.",
+          "question": "Which prompting strategy directly addresses cross-service logical reasoning failures?",
+          "options": [
+            {
+              "text": "Remove instructions and rely solely on structured output JSON keys.",
+              "trace": [
+                { "who": "claude", "text": "Immediately emits JSON verdict with zero exploration space" },
+                { "who": "system", "text": "Still misses cross-service lock ordering bugs" }
+              ],
+              "result": "bad",
+              "verdict": "Constrains shape without adding reasoning depth.",
+              "why": "Structured output enforces schema, not multi-step state-space reasoning."
+            },
+            {
+              "text": "Add 15 unrelated XSS and SQLi few-shot examples to show good security style.",
+              "trace": [
+                { "who": "app", "text": "Inflates prompt with irrelevant vulnerability types" },
+                { "who": "system", "text": "Wastes tokens without giving space to trace async interleavings" }
+              ],
+              "result": "bad",
+              "verdict": "Wrong vulnerability examples and no reasoning space.",
+              "why": "Irrelevant few-shot samples do not help Claude trace async lock interleavings across 6 services."
+            },
+            {
+              "text": "Enable native extended/adaptive thinking with an appropriate thinking budget alongside clear vulnerability criteria and structured patch output.",
+              "trace": [
+                { "who": "claude", "text": "Uses thinking block to trace lock acquisition orders and async interleavings across services" },
+                { "who": "claude", "text": "Outputs accurate TOCTOU findings and safe patch diff" },
+                { "who": "system", "text": "Cross-service race detection jumps sharply within 15s SLA" }
+              ],
+              "result": "good",
+              "verdict": "Matches native thinking to deep multi-constraint tracing.",
+              "why": "Tracing async lock interleavings across files requires internal hypothesis testing and backtracking—the exact strength of native thinking."
+            },
+            {
+              "text": "Switch to Haiku zero-shot and call it 5 times in parallel, taking majority vote.",
+              "trace": [
+                { "who": "claude", "text": "Haiku runs 5 shallow passes" },
+                { "who": "system", "text": "All 5 passes miss the same multi-file lock inversion" }
+              ],
+              "result": "bad",
+              "verdict": "Majority voting shallow passes fails systematic reasoning.",
+              "why": "Voting over shallow runs repeats systematic logical blind spots rather than performing deep trace analysis."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Enable native thinking when the failure stems from multi-step state tracing, code synthesis, or constraint backtracking rather than surface formatting."
+        }
+      ],
+      "checks": [
+        {
+          "q": "When does few-shot prompting beat zero-shot prompting?",
+          "a": "When rules alone leave subtle taxonomy boundaries, style conventions, or edge-case distinctions ambiguous—3 to 5 diverse boundary examples clarify expectations faster and more reliably than dense prose."
+        },
+        {
+          "q": "Why must a prompted `reasoning` field precede the `decision` field in structured JSON?",
+          "a": "Models generate tokens sequentially; placing `decision` first forces an unreasoned snap label before the analysis tokens are generated."
+        },
+        {
+          "q": "Why use structured output instead of few-shot examples to stop markdown fences around JSON?",
+          "a": "Structured outputs (tool schemas / schema-constrained decoding) enforce valid structure deterministically without spending extra prompt tokens on formatting demonstrations."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A high-volume ticket router correctly understands intent 99% of the time, but fails downstream parsing on 4% of calls because it prepends 'Sure, here is the JSON:'. What is the lowest-cost fix?",
+          "options": [
+            "Enable 12,000-token extended thinking",
+            "Use structured output / forced `tool_choice` schema enforcement",
+            "Add 15 full ticket transcripts as few-shot examples",
+            "Upgrade from Haiku to Opus"
+          ],
+          "answer": 1,
+          "why": "The failure is purely output format wrapping, which structured schemas solve deterministically with near-zero extra latency or token cost."
+        },
+        {
+          "q": "An engineering team builds a moderate-complexity compliance classifier where regulators require inspecting a 2-sentence justification alongside the label in the stored JSON record, and latency must stay under 1.5s. What fits best?",
+          "options": [
+            "Prompted reasoning (`justification` field ordered before `label`) inside a structured schema",
+            "Hidden extended thinking with a 16k budget and no justification field",
+            "Zero-shot bare label output only",
+            "25 few-shot examples with no schema"
+          ],
+          "answer": 0,
+          "why": "Prompted reasoning in the JSON schema satisfies both the reasoning-before-label order and the regulatory auditability requirement under tight latency."
+        },
+        {
+          "q": "Which set of few-shot examples provides the highest accuracy lift per input token?",
+          "options": [
+            "20 examples of the most common easy positive case",
+            "10 examples copied verbatim from the README",
+            "3–5 concise examples covering subtle category boundaries and tricky edge cases",
+            "1 example of 4,000 tokens containing unrelated metadata"
+          ],
+          "answer": 2,
+          "why": "Compact examples focused on tricky boundaries teach decision surfaces without inflating prefix token costs."
+        },
+        {
+          "q": "When should an architect select native extended thinking over prompted reasoning?",
+          "options": [
+            "When formatting dates from MM/DD/YY to ISO-8601",
+            "When enforcing JSON enum values",
+            "When classifying 1-word support tags under 300 ms",
+            "When solving multi-constraint scheduling, algorithmic debugging, or cross-document mathematical reconciliation where internal backtracking is required"
+          ],
+          "answer": 3,
+          "why": "Native thinking excels at deep multi-step logic and backtracking that outstrip short inline rationale fields."
+        }
+      ]
+    }
+  },
+  {
+    "id": "2.4",
+    "domain": 2,
+    "title": "Context composition and token economics",
+    "summary": "Controlling inference spend and latency at scale requires dissecting where tokens actually accumulate across `tools`, `system`, retrieval payloads, multi-turn history, and outputs. Architects identify the dominant cost driver—often quadratic tool-loop history growth, oversized retrieval `top_k`, or verbose outputs—and strip noise without losing task-critical signal.",
+    "keyPoints": [
+      "Break down every request's token budget into **static prefix** (`tools`, `system`, shared docs), **per-request retrieval/input**, **growing turn history**, **thinking**, and **output tokens**.",
+      "Account for **input vs. output price asymmetry** and **cache read discounts**: verbose output prose or unnecessary thinking tokens often cost multiple times more per token than cached input prefixes.",
+      "Watch for **quadratic ($O(N^2)$) token growth** in multi-turn agent loops—re-sending huge raw `tool_result` JSON/HTML payloads across 12 turns multiplies input tokens by the turn count.",
+      "Trim **unused tool schemas and MCP descriptions**: loading 60 verbose tools on every turn wastes thousands of tokens and degrades tool-selection accuracy.",
+      "Right-size **retrieval payload density** (`top_k`, chunk size, metadata stripping) and filter/project tool outputs before injecting them into context.",
+      "Preserve **task-relevant evidence** when trimming: never strip identifiers, error codes, timestamps, or citations needed by downstream reasoning or verification."
+    ],
+    "traps": [
+      {
+        "wrong": "Shorten a 1,500-token cached system prompt by 200 tokens while leaving 18,000 tokens of raw uncached API JSON dumped into `tool_result` across 10 turns.",
+        "why": "Trimming a small cached prefix saves almost nothing compared to stopping 180,000 uncached cumulative tokens from raw tool payloads replayed across 10 turns."
+      },
+      {
+        "wrong": "Cut RAG `top_k` from 10 to 1 arbitrarily without evaluating recall to save input tokens.",
+        "why": "Blindly slashing retrieval depth drops critical source passages, causing wrong answers or extra retry loops that burn more cost."
+      },
+      {
+        "wrong": "Return entire 40-column database rows or full HTML pages from tools and rely on Claude to ignore irrelevant fields.",
+        "why": "Every irrelevant field consumes input tokens on every subsequent turn and dilutes attention over relevant fields."
+      },
+      {
+        "wrong": "Demand long narrative explanations in batch extraction pipelines when downstream code only parses 4 JSON fields.",
+        "why": "Output tokens are typically much more expensive than input tokens; generating unused prose wastes both budget and generation latency."
+      }
+    ],
+    "rule": "Measure tokens per component across the full turn loop and call volume—cut uncached bloat (oversized tool outputs, unused schemas, verbose outputs) before touching task-critical evidence.",
+    "scenarios": [
+      "Multi-Turn CRM Investigation Agent",
+      "High-Volume RAG Knowledge Search",
+      "IDE Multi-MCP Tool Suite"
+    ],
+    "examTip": "Token-economics questions provide concrete counts (e.g., '2,000-token system prompt cached at 90% hit rate vs. 12,000 tokens of raw tool output per turn over 8 turns at 50k calls/day'). Do the rough multiplication to spot the largest marginal uncached driver, and eliminate optimizations that discard needed task data.",
+    "study": {
+      "plain": "A prompt budget isn't just one number—it is a stack of ingredients, and some ingredients multiply fast. If your agent dumps an entire 10-page database export into chat on turn 2 and then takes 10 more turns, you pay for those 10 pages ten times over. Smart token economics trims the junk payloads and unused tools while keeping every fact Claude actually needs.",
+      "analogy": "Shipping freight by weight means weighing the crate before carving off postage stamps. Trimming three sentences from a reused header saves pennies while hauling 50-pound bricks of unused JSON inside every loop eats the entire budget.",
+      "diagram": {
+        "type": "flow",
+        "title": "Token Cost Drivers Across a Multi-Turn Agent Call",
+        "steps": [
+          { "label": "Tool Schemas + System", "note": "Static prefix (cacheable; prune unused tools)", "kind": "start" },
+          { "label": "Retrieved Chunks", "note": "Right-size top_k & strip HTML/metadata", "kind": "step" },
+          { "label": "Multi-Turn Tool Loop", "note": "O(N^2) risk if raw tool_result bloats", "kind": "decision" },
+          { "label": "Thinking + Output", "note": "High per-token price; keep schemas concise", "kind": "end" }
+        ],
+        "loop": { "from": 2, "to": 1, "label": "Each turn replays prior history" }
+      },
+      "sections": [
+        {
+          "h": "Dissecting context composition and call-volume math",
+          "body": "**Optimization starts by quantifying where tokens are actually spent across request volume and turn depth.**\n\nIn a single-turn endpoint running 100,000 times a day with a 95% prompt-cache hit rate on a 3,000-token `system` prompt, those cached system tokens contribute only a minor share of spend. By contrast, uncached per-call retrieved chunks (say 8,000 tokens per call) or bloated 800-token narrative outputs (priced several times higher per token than input) dominate the bill.\n\nIn **multi-turn agent loops**, the math becomes quadratic: adding a 6,000-token uncached tool response on turn 2 means turns 3 through 10 re-send those 6,000 tokens eight more times unless trimmed or summarized."
+        },
+        {
+          "h": "High-leverage reductions without losing task signal",
+          "body": "**The safest token reductions strip structural waste inside your integration layer before tokens ever reach Claude.**\n\nFirst, **project tool responses** deterministically in code: if a `get_order` API returns 85 JSON fields including internal audit timestamps and base64 thumbnails, extract only the 7 fields the agent actually inspects. Second, **scope tool definitions**: exposing 50 MCP tools adds thousands of schema tokens per request and hurts tool selection; expose only role-relevant tools or use progressive discovery.\n\nThird, **compact output contracts**: in automated pipelines, return compact structured keys (`status`, `code`, `id`) rather than conversational summaries, saving high-cost output tokens and latency simultaneously."
+        },
+        {
+          "h": "Preserving task-relevant information under budget cuts",
+          "body": "**Blindly truncating context is the fastest way to trade token savings for silent accuracy regressions.**\n\nCutting RAG `top_k` from 8 to 2 without re-ranking, stripping line numbers from code snippets before debugging, or deleting prior error messages inside a retry loop saves tokens at the cost of missed citations and looping failures. Always verify reductions by checking that **essential decision variables**—unique IDs, exact policy clauses, error traces, and user constraints—remain intact in the trimmed representation."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Minifying whitespace or removing articles ('the', 'a') from system prompts is the top way to save API budget.",
+          "fact": "Whitespace minification saves negligible tokens (and can hurt readability) compared to projecting bloated tool results, pruning unused tool schemas, and tightening verbose outputs."
+        },
+        {
+          "myth": "Input and output tokens cost roughly the same, so output verbosity rarely matters.",
+          "fact": "Output tokens cost significantly more per token than input tokens (and far more than cached input reads), making unnecessary output prose disproportionately expensive."
+        },
+        {
+          "myth": "Giving Claude raw full database records is safer than projecting fields in application code.",
+          "fact": "Deterministic field projection shrinks token count dramatically and actually improves model focus when task-relevant fields are preserved."
+        }
+      ],
+      "scenario": {
+        "title": "How a 12-turn support agent burned 180,000 tokens per ticket",
+        "story": "A SaaS billing agent solved customer disputes across an average of 10 tool turns: fetching account profiles, invoice histories, webhook delivery logs, and Stripe refund records. Even after enabling prompt caching on the 2,500-token system prompt, monthly bills surged 5x above forecast.\n\nInspecting request traces revealed that `fetch_invoice_history` returned the customer's entire 5-year JSON array (18,000 tokens per call) including raw payment-gateway headers, and `fetch_webhook_logs` returned 14,000 tokens of raw HTTP payloads. Replayed across turns 2 through 10, every single ticket re-processed over 160,000 uncached input tokens—and the team had been trying to save money by editing 150 words out of the cached system prompt.\n\nThe team changed two tool wrappers deterministically in code: `fetch_invoice_history` accepted date-window filters and projected only `invoice_id`, `date`, `amount_cents`, `status`, and `line_items`, while `fetch_webhook_logs` returned only the last 5 failed delivery summaries. Per-ticket token volume dropped by 82% with zero drop in resolution accuracy."
+      },
+      "example": {
+        "title": "Deterministic tool-output projection before returning tool_result",
+        "lang": "python",
+        "code": "def format_order_tool_result(raw_order: dict) -> dict:\n    \"\"\"Project only task-relevant fields to prevent multi-turn token bloat.\"\"\"\n    return {\n        \"order_id\": raw_order[\"id\"],\n        \"status\": raw_order[\"status\"],\n        \"total_usd\": raw_order[\"total_usd\"],\n        \"refund_eligible_until\": raw_order.get(\"refund_window_end\"),\n        \"items\": [\n            {\"sku\": item[\"sku\"], \"qty\": item[\"quantity\"], \"price_usd\": item[\"price_usd\"]}\n            for item in raw_order.get(\"line_items\", [])[:20]\n        ],\n    }",
+        "variants": {
+          "csharp": "public static object FormatOrderToolResult(RawOrder rawOrder) => new\n{\n    order_id = rawOrder.Id,\n    status = rawOrder.Status,\n    total_usd = rawOrder.TotalUsd,\n    refund_eligible_until = rawOrder.RefundWindowEnd,\n    items = rawOrder.LineItems.Take(20).Select(item => new {\n        sku = item.Sku,\n        qty = item.Quantity,\n        price_usd = item.PriceUsd\n    }).ToList()\n};",
+          "typescript": "export function formatOrderToolResult(rawOrder: RawOrder) {\n  return {\n    order_id: rawOrder.id,\n    status: rawOrder.status,\n    total_usd: rawOrder.total_usd,\n    refund_eligible_until: rawOrder.refund_window_end ?? null,\n    items: (rawOrder.line_items ?? []).slice(0, 20).map((item) => ({\n      sku: item.sku,\n      qty: item.quantity,\n      price_usd: item.price_usd,\n    })),\n  };\n}"
+        },
+        "notes": [
+          "Dropping internal warehouse metadata, raw payment tokens, and tracking blobs cuts `tool_result` size sharply across all subsequent turns.",
+          "Preserves every identifier and eligibility field (`order_id`, `status`, `refund_eligible_until`, `sku`) required for refund decisions.",
+          "Capping line items cleanly (e.g., `[:20]`) prevents pathological 500-item orders from overflowing the context window."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Turn CRM Investigation Agent",
+          "title": "Finding the true token bottleneck in a 9-turn support loop",
+          "context": "An enterprise investigation agent handles 20,000 tickets/day averaging 9 turns each. Its breakdown per ticket is: 3,000-token `tools`+`system` prefix (92% cache hit rate), 1,200-token user message, and a `search_audit_logs` tool called on turn 2 that returns 11,000 tokens of raw verbose JSON (mostly debug headers and stack traces unused by the policy rules), plus 250 output tokens per turn.",
+          "question": "Which optimization yields the largest token and cost reduction without losing diagnostic accuracy?",
+          "options": [
+            {
+              "text": "Rewrite the `system` prompt to eliminate 400 tokens of polite phrasing.",
+              "trace": [
+                { "who": "app", "text": "Shrinks cached system prompt from 3,000 to 2,600 tokens" },
+                { "who": "system", "text": "Saves tiny cached read fraction while 11,000-token tool logs still replay 7 times" }
+              ],
+              "result": "bad",
+              "verdict": "Optimizes an already-cached minor term.",
+              "why": "The system prompt already sits behind a 92% cache hit rate; trimming 400 tokens ignores the ~77,000 uncached cumulative tokens from `search_audit_logs`."
+            },
+            {
+              "text": "Filter and project `search_audit_logs` in the tool wrapper to return only event timestamp, actor, action, and error code (~900 tokens) instead of raw headers and stack dumps.",
+              "trace": [
+                { "who": "tool", "text": "Wrapper projects 4 relevant audit fields, dropping 10,100 noise tokens" },
+                { "who": "claude", "text": "Completes 9-turn diagnosis with all relevant evidence intact" },
+                { "who": "system", "text": "Cuts cumulative input tokens per ticket by >75% with zero quality loss" }
+              ],
+              "result": "good",
+              "verdict": "Eliminates quadratic uncached tool-loop bloat.",
+              "why": "Shrinking turn-2 tool payloads from 11,000 to 900 tokens removes ~10,100 tokens across every remaining turn while keeping diagnostic fields."
+            },
+            {
+              "text": "Switch the agent from Sonnet to Haiku and cut `max_tokens` to 80 per turn.",
+              "trace": [
+                { "who": "claude", "text": "Haiku hits max_tokens truncation mid-tool-call" },
+                { "who": "system", "text": "Triggers broken JSON calls and retries, worsening total cost" }
+              ],
+              "result": "bad",
+              "verdict": "Breaks tool output completeness and quality.",
+              "why": "Capping `max_tokens` to 80 truncates tool arguments and forces retries without fixing the 11,000-token log payload."
+            },
+            {
+              "text": "Drop the last 4 turns of conversation history blindly starting at turn 5.",
+              "trace": [
+                { "who": "app", "text": "Deletes turns 1-4 including the user's original ticket ID and goal" },
+                { "who": "claude", "text": "Loses track of the original customer request" }
+              ],
+              "result": "bad",
+              "verdict": "Drops critical task context.",
+              "why": "Blind history deletion erases the initial ticket context and earlier findings."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Always target uncached payloads that multiply across multi-turn agent loops rather than shaving pennies from a cached static prefix."
+        },
+        {
+          "scenario": "High-Volume RAG Knowledge Search",
+          "title": "Reducing RAG pipeline spend while protecting recall",
+          "context": "A developer-docs Q&A service runs 150,000 single-turn queries/day. Each query retrieves `top_k = 12` chunks of 1,000 tokens each (12,000 tokens), wraps them with raw HTML nav-bar boilerplate (~25% of chunk text), and asks Claude to return a 600-token essay before extracting a 1-line answer in the UI. Spend is double the budget.",
+          "question": "Which combination reduces token spend without sacrificing retrieval recall or answer quality?",
+          "options": [
+            {
+              "text": "Set `top_k = 2` so only 2,000 tokens of docs are sent per query.",
+              "trace": [
+                { "who": "tool", "text": "Retrieves only 2 chunks before reranking" },
+                { "who": "claude", "text": "Misses the relevant API parameter documented in chunk 5" }
+              ],
+              "result": "bad",
+              "verdict": "Harms retrieval recall on multi-part queries.",
+              "why": "Slashing `top_k` from 12 to 2 without reranking or cleaning noise drops needed evidence."
+            },
+            {
+              "text": "Cache the 12 retrieved chunks on every single query using `cache_control`.",
+              "trace": [
+                { "who": "app", "text": "Adds cache_control after per-query dynamic chunks" },
+                { "who": "system", "text": "Unique chunk combinations never match across queries; pays cache write premium instead" }
+              ],
+              "result": "bad",
+              "verdict": "Cache writes on dynamic chunks increase cost.",
+              "why": "Per-query retrieved chunk sets vary across users, so caching them causes cache misses and extra write overhead."
+            },
+            {
+              "text": "Strip HTML nav-bar boilerplate during ingestion, rerank `top_k = 12` down to the best 5 clean chunks (~3,500 tokens), and constrain output to the concise direct answer + citations actually rendered in the UI.",
+              "trace": [
+                { "who": "app", "text": "Ingests clean markdown chunks; reranks 12 -> 5 most relevant" },
+                { "who": "claude", "text": "Generates concise cited answer (~120 output tokens)" },
+                { "who": "system", "text": "Slashes input by ~70% and expensive output tokens by 80% with equal or higher accuracy" }
+              ],
+              "result": "good",
+              "verdict": "Cuts input noise and wasted output tokens cleanly.",
+              "why": "Removing HTML boilerplate, reranking to keep high-signal chunks, and eliminating discarded output prose preserves recall while slashing cost."
+            },
+            {
+              "text": "Delete citations and error-code snippets from all chunks to save tokens.",
+              "trace": [
+                { "who": "claude", "text": "Receives docs missing exact error codes" },
+                { "who": "system", "text": "Developer Q&A accuracy collapses" }
+              ],
+              "result": "bad",
+              "verdict": "Removes task-critical technical evidence.",
+              "why": "Error codes and citations are precisely the evidence developers query documentation to find."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Eliminate ingestion boilerplate, use reranking to keep high-precision chunks, and stop generating expensive output tokens your UI throws away."
+        }
+      ],
+      "checks": [
+        {
+          "q": "Why do multi-turn agent loops amplify the cost of oversized `tool_result` payloads?",
+          "a": "Because Messages API calls are stateless and replay prior turns; an unpruned 10,000-token tool output returned on turn 2 is re-billed on turns 3, 4, ..., N ($O(N^2)$ growth)."
+        },
+        {
+          "q": "Why should you audit output token volume alongside input token volume?",
+          "a": "Output tokens are priced significantly higher per token than input tokens (and many times higher than cached input reads) and directly drive generation latency."
+        },
+        {
+          "q": "What is the risk of placing `cache_control` after dynamically retrieved per-query RAG chunks?",
+          "a": "Because each query pulls a different combination of chunks, prefix matches fail and you pay cache write overhead without earning cache read savings."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "An IDE agent loads 45 MCP tools totaling 9,000 tokens on every chat turn, even though 90% of queries only need 4 file-navigation tools. What is the best architectural fix?",
+          "options": [
+            "Compress tool descriptions into acronyms",
+            "Scope or dynamically load only the relevant tool subset per workflow/role instead of injecting all 45 schemas on every call",
+            "Move the 45 tool schemas into the `user` message",
+            "Disable prompt caching"
+          ],
+          "answer": 1,
+          "why": "Scoping or progressively discovering relevant tools cuts thousands of prefix tokens and reduces tool-selection confusion without harming readability."
+        },
+        {
+          "q": "A batch pipeline classifies 100,000 emails/day. Each call sends 1,000 input tokens and outputs a 300-token explanation paragraph even though the downstream database only stores the 2-token category ID. What saves the most cost with zero quality loss?",
+          "options": [
+            "Keep the 300-token paragraph and shorten the 1,000-token system prompt by 50 tokens",
+            "Switch from Batch API to real-time streaming",
+            "Constrain the output schema to return only the category ID (plus a tiny verification code if needed), eliminating wasted high-cost output tokens",
+            "Increase `top_k` retrieval"
+          ],
+          "answer": 2,
+          "why": "Eliminating 290+ discarded output tokens across 100,000 calls/day cuts the highest-unit-cost component with zero impact on the stored label."
+        },
+        {
+          "q": "Which payload change preserves task-relevant information while shrinking context in a SQL diagnostic agent?",
+          "options": [
+            "Returning the top 20 summarized rows plus column schema and row count rather than dumping 5,000 raw rows into `tool_result`",
+            "Deleting all column names from the query result",
+            "Removing the user's original question on turn 3",
+            "Replacing SQL error messages with `'error occurred'`"
+          ],
+          "answer": 0,
+          "why": "Returning bounded sample rows, schema, and aggregate counts preserves diagnostic signal while preventing multi-thousand-row context explosions."
+        },
+        {
+          "q": "Why might reducing a cached 2,000-token `system` prompt by 10% actually yield negligible savings in a 10-turn agent?",
+          "options": [
+            "System prompts are free in the Messages API",
+            "Prompt caching doubles the cost of `system` tokens",
+            "Shortening `system` forces Opus pricing",
+            "Cached input reads are heavily discounted, whereas uncached dynamic tool outputs and multi-turn history replay dominate total token spend"
+          ],
+          "answer": 3,
+          "why": "Once a static `system` prefix hits the cache at high rates, uncached dynamic payloads replayed across turns drive the bulk of token costs."
+        }
+      ]
+    }
+  },
+  {
+    "id": "2.5",
+    "domain": 2,
+    "title": "Cache breakpoints and reusable packaging",
+    "summary": "Prompt caching relies on exact token-prefix matching up to explicit `cache_control` breakpoints, meaning a single dynamic timestamp or per-user value placed too early invalidates the entire cache downstream. Pairing strict static-to-dynamic ordering with modular Agent Skills (`SKILL.md` progressive disclosure) maximizes prefix reuse across calls without bloating every context window.",
+    "keyPoints": [
+      "Order every prompt prefix strictly from **most stable to most dynamic**: `tools` -> `system` instructions -> shared reference corpus/Skills -> tenant/session context -> per-turn user input.",
+      "Never place dynamic values (`current_timestamp`, `request_id`, random UUIDs, per-user memory) before a `cache_control` breakpoint—any byte change invalidates that breakpoint and everything after it.",
+      "Use **multiple cache breakpoints** (up to 4) when distinct layers refresh at different cadences—for example, Breakpoint 1 after global `tools`+`system`, Breakpoint 2 after a shared domain manual, and Breakpoint 3 at the trailing stable turn in a multi-turn session.",
+      "Verify **minimum cacheable prefix length** and **TTL semantics**: short prefixes below model minimums will not cache, and default 5-minute ephemeral caches refresh on each hit (with optional 1-hour TTL for sparser intervals).",
+      "Package reusable domain workflows as **Agent Skills** (`SKILL.md` + scripts/references) using **progressive disclosure**: keep only lightweight Skill metadata in the always-loaded prefix and load full Skill instructions only when relevant.",
+      "Keep **tool definitions byte-identical** across calls (consistent sorting, no dynamic descriptions) so the `tools` prefix never busts downstream `system` and corpus caches."
+    ],
+    "traps": [
+      {
+        "wrong": "Inject `Current date/time: 2026-12-10T14:22:05Z` at line 1 of the `system` prompt.",
+        "why": "Putting a changing second-level timestamp at the start of `system` breaks exact prefix matching on every single API call, driving cache hit rate to 0%."
+      },
+      {
+        "wrong": "Load the full text of 25 Agent Skills (40,000 tokens) into every request's system prompt just in case any Skill is needed.",
+        "why": "Eagerly stuffing all Skill bodies bloats input tokens and attention noise; progressive disclosure loads lightweight Skill metadata upfront and reads full `SKILL.md` instructions only when triggered."
+      },
+      {
+        "wrong": "Sort `tools` dynamically per request or inject per-user tool descriptions before the cached `system` prompt.",
+        "why": "Tools sit at the very front of the cacheable prefix (`tools` -> `system` -> `messages`); mutating `tools` invalidates the entire cache for `system` and `messages` too."
+      },
+      {
+        "wrong": "Place a single `cache_control` breakpoint only at the very end of the final `user` query.",
+        "why": "Because every user query differs, the prefix never matches a prior call; the static `tools` and `system` layers need their own earlier breakpoint."
+      }
+    ],
+    "rule": "Keep the prefix byte-identical from least-changing (`tools`, global `system`) to most-changing (`messages`), place `cache_control` breakpoints at cadence boundaries, and load specialized workflows via progressive Skill packaging.",
+    "scenarios": [
+      "Multi-Tenant Legal Document Workbench",
+      "Enterprise Agent Skills Catalog",
+      "High-Frequency Multi-Turn Coding Assistant"
+    ],
+    "examTip": "When debugging a 0% or low cache-hit rate in a CCAR-P scenario, scan the request from top to bottom (`tools` -> `system` -> `messages[0..n]`) for the *first* dynamic element (timestamp, user ID, unsorted tool array, shuffled RAG chunks) appearing before a `cache_control` breakpoint.",
+    "study": {
+      "plain": "Prompt caching works like reading a book from page 1: Claude can reuse its memory only as long as every word from the very beginning matches word-for-word. If you print today's exact clock time on page 1, page 2 through page 100 can never be reused. Put unchanging rules and tools at the front, put changing details at the back, and use modular Skills so you only open the manual pages a task actually needs.",
+      "analogy": "Think of a restaurant menu board versus today's specials slip: you laminate the permanent menu (`tools` + `system`) and clip the daily specials (`user` context + date) at the bottom—you don't reprint the whole laminated board every minute just to change the date.",
+      "diagram": {
+        "type": "flow",
+        "title": "Prefix Stability & Layered Cache Breakpoints",
+        "steps": [
+          { "label": "1. Tools (Static)", "note": "Sorted schemas; Breakpoint 1 if large", "kind": "start" },
+          { "label": "2. System + Core Rules", "note": "Byte-identical instructions; Breakpoint 2", "kind": "step" },
+          { "label": "3. Shared Docs / Active Skill", "note": "Loaded on demand; Breakpoint 3", "kind": "step" },
+          { "label": "4. Conversation History", "note": "Trailing Breakpoint 4 on multi-turn prefix", "kind": "step" },
+          { "label": "5. Dynamic Turn + Timestamp", "note": "Uncached tail (date, request_id, user query)", "kind": "end" }
+        ]
+      },
+      "sections": [
+        {
+          "h": "How exact prefix matching and cache breakpoints interact",
+          "body": "**Anthropic prompt caching evaluates requests strictly left-to-right across `tools`, then `system`, then `messages`.**\n\nUp to each `cache_control: {\"type\": \"ephemeral\"}` marker, the token sequence must match a prior cached entry **byte-for-byte**—including tool order, JSON key formatting, whitespace, and text. A single dynamic field such as `request_id`, `user_timezone`, or `datetime.utcnow()` placed inside `system` invalidates every token after it.\n\nMove volatile metadata into the final uncached `user` message (or append a small dynamic context block after the last breakpoint). Notice also **cache write vs. read economics**: cache writes cost slightly more than standard input, while cache hits cost a small fraction, so caching pays off whenever a prefix is reused multiple times within its TTL (5-minute sliding window, or optional 1-hour extended TTL for lower-frequency traffic)."
+        },
+        {
+          "h": "Multi-breakpoint layering across changing cadences",
+          "body": "**Place separate `cache_control` breakpoints at natural stability boundaries rather than relying on one marker.**\n\nConsider an enterprise workbench where (A) `tools` + core policy `system` prompt are shared by all 50,000 employees, (B) a 25,000-token regional compliance manual is shared within a department for hours, and (C) an individual analyst runs a 12-turn Q&A session over that manual.\n\nPlacing Breakpoint 1 after `system` guarantees global reuse across departments; Breakpoint 2 after the regional manual gives intra-department reuse; and Breakpoint 3 on the previous turn in `messages` lets each new follow-up turn reuse all prior conversation tokens cleanly."
+        },
+        {
+          "h": "Reusable packaging with Agent Skills and progressive disclosure",
+          "body": "**Modular Agent Skills prevent prompt bloat while preserving high cache hit rates across specialized workflows.**\n\nInstead of cramming dozens of niche runbooks into one monolithic `system` prompt, package each capability as an **Agent Skill** (`SKILL.md` with clear frontmatter `name` and `description`, plus supporting scripts or reference files). At startup, only the compact Skill descriptors sit in the cached prefix (~dozens of tokens per Skill). When a task matches a Skill, Claude loads that specific `SKILL.md` on demand—and if a session runs multiple turns using that Skill, the loaded Skill block itself can sit behind a session cache breakpoint."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Adding `cache_control` to `system` caches `system` independently even if `tools` changed on that call.",
+          "fact": "Because the prefix order is `tools` -> `system` -> `messages`, any change to `tools` invalidates the `system` cache downstream."
+        },
+        {
+          "myth": "Prompt caching works well for short 200-token system prompts.",
+          "fact": "Models enforce a minimum cacheable token threshold (e.g., 1,024–4,096 tokens depending on model tier); prefixes below the minimum are ignored by the cache."
+        },
+        {
+          "myth": "Packaging workflows as Agent Skills means injecting every Skill's full markdown into every prompt.",
+          "fact": "Agent Skills rely on progressive disclosure: lightweight metadata is exposed first, and full instructions/resources load only when invoked."
+        }
+      ],
+      "scenario": {
+        "title": "The one-line timestamp that erased $18,000/month in cache savings",
+        "story": "A legal tech platform built a contract-review assistant that sent a 2,000-token `tools` list, a 3,500-token playbook `system` prompt, and an 18,000-token standard clause library on every request—all marked with `cache_control: {\"type\": \"ephemeral\"}`. Despite steady traffic of 40 requests per minute, billing telemetry showed near-zero `cache_read_input_tokens` and heavy `cache_creation_input_tokens` charges.\n\nInspecting the request builder exposed two culprits. First, line 2 of the `system` prompt interpolated `Session started: {datetime.now().isoformat()}` to the second. Second, the `tools` array was built from a Python `set` iteration whose order shifted across worker restarts. Every worker and every second wrote a brand-new 23,500-token cache entry that expired unused.\n\nThe platform team sorted `tools` deterministically by tool name, moved the static playbook and clause library into immutable system blocks with Breakpoint 1, and shifted the current date (truncated to day granularity when needed) plus user query into the trailing `user` message after the breakpoint. Cache hit rates jumped from 2% to 94% within ten minutes, cutting input token costs by more than 80%."
+      },
+      "example": {
+        "title": "Static-to-dynamic multi-breakpoint request builder",
+        "lang": "python",
+        "code": "import anthropic\n\nclient = anthropic.Anthropic()\n\n# Keep tools deterministically sorted so the prefix stays byte-identical\nsorted_tools = sorted(TOOLS, key=lambda t: t[\"name\"])\nsorted_tools[-1] = {**sorted_tools[-1], \"cache_control\": {\"type\": \"ephemeral\"}}\n\nresponse = client.messages.create(\n    model=\"claude-sonnet-4-5\",\n    max_tokens=1024,\n    tools=sorted_tools,\n    system=[\n        {\"type\": \"text\", \"text\": CORE_POLICY_PROMPT},\n        {\n            \"type\": \"text\",\n            \"text\": SHARED_DOMAIN_CORPUS,\n            \"cache_control\": {\"type\": \"ephemeral\"},\n        },\n    ],\n    messages=[\n        {\n            \"role\": \"user\",\n            \"content\": f\"[Date: {current_date_iso}] [Tenant: {tenant_id}]\\n{user_query}\",\n        }\n    ],\n)",
+        "variants": {
+          "csharp": "using Anthropic;\nusing Anthropic.Models.Messages;\n\nAnthropicClient client = new();\n// Keep tools deterministically sorted so the prefix stays byte-identical\nvar sortedTools = tools.OrderBy(t => t.Name).ToList();\nsortedTools[^1].CacheControl = new CacheControlEphemeral();\n\nvar response = await client.Messages.Create(new() {\n    Model = \"claude-sonnet-4-5\",\n    MaxTokens = 1024,\n    Tools = sortedTools,\n    System = [\n        new TextBlockParam { Text = corePolicyPrompt },\n        new TextBlockParam { Text = sharedDomainCorpus, CacheControl = new CacheControlEphemeral() }\n    ],\n    Messages = [\n        new() {\n            Role = Role.User,\n            Content = $\"[Date: {currentDateIso}] [Tenant: {tenantId}]\\n{userQuery}\"\n        }\n    ]\n});",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\n\nconst client = new Anthropic();\nconst sortedTools = [...TOOLS].sort((a, b) => a.name.localeCompare(b.name));\nsortedTools[sortedTools.length - 1] = {\n  ...sortedTools[sortedTools.length - 1],\n  cache_control: { type: \"ephemeral\" },\n};\n\nconst response = await client.messages.create({\n  model: \"claude-sonnet-4-5\",\n  max_tokens: 1024,\n  tools: sortedTools,\n  system: [\n    { type: \"text\", text: CORE_POLICY_PROMPT },\n    {\n      type: \"text\",\n      text: SHARED_DOMAIN_CORPUS,\n      cache_control: { type: \"ephemeral\" },\n    },\n  ],\n  messages: [\n    {\n      role: \"user\",\n      content: `[Date: ${currentDateIso}] [Tenant: ${tenantId}]\\n${userQuery}`,\n    },\n  ],\n});"
+        },
+        "notes": [
+          "Deterministic tool sorting guarantees worker processes never alter `tools` prefix ordering.",
+          "Breakpoint 1 on the last tool and Breakpoint 2 after `SHARED_DOMAIN_CORPUS` cache global and corpus layers cleanly.",
+          "Volatile metadata (`current_date_iso`, `tenant_id`, `user_query`) lives strictly *after* all breakpoints in the `user` turn."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Multi-Tenant Legal Document Workbench",
+          "title": "Debugging zero cache hits in a document Q&A pipeline",
+          "context": "A workbench sends: (1) `tools` (2,000 tokens), (2) a `system` block starting with `User: {user_email} | RequestTime: {utc_timestamp_ms}` followed by 5,000 tokens of legal rules and `cache_control`, and (3) a `user` message containing a 12,000-token contract PDF (queried 15 times per user session) followed by the user's question. Telemetry shows 0% cache hits and high `cache_creation_input_tokens` fees.",
+          "question": "Which refactoring restores prompt caching across both global rules and repeated contract questions?",
+          "options": [
+            {
+              "text": "Move `user_email` and `utc_timestamp_ms` out of `system` into the final uncached query block; keep `tools` + 5,000-token legal rules cached at Breakpoint 1; place the 12,000-token contract before the user question with Breakpoint 2.",
+              "trace": [
+                { "who": "app", "text": "Places tools + static legal rules at prefix with Breakpoint 1" },
+                { "who": "app", "text": "Places session contract PDF next with Breakpoint 2, followed by dynamic metadata & question" },
+                { "who": "system", "text": "Global rules hit across all users; contract PDF hits on turns 2-15" }
+              ],
+              "result": "good",
+              "verdict": "Fixes prefix stability and layers contract caching.",
+              "why": "Removing volatile fields from `system` enables global reuse of the 7,000-token rules prefix, while Breakpoint 2 caches the 12,000-token contract across the 15 session queries."
+            },
+            {
+              "text": "Keep `utc_timestamp_ms` in `system` and move `cache_control` to the end of the user's question.",
+              "trace": [
+                { "who": "app", "text": "Sends unique timestamp and unique question before breakpoint" },
+                { "who": "system", "text": "Still 0% cache hits on every call" }
+              ],
+              "result": "bad",
+              "verdict": "Still busts exact prefix matching.",
+              "why": "Both the millisecond timestamp and the changing question break exact prefix equality."
+            },
+            {
+              "text": "Remove `cache_control` from `system` and keep it only on `tools`.",
+              "trace": [
+                { "who": "app", "text": "Caches only 2,000 tokens of tools" },
+                { "who": "system", "text": "Leaves 5,000 legal rule tokens and 12,000 contract tokens uncached on every query" }
+              ],
+              "result": "bad",
+              "verdict": "Misses 17,000 cacheable prefix tokens.",
+              "why": "Leaving `user_email`/`utc_timestamp_ms` in `system` forces 17,000 repeated tokens to be billed at full input rate."
+            },
+            {
+              "text": "Format the contract PDF into randomized JSON chunks on each turn for robustness.",
+              "trace": [
+                { "who": "app", "text": "Mutates contract chunk ordering per turn" },
+                { "who": "system", "text": "Prevents contract prefix reuse across the 15 turns" }
+              ],
+              "result": "bad",
+              "verdict": "Destroys intra-session contract cache.",
+              "why": "Any per-turn reordering of the 12,000-token contract prevents caching across the session."
+            }
+          ],
+          "answer": 0,
+          "takeaway": "Order prompts strictly static-to-dynamic, evict timestamps and user IDs from cached prefixes, and place breakpoints after both global rules and session documents."
+        },
+        {
+          "scenario": "Enterprise Agent Skills Catalog",
+          "title": "Scaling 30 specialized team workflows without context bloat",
+          "context": "An internal engineering assistant supports 30 specialized procedures (database migrations, incident postmortems, SOC2 evidence exports, Terraform reviews, etc.), averaging 2,200 tokens of instructions each (66,000 tokens total). Most user sessions only invoke 1 procedure. Currently, all 30 procedures are concatenated into the `system` prompt on every session.",
+          "question": "Which packaging and caching design scales cleanly across all 30 workflows?",
+          "options": [
+            {
+              "text": "Keep all 66,000 tokens in `system` and simply add `cache_control` at the end.",
+              "trace": [
+                { "who": "app", "text": "Ships 66,000 mostly unused tokens on turn 1 of every session" },
+                { "who": "system", "text": "Pays large cache write premiums on sparse bursts and degrades instruction attention across 30 competing guides" }
+              ],
+              "result": "bad",
+              "verdict": "Suffers attention dilution and write waste.",
+              "why": "Eagerly loading 29 unused workflows dilutes model focus and forces huge initial token payloads."
+            },
+            {
+              "text": "Package each procedure as an Agent Skill (`SKILL.md`), keep only compact Skill names/descriptions in the cached global prefix, and dynamically load only the active Skill's `SKILL.md` into session context when matched.",
+              "trace": [
+                { "who": "app", "text": "Sends lightweight Skill index (~1,200 tokens) in cached global prefix" },
+                { "who": "claude", "text": "Matches 'incident postmortem' and loads that single 2,200-token SKILL.md" },
+                { "who": "system", "text": "Saves >60,000 tokens per session and sharpens adherence to the active guide" }
+              ],
+              "result": "good",
+              "verdict": "Combines progressive Skill loading with global prefix caching.",
+              "why": "Progressive disclosure avoids loading 29 irrelevant playbooks while keeping the compact Skill directory cached globally."
+            },
+            {
+              "text": "Run 30 parallel Haiku calls per user message, one with each procedure, and pick the longest reply.",
+              "trace": [
+                { "who": "app", "text": "Spikes 30x API calls per turn" },
+                { "who": "system", "text": "Explodes cost, rate limits, and merges contradictory replies" }
+              ],
+              "result": "bad",
+              "verdict": "30x fan-out is unsustainable and incoherent.",
+              "why": "Running every prompt 30 times multiplies cost and rate-limit pressure unnecessarily."
+            },
+            {
+              "text": "Delete half the procedures and instruct developers to memorize the rest.",
+              "trace": [
+                { "who": "system", "text": "Fails product scope for 15 missing workflows" }
+              ],
+              "result": "bad",
+              "verdict": "Drops required organizational capabilities.",
+              "why": "Packaging should support all 30 workflows on demand rather than removing features."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Package specialized procedures as Agent Skills with progressive disclosure so the cached base prefix holds only lightweight Skill metadata."
+        }
+      ],
+      "checks": [
+        {
+          "q": "In what order does the Messages API evaluate prompt cache prefixes?",
+          "a": "Strictly from `tools` first, then `system`, then `messages` in chronological order up to each `cache_control` breakpoint."
+        },
+        {
+          "q": "Why does putting a per-second timestamp inside the `system` prompt break caching?",
+          "a": "Cache matching requires an exact byte-identical prefix; changing the timestamp alters the prefix on every call, invalidating everything after it."
+        },
+        {
+          "q": "How do Agent Skills support both reuse and low context overhead?",
+          "a": "Agent Skills use progressive disclosure: only concise metadata (`name` + `description`) loads initially, while full `SKILL.md` instructions and scripts load only when invoked."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A multi-turn chat app caches `tools` (Breakpoint 1) and `system` (Breakpoint 2), plus turn 1-4 history. On turn 5, a bug dynamically toggles one boolean inside a tool description in `tools`. What happens to the caches?",
+          "options": [
+            "Only `tools` misses; `system` and turns 1-4 remain cache hits",
+            "Nothing misses because `system` has its own breakpoint",
+            "Because `tools` sits at the start of the prefix, changing it invalidates `tools`, `system`, and turns 1-4 downstream",
+            "Only turn 4 misses"
+          ],
+          "answer": 2,
+          "why": "Prefix caching is cumulative from the start (`tools` -> `system` -> `messages`); mutating `tools` invalidates every downstream breakpoint."
+        },
+        {
+          "q": "An architecture team processes bursts of queries every 25 minutes using a shared 30,000-token regulatory manual. With a 5-minute default cache TTL, every burst pays full cache-write rates. Which change addresses this?",
+          "options": [
+            "Configure the extended 1-hour cache TTL (`ttl: \"1h\"`) where supported so the 30,000-token manual stays warm across 25-minute gaps",
+            "Move the regulatory manual into the `user` message after the question",
+            "Split the manual into 200-token uncached chunks",
+            "Disable `cache_control` completely"
+          ],
+          "answer": 0,
+          "why": "When call spacing exceeds the 5-minute default TTL (e.g., 25-minute gaps), extended 1-hour cache retention preserves warm hits across bursts."
+        },
+        {
+          "q": "Where should volatile per-request metadata like `current_utc_date`, `session_id`, and `user_tier` live in a cached architecture?",
+          "options": [
+            "At the very top of `system` before static rules",
+            "Inside the `description` of the first tool",
+            "Repeated before every breakpoint",
+            "After the final `cache_control` breakpoint, inside the dynamic `user` message turn"
+          ],
+          "answer": 3,
+          "why": "Placing dynamic values after all breakpoints leaves the static `tools` and `system` prefix identical across requests."
+        },
+        {
+          "q": "Why should a large organization package shared workflows as modular Agent Skills rather than one 50,000-token `system` prompt?",
+          "options": [
+            "Agent Skills bypass all API authentication checks",
+            "Agent Skills enable progressive disclosure—keeping global prefix tokens small and loading full instructions only when a task triggers that Skill",
+            "Agent Skills make `max_tokens` unlimited",
+            "Agent Skills automatically convert Haiku into Opus"
+          ],
+          "answer": 1,
+          "why": "Progressive disclosure loads only relevant Skill instructions on demand, minimizing token overhead and maximizing reuse of the compact global prefix."
+        }
+      ]
+    }
+  },
+  {
+    "id": "2.6",
+    "domain": 2,
+    "title": "Reasoning effort and context lifecycle",
+    "summary": "Long-running agents fail when reasoning effort is misallocated across turns or when context accumulates stale tool outputs until performance rots. Architects balance adaptive reasoning effort against latency SLAs and choose among context editing, compaction, and external memory tools to sustain accuracy over multi-hour sessions.",
+    "keyPoints": [
+      "Tune **reasoning effort** (`low`, `medium`, `high`, `max` / explicit thinking budget) per step complexity—high effort for planning and synthesis, low/medium effort for routine tool dispatch or simple checks.",
+      "Recognize **context rot**: even before hitting the hard token ceiling, filling the context window with stale intermediate `tool_result`s and abandoned branches degrades instruction adherence.",
+      "Use **context editing** (e.g., clearing older raw `tool_result` or `thinking` blocks in-place while retaining recent turns) to shed heavy ephemeral payloads without losing active state.",
+      "Use **compaction** (structured summarization of completed phases into a concise state checkpoint + keeping recent raw turns) when multi-phase sessions approach context limits and need narrative continuity.",
+      "Use the **memory tool / external persistent store** when facts, decisions, or inventories must survive across sessions, exceed safe in-context volume, or be selectively queried on demand.",
+      "Evaluate the **cache interaction** of lifecycle operations: aggressive mid-prefix deletion invalidates prompt caches, whereas append-only compaction checkpoints or server-side context editing preserves prefix reuse."
+    ],
+    "traps": [
+      {
+        "wrong": "Run `effort: \"max\"` or maximum thinking budget on every turn of a 40-turn file-gathering agent.",
+        "why": "Routine file reads and tool calls gain little from maximal reasoning while incurring multi-second delays and heavy thinking token bills on every turn."
+      },
+      {
+        "wrong": "Assume a 200K+ context window means you never need compaction, context editing, or memory management.",
+        "why": "Long noisy histories suffer attention dilution ('context rot'), escalating cost, and slow time-to-first-token long before the hard limit is hit."
+      },
+      {
+        "wrong": "Compact conversation history into a vague 2-sentence summary that drops exact file paths, IDs, and rejected hypotheses.",
+        "why": "Lossy compaction causes the agent to repeat already-failed searches or lose verified identifiers; compaction must follow a structured schema preserving key state."
+      },
+      {
+        "wrong": "Mutate turn 1 or turn 2 of `messages` on every single turn to trim bytes.",
+        "why": "Constantly rewriting the early prefix invalidates your prompt cache on every turn; batch context edits at threshold boundaries or checkpoint cleanly."
+      }
+    ],
+    "rule": "Allocate reasoning effort to the cognitive difficulty of each phase, and sustain long sessions by stripping stale tool noise (context editing), checkpointing phases (compaction), or externalizing durable facts (memory tool).",
+    "scenarios": [
+      "Autonomous Codebase Migration Agent",
+      "Multi-Day Customer Onboarding Concierge",
+      "Long-Horizon Security Incident Investigator"
+    ],
+    "examTip": "Distinguish the three lifecycle mechanisms cleanly: **context editing** trims stale tool/thinking payloads inside the current session; **compaction** summarizes completed phases when the window fills; **memory tool** persists durable structured facts across sessions or outside the active window.",
+    "study": {
+      "plain": "Running an AI agent for 60 turns without housekeeping is like cooking a 10-course meal without ever clearing dirty bowls off the counter—eventually there's no room to chop, and you grab the wrong spice. You also don't need a 10-minute philosophical brainstorm just to peel a carrot. Tuning thinking effort and choosing when to clear bowls, write a phase summary, or file notes into a pantry keeps long agents sharp and fast.",
+      "analogy": "Context editing is clearing used prep bowls off the counter; compaction is writing down 'sauce base finished, saved in pot B' before starting dessert; a memory tool is storing recipes and inventory in a binder you open across different days.",
+      "diagram": {
+        "type": "hub",
+        "title": "Long-Session Lifecycle & Effort Controls",
+        "center": { "label": "Long-Running Agent", "note": "Balance latency, cost & accuracy over 30-200+ turns" },
+        "spokes": [
+          { "label": "Reasoning Effort", "note": "Low for dispatch; High for planning & synthesis" },
+          { "label": "Context Editing", "note": "Clear stale raw tool_results & old thinking blocks" },
+          { "label": "Compaction", "note": "Structured phase brief when context nears threshold" },
+          { "label": "Memory Tool", "note": "Persist durable facts & IDs across sessions" }
+        ]
+      },
+      "sections": [
+        {
+          "h": "Dynamic reasoning effort allocation across workflow phases",
+          "body": "**Allocating identical maximum reasoning effort to every agent turn wastes latency and budget where simple execution suffices.**\n\nModern Claude workflows separate **planning/adjudication turns** from **routine execution turns**. When an agent is parsing directory listings or confirming a schema lookup, `low` or `medium` reasoning effort keeps turn latency snappy and thinking token spend minimal. When the agent hits a failing test suite, resolves conflicting migration constraints, or synthesizes a final root-cause report, raising effort to `high` or `max` allocates deep backtracking precisely where accuracy depends on it."
+        },
+        {
+          "h": "Context editing vs. compaction vs. memory tool",
+          "body": "**Each context lifecycle mechanism solves a distinct scale and continuity bottleneck.**\n\n**Context editing** (such as clearing old raw `tool_result` outputs or older `thinking` blocks while keeping tool names, concise stubs, and recent turns) works best when a session generates bulky intermediate inspection logs that are no longer needed once a step succeeds. **Compaction** fires when overall conversation length approaches a threshold (e.g., 60–75% of target budget) and distills older phases into a structured handoff summary (completed goals, modified files, open blockers, verified constraints) while keeping the latest N turns verbatim.\n\nThe **memory tool** (or external state store) is required when knowledge must outlive a single session—such as tracking multi-week customer onboarding preferences, project architectural invariants, or large task checklists that should be queried selectively rather than pinned inside every prompt."
+        },
+        {
+          "h": "Protecting accuracy and prompt caching during lifecycle maintenance",
+          "body": "**Naive context trimming breaks both prompt caches and agent accuracy.**\n\nIf an application mutates `messages[1]` on every single turn to shave tokens, every turn misses the prompt cache and pays full input write rates. Instead, trigger context editing or compaction **at periodic watermark thresholds** so the prefix stays immutable across multiple consecutive turns between cleanups.\n\nEqually critical, compaction prompts must use an explicit **state-preservation template** (preserving exact IDs, failing assertions, user constraints, and decision rationale) so the agent never loses hard-won precision or repeats already-failed tool calls."
+        }
+      ],
+      "misconceptions": [
+        {
+          "myth": "Setting `effort: \"max\"` always produces the best production agent.",
+          "fact": "Running max effort on simple tool calls creates huge latency spikes and unnecessary thinking charges without improving deterministic steps."
+        },
+        {
+          "myth": "Compaction and a persistent memory tool do the exact same job.",
+          "fact": "Compaction compresses in-session history when a single run grows long; a memory tool stores structured facts externally so they persist and stay searchable across separate sessions."
+        },
+        {
+          "myth": "Deleting raw `tool_result` blocks every turn improves performance because context stays smallest.",
+          "fact": "Per-turn prefix mutation invalidates prompt caches continuously; batching context edits at watermarks preserves cache hit rates between cleanups."
+        }
+      ],
+      "scenario": {
+        "title": "Why a 70-turn codebase migration agent lost the plot at turn 45",
+        "story": "An enterprise platform team built an automated migration agent to upgrade microservices from an old auth SDK to OAuth 2.1. Each migration averaged 65 turns of file searches, AST inspections, test runs, and edits. Two problems emerged: every turn ran with maximum thinking budget (pushing single migrations past 22 minutes), and by turn 45 the agent started reverting earlier fixes or re-editing already-migrated files.\n\nTrace inspection showed 140,000 tokens of raw test stdout and stale file reads piling up in `messages`, diluting attention from the migration plan—plus the agent had no durable record when a run resumed the next day.\n\nThe architect introduced three controls: (1) set `effort` to `high` only for initial dependency planning and post-failure root cause analysis, dropping routine file edits and test polling to `low`; (2) enabled context editing to clear raw tool payloads older than the last 6 turns at a 90K-token watermark; and (3) added a structured memory file tracking `migrated_files`, `failing_tests`, and `architectural_decisions` across turns and resumed runs. Migration time dropped from 22 minutes to 6 minutes, and turn-45 regressions vanished."
+      },
+      "example": {
+        "title": "Adaptive effort routing with structured phase compaction checkpoint",
+        "lang": "python",
+        "code": "import anthropic\n\nclient = anthropic.Anthropic()\n\ndef run_agent_step(messages: list, phase: str, estimated_tokens: int) -> object:\n    # Allocate high thinking effort only for planning/debugging phases\n    effort = \"high\" if phase in (\"plan\", \"debug_failure\") else \"low\"\n\n    if estimated_tokens > 90_000:\n        messages = compact_older_turns(\n            messages,\n            keep_recent=6,\n            preserve_fields=[\"goal\", \"verified_ids\", \"modified_files\", \"open_errors\"],\n        )\n\n    return client.messages.create(\n        model=\"claude-sonnet-4-5\",\n        max_tokens=4096,\n        thinking={\"type\": \"adaptive\"},\n        output_config={\"effort\": effort},\n        messages=messages,\n    )",
+        "variants": {
+          "csharp": "using Anthropic;\n\nAnthropicClient client = new();\n\npublic async Task<Message> RunAgentStep(List<MessageParam> messages, string phase, int estimatedTokens)\n{\n    var effort = (phase == \"plan\" || phase == \"debug_failure\") ? \"high\" : \"low\";\n\n    if (estimatedTokens > 90_000)\n    {\n        messages = await CompactOlderTurns(messages, keepRecent: 6,\n            preserveFields: [\"goal\", \"verified_ids\", \"modified_files\", \"open_errors\"]);\n    }\n\n    return await client.Messages.Create(new() {\n        Model = \"claude-sonnet-4-5\",\n        MaxTokens = 4096,\n        Thinking = new ThinkingConfigAdaptive(),\n        OutputConfig = new OutputConfig { Effort = effort },\n        Messages = messages\n    });\n}",
+          "typescript": "import Anthropic from \"@anthropic-ai/sdk\";\n\nconst client = new Anthropic();\n\nexport async function runAgentStep(\n  messages: Anthropic.MessageParam[],\n  phase: \"plan\" | \"execute\" | \"debug_failure\",\n  estimatedTokens: number,\n) {\n  const effort = phase === \"plan\" || phase === \"debug_failure\" ? \"high\" : \"low\";\n\n  const activeMessages = estimatedTokens > 90_000\n    ? await compactOlderTurns(messages, {\n        keepRecent: 6,\n        preserveFields: [\"goal\", \"verified_ids\", \"modified_files\", \"open_errors\"],\n      })\n    : messages;\n\n  return client.messages.create({\n    model: \"claude-sonnet-4-5\",\n    max_tokens: 4096,\n    thinking: { type: \"adaptive\" },\n    output_config: { effort },\n    messages: activeMessages,\n  });\n}"
+        },
+        "notes": [
+          "Effort scales dynamically (`high` for planning and debugging, `low` for routine execution) to protect latency SLAs.",
+          "Compaction triggers at a watermark (`90_000` tokens) rather than every turn, preserving cache hits between cleanups.",
+          "Explicit `preserve_fields` prevents compaction summaries from dropping exact IDs, modified paths, or active error states."
+        ]
+      },
+      "labs": [
+        {
+          "scenario": "Long-Horizon Security Incident Investigator",
+          "title": "Sustaining accuracy over 60 turns of noisy log inspection",
+          "context": "A SOC incident agent runs 50–70 turns per alert, inspecting large CloudTrail and Kubernetes log payloads via tools. After turn 35, it begins hallucinating previously checked IP addresses and breaching its 90-second turn latency SLA because every turn runs maximum thinking over 150,000 tokens of old raw log dumps.",
+          "question": "Which combination of reasoning effort and context lifecycle strategy fixes both latency and late-turn accuracy?",
+          "options": [
+            {
+              "text": "Keep maximum thinking on every turn and append an instruction telling Claude to pay closer attention to old logs.",
+              "trace": [
+                { "who": "claude", "text": "Continues deep thinking over 150k noisy tokens each turn" },
+                { "who": "system", "text": "Latency stays >90s and attention dilution persists" }
+              ],
+              "result": "bad",
+              "verdict": "Fails to cure context bloat or effort latency.",
+              "why": "Prompt exhortations do not remove 150,000 tokens of stale log noise or reduce thinking-token latency."
+            },
+            {
+              "text": "Use `low`/`medium` effort on routine log-fetch turns and `high` effort on hypothesis synthesis; apply watermark context editing to clear raw log `tool_result`s older than the last 5 turns while retaining structured IOC findings in session state.",
+              "trace": [
+                { "who": "app", "text": "Clears stale raw log dumps at watermark, keeping verified IOC summary + recent 5 turns" },
+                { "who": "claude", "text": "Fetches logs fast at low effort; reasons deeply at high effort on clean evidence" },
+                { "who": "system", "text": "Turn latency drops well under 90s and late-turn IP accuracy recovers" }
+              ],
+              "result": "good",
+              "verdict": "Controls both noisy log rot and excessive effort.",
+              "why": "Clearing stale raw tool outputs removes context rot while structured IOC retention preserves exact IPs, and phase-based effort keeps routine turns fast."
+            },
+            {
+              "text": "Truncate the session unconditionally at turn 20 and ask the SOC analyst to finish manually.",
+              "trace": [
+                { "who": "system", "text": "Aborts valid 50-turn investigations prematurely" }
+              ],
+              "result": "bad",
+              "verdict": "Sacrifices core product functionality.",
+              "why": "Stopping at turn 20 fails the workload requirement instead of managing context lifecycle properly."
+            },
+            {
+              "text": "Clear all prior messages including the initial alert and every finding on every single turn.",
+              "trace": [
+                { "who": "app", "text": "Erases all findings and mutates prefix every turn" },
+                { "who": "system", "text": "Agent loops endlessly re-fetching the same logs and gets 0% cache hits" }
+              ],
+              "result": "bad",
+              "verdict": "Causes amnesia and destroys cache reuse.",
+              "why": "Wiping findings every turn causes infinite re-investigation and continuous cache misses."
+            }
+          ],
+          "answer": 1,
+          "takeaway": "Clear bulky stale `tool_result` payloads at watermarks while retaining verified findings, and reserve high reasoning effort for synthesis turns."
+        },
+        {
+          "scenario": "Multi-Day Customer Onboarding Concierge",
+          "title": "Choosing between compaction alone and a persistent memory tool",
+          "context": "An enterprise onboarding agent guides customer IT admins through a 3-week deployment across 12 separate chat sessions. Each session needs instant recall of decisions made days earlier (SSO provider choice, IP allowlists, excluded departments) without re-asking the admin or loading 12 full transcripts into every new session.",
+          "question": "Which context lifecycle strategy fits this multi-week, multi-session requirement?",
+          "options": [
+            {
+              "text": "Re-inject all 12 full prior transcripts into `messages` on every session start and raise `max_tokens`.",
+              "trace": [
+                { "who": "app", "text": "Loads tens of thousands of stale greeting and troubleshooting turns on session 12" },
+                { "who": "system", "text": "Slow startup, high cost, and conflicting superseded choices in old chats" }
+              ],
+              "result": "bad",
+              "verdict": "Wasteful and prone to stale-decision confusion.",
+              "why": "Replaying 12 full historical transcripts wastes tokens and exposes superseded choices alongside current ones."
+            },
+            {
+              "text": "Rely exclusively on single-session ephemeral compaction without external persistence.",
+              "trace": [
+                { "who": "app", "text": "Starts session 2 next Tuesday with empty memory" },
+                { "who": "claude", "text": "Re-asks the admin for SSO provider and IP allowlists" }
+              ],
+              "result": "bad",
+              "verdict": "Loses state across session boundaries.",
+              "why": "Ephemeral in-context compaction does not survive when a new session starts days later unless persisted externally."
+            },
+            {
+              "text": "Use a persistent memory tool / external state store to record verified onboarding decisions (`sso_provider`, `allowlist_cidrs`, `exclusions`) as tasks complete, loading or querying only those durable state records in subsequent sessions (paired with compaction within any long single session).",
+              "trace": [
+                { "who": "tool", "text": "Persists verified SSO and allowlist choices to customer memory store" },
+                { "who": "claude", "text": "Session 8 reads compact decision state immediately without re-asking" },
+                { "who": "system", "text": "Accurate continuity across 3 weeks with minimal token footprint" }
+              ],
+              "result": "good",
+              "verdict": "Matches memory tool to cross-session durability.",
+              "why": "A memory tool persists structured authoritative decisions across separate sessions over weeks without replaying noisy old transcripts."
+            },
+            {
+              "text": "Set prompt caching TTL to 5 minutes so session 1 stays cached for 3 weeks.",
+              "trace": [
+                { "who": "system", "text": "Cache expires after 5 minutes of inactivity; does not store application state" }
+              ],
+              "result": "bad",
+              "verdict": "Confuses ephemeral prompt cache with durable state.",
+              "why": "Prompt caching optimizes inference speed/cost within TTL windows; it is not a durable multi-week database."
+            }
+          ],
+          "answer": 2,
+          "takeaway": "Use a memory tool for durable structured facts that must survive across separate sessions; use compaction and context editing inside long single sessions."
+        }
+      ],
+      "checks": [
+        {
+          "q": "When should you choose context editing over full compaction?",
+          "a": "When recent turns and the main plan remain valid, and bloat comes primarily from large stale `tool_result`s or old `thinking` blocks that can be cleared without summarizing away recent context."
+        },
+        {
+          "q": "Why should compaction or context editing trigger at watermark thresholds rather than every turn?",
+          "a": "Mutating early turns on every single call invalidates the prompt cache continuously; batching cleanup at watermarks preserves cache hits across turns between edits."
+        },
+        {
+          "q": "What must a structured compaction summary always preserve in a coding or operations agent?",
+          "a": "Exact identifiers (file paths, IDs, line numbers), verified facts, active error states, user constraints, and already-attempted dead ends so the agent does not repeat failed work."
+        }
+      ],
+      "quiz": [
+        {
+          "q": "A 50-turn coding agent keeps re-discovering the same bug because its compaction summary overwrote failing test paths with 'investigated auth tests'. What is the fix?",
+          "options": [
+            "Disable compaction and hope the 200K window never fills",
+            "Use a structured compaction template that explicitly preserves modified file paths, exact failing test names, error codes, and ruled-out hypotheses",
+            "Switch to `effort: \"low\"` on all turns",
+            "Delete all `tool_use` blocks from turn 1"
+          ],
+          "answer": 1,
+          "why": "Unstructured vague summaries lose critical identifiers; a structured compaction template retains exact paths, errors, and ruled-out branches."
+        },
+        {
+          "q": "Which scenario requires a persistent memory tool rather than solely in-session context editing?",
+          "options": [
+            "A 3-turn single-request SQL formatter",
+            "Removing a 20,000-token HTML payload inside a 10-turn loop",
+            "A multi-week customer implementation assistant that must remember confirmed architecture choices across 15 separate sessions",
+            "Keeping `tools` sorted for prompt caching"
+          ],
+          "answer": 2,
+          "why": "Cross-session continuity over weeks cannot rely on in-session context alone; durable structured memory is required."
+        },
+        {
+          "q": "An agent takes 18 turns per task: 15 turns are simple file fetches and schema checks, and 3 turns are complex root-cause synthesis. Currently all 18 turns run `effort: \"max\"`, breaking the latency budget. What should the architect change?",
+          "options": [
+            "Route routine fetch/check turns at `low`/`medium` effort and reserve `high`/`max` effort for the 3 synthesis turns",
+            "Turn off `max_tokens` completely",
+            "Drop effort to `low` for the 3 complex synthesis turns too",
+            "Move the agent to the Message Batches API for interactive chat"
+          ],
+          "answer": 0,
+          "why": "Phase-based effort allocation eliminates wasted thinking latency on routine steps while preserving deep reasoning for synthesis."
+        },
+        {
+          "q": "Why does clearing stale `tool_result`s only at a 70% context watermark outperform trimming turn 2 on every single turn?",
+          "options": [
+            "Turn 2 cannot be edited in Python",
+            "Watermarks automatically disable safety checks",
+            "Every-turn trimming doubles `max_tokens`",
+            "Watermark batching keeps the prefix immutable for consecutive turns so prompt cache reads still hit between cleanups"
+          ],
+          "answer": 3,
+          "why": "Batching edits at watermarks avoids busting the prompt cache prefix on every individual turn."
+        }
+      ]
+    }
+  }
+]

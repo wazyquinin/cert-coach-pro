@@ -6,8 +6,8 @@
 
 **Study, practise and track your way to the Claude certification exams. Offline first, on desktop and Android.**
 
-[![Version](https://img.shields.io/badge/version-2.0.0-C15F3C?style=for-the-badge)](package.json)
-[![Question bank](https://img.shields.io/badge/question_bank-210_questions-D97757?style=for-the-badge)](data/default-bank.json)
+[![Version](https://img.shields.io/badge/version-2.1.0-C15F3C?style=for-the-badge)](package.json)
+[![Exams](https://img.shields.io/badge/exams-5_certifications-D97757?style=for-the-badge)](data/exams.json)
 [![License](https://img.shields.io/badge/license-MIT-5A5A52?style=for-the-badge)](LICENSE)
 
 [![Electron](https://img.shields.io/badge/Electron-44-47848F?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org/)
@@ -18,7 +18,7 @@
 ![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)
 ![Android](https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white)
 
-[Features](#-features) · [Quick start](#-quick-start) · [Installers](#-build-installers) · [Android](#-android-app) · [Sync](#-sync-between-devices) · [Docs](#-in-depth)
+[Download](https://github.com/wazyquinin/claudecodecertificate/releases/latest) · [Features](#-features) · [Quick start](#-quick-start) · [Installers](#-build-installers) · [Android](#-android-app) · [Sync](#-sync-between-devices) · [Docs](#-in-depth)
 
 <br />
 
@@ -35,13 +35,13 @@
 <td width="50%" valign="top">
 
 ### 🎯 Train
-Quick drills, quizzes and mock exams from a **210-question built-in bank**: no API key, no cost. An adaptive level (1–5), spaced repetition and a *recommended next session* aim every session at what is holding you back.
+Quick drills, baseline diagnostics, quizzes, and mock exams **100% offline out of the box** using 864 curriculum quiz & scenario lab items — or from your custom **question bank** (generated in bulk at 50% off with the Batch API or imported from a shared bank file) or live with Claude. Includes distractor strikethrough, adaptive level (1–5), spaced repetition, and a *recommended next session*.
 
 </td>
 <td width="50%" valign="top">
 
 ### 📖 Learn
-**30 guided lessons**, one per task statement. Each has five steps: Learn, Example (Python / C# / TypeScript), Playground, Revise and Quiz. It also includes a rule drill, hands-on exercises, a glossary and a printable cheat sheet.
+**139 guided lessons across all 5 certifications** (ordered easiest → toughest: `CCAO-F`, `CCDV-F`, `CCAR-F`, `CCDV-P`, `CCAR-P`), one per task statement. Each has five steps: Learn, Example (Python / C# / TypeScript for technical tracks; workplace workflows for `CCAO-F`), Playground, Revise and Quiz, plus a rule drill, active-recall flashcards, an exam cram sheet, hands-on exercises, a glossary and printable cheat sheets.
 
 </td>
 </tr>
@@ -49,13 +49,13 @@ Quick drills, quizzes and mock exams from a **210-question built-in bank**: no A
 <td valign="top">
 
 ### ⏱️ Exam simulation
-**60 questions in 120 minutes** from 4 random scenarios in the official domain split, with flags, a question map, review & submit, and an auto-submit at 0:00.
+**60–70 questions in 120 minutes** matching each exam's official item count, scored/unscored structure and domain weights, with option strikethrough, real-time pacing, clock-freezing pause mode, flags, palette/review filtering, and one-click missed-item remediation.
 
 </td>
 <td valign="top">
 
 ### 📊 Progress
-An exam-readiness gauge, accuracy per domain, your weakest task statements, streaks, a daily chart and a task-statement heatmap.
+A 4-pillar exam readiness checklist (lessons, labs, flashcards & traps, timed pace), weighted domain readiness gauge, weakest task statements, streaks, charts, and task heatmap.
 
 </td>
 </tr>
@@ -77,7 +77,7 @@ Add an API key for fresh questions, bank generation with the **Batch API** (50% 
 
 > **Runs next to v1.** Pro has its own name, app ID and data folder, so it installs alongside the original *Claude Cert Coach* without touching its data.
 
-**Exams:** Architect – Foundations (`CCAR-F`, the full curriculum and question bank), plus Developer – Foundations (`CCDV-F`), Associate – Foundations (`CCAO-F`) and Architect – Professional (`CCAR-P`). Each exam keeps its own progress. Switch between them in **Settings → Exam**.
+**Exams (ordered easiest → toughest):** All 5 certifications include full 5-step interactive curricula, interactive scenario labs, rule drills, glossaries, hands-on exercises and printable cheat sheets: Associate – Foundations (`CCAO-F`, Tier 1 · 21 lessons), Developer – Foundations (`CCDV-F`, Tier 2 · 24 lessons), Architect – Foundations (`CCAR-F`, Tier 3 · 30 lessons), Developer – Professional (`CCDV-P`, Tier 4 · 25 lessons), and Architect – Professional (`CCAR-P`, Tier 5 · 39 lessons). Each exam keeps its own progress. Switch between them from the top bar or **Settings → Exam**.
 
 <div align="center">
 <img src="docs/screenshots/learn.png" width="49%" alt="Learn: a guided lesson" />
@@ -90,6 +90,8 @@ Add an API key for fresh questions, bank generation with the **Batch API** (50% 
 ---
 
 ## 🚀 Quick start
+
+> **Prebuilt downloads:** Grab the latest Android APK (`ClaudeCertCoachPro-2.1.0.apk`) or Linux AppImage (`ClaudeCertCoachPro-2.1.0-x86_64.AppImage`) from [GitHub Releases](https://github.com/wazyquinin/claudecodecertificate/releases/latest). To run or build from source instead, follow the steps below.
 
 > **Requires** [Node.js](https://nodejs.org/) 18 or newer.
 
@@ -116,9 +118,9 @@ The installers are built with [electron-builder](https://www.electron.build/) an
 
 | Platform | Command | Output |
 |---|---|---|
-| ![Windows](https://img.shields.io/badge/-Windows-0078D4?style=flat-square&logo=windows&logoColor=white) | `npm run dist:win` | `dist/Claude Cert Coach Pro Setup 2.0.0.exe` (NSIS installer) |
-| ![macOS](https://img.shields.io/badge/-macOS-000000?style=flat-square&logo=apple&logoColor=white) | `npm run dist:mac` | `dist/Claude Cert Coach Pro-2.0.0.dmg` |
-| ![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black) | `npm run dist -- --linux AppImage` | `dist/Claude Cert Coach Pro-2.0.0.AppImage` |
+| ![Windows](https://img.shields.io/badge/-Windows-0078D4?style=flat-square&logo=windows&logoColor=white) | `npm run dist:win` | `dist/Claude Cert Coach Pro Setup 2.1.0.exe` (NSIS installer) |
+| ![macOS](https://img.shields.io/badge/-macOS-000000?style=flat-square&logo=apple&logoColor=white) | `npm run dist:mac` | `dist/Claude Cert Coach Pro-2.1.0.dmg` |
+| ![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black) | `npm run dist -- --linux AppImage` | `dist/Claude Cert Coach Pro-2.1.0.AppImage` |
 | ![Android](https://img.shields.io/badge/-Android-3DDC84?style=flat-square&logo=android&logoColor=white) | see [Android app](#-android-app) | `mobile/android/app/build/outputs/apk/debug/app-debug.apk` |
 
 ```bash
@@ -127,7 +129,7 @@ npm run dist -- --linux AppImage   # or: npm run dist:win / npm run dist:mac
 ```
 
 - Every installer bundles `src/`, `prompts/` and `data/`, so it ships with the built-in question bank and lessons.
-- **Linux:** make the AppImage executable, then run it: `chmod +x "dist/Claude Cert Coach Pro-2.0.0.AppImage"`.
+- **Linux:** make the AppImage executable, then run it: `chmod +x "dist/Claude Cert Coach Pro-2.1.0.AppImage"`.
 - **Windows and macOS** builds are not code-signed. Windows SmartScreen shows *More info → Run anyway*. On macOS, right-click the app → **Open** the first time.
 
 <details>
@@ -152,21 +154,21 @@ Run the commands from a normal terminal. In VS Code's terminal, clear `ELECTRON_
 
 ## 📱 Android app
 
-The Android app is the same app packaged with [Capacitor](https://capacitorjs.com/). It works **offline only**: the built-in bank, lessons, exam simulation, Progress and Sync all work, and live Claude features stay on the desktop.
+The Android app is the same app packaged with [Capacitor](https://capacitorjs.com/). It works **offline only**: all 5 certifications, all 139 guided lessons, Scenario Labs, Rule drill, Flashcards, Exam cram sheet, Exam simulation, Bank import/export, Backup/restore, theme/scale controls, Progress, and GitHub Sync all work, while live Claude API generation stays on the desktop.
 
 **Requirements:**
-- JDK 21. Newer JDKs, such as 25, don't work with the Android Gradle plugin.
+- JDK 21 (Newer JDKs, such as 25, don't work with the Android Gradle plugin).
 - The Android SDK, with `ANDROID_HOME` set (usually `~/Android/Sdk`).
 
 ```bash
 cd mobile
-npm install
+npm ci
 JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=$HOME/Android/Sdk npm run build
 ```
 
 `npm run build` does three things:
-1. `build-web.cjs` copies the desktop UI into `mobile/www`, bundles the exam data and lessons, and adds the phone layout (bottom tab bar and lesson drawer) and the offline `window.api`.
-2. `cap sync android` copies that into the Android project.
+1. `build-web.cjs` copies the desktop UI into `mobile/www`, bundles all 5 certifications, exams, and 139 lessons with per-exam metadata, converts dark theme tokens, and adds the phone layout (`mobile.css`), offline `window.api` (`mobile-api.js`), lesson drawer, and Android back-gesture navigation (`mobile-learn.js`).
+2. `cap sync android` copies `mobile/www` into `mobile/android/app/src/main/assets/public`.
 3. `gradlew assembleDebug` builds `mobile/android/app/build/outputs/apk/debug/app-debug.apk`.
 
 **Install:** copy the APK to the phone (USB, a cloud drive, or `tailscale file cp`) and open it. Allow *Install unknown apps* for your file manager when Android asks. Installing a newer APK over the old one keeps your data.
@@ -243,13 +245,13 @@ Domains are weighted like the exam, and the tick at 80% marks the exam-ready zon
 
 <br />
 
-**60 questions in 120 minutes** from **4 random scenarios** in the official domain split (16 / 11 / 12 / 12 / 9). Questions show only their scenario, as on the exam.
+**60–70 questions in 120 minutes** in the active exam's official item count and domain weights (for `CCAR-F`: 60 questions across 4 random scenarios in the 16 / 11 / 12 / 12 / 9 split; for the other four exams: 70 items, 60 scored). Questions show only their scenario, as on the exam.
 
-- Move freely between questions, change answers and **flag** questions for review.
-- Keyboard: <kbd>A</kbd>–<kbd>D</kbd> to answer, <kbd>F</kbd> to flag, <kbd>←</kbd> <kbd>→</kbd> to move.
-- **Review & submit** highlights unanswered questions, which count as wrong.
-- The clock keeps running if you close the app, and the exam submits automatically at 0:00.
-- **Results:** percent per domain, time used, lesson links for every missed task statement, and a full review.
+- Move freely between questions, change answers, **cross out distractors** (right-click or <kbd>Shift+A–D</kbd>), **flag** for review, and **pause** (<kbd>P</kbd>) to freeze the timer.
+- Keyboard: <kbd>A</kbd>–<kbd>D</kbd> to answer, <kbd>Shift+A</kbd>–<kbd>D</kbd> cross out, <kbd>F</kbd> flag, <kbd>R</kbd> review, <kbd>P</kbd> pause, <kbd>←</kbd> <kbd>→</kbd> move.
+- **Review & submit** filters unanswered and flagged questions, highlighting unanswered items (which count as wrong).
+- Live pacing indicator compares your progress against the official time budget (`On pace` / `ahead` / `behind`).
+- **Results:** percent per domain, time used, filtered review (`All`, `Missed & skipped`, `Flagged`), 1-click **Drill missed**, and lesson links for every missed task statement.
 - No scaled score is invented. The real exam reports 100–1,000 with a pass mark of 720.
 
 </details>
@@ -259,24 +261,26 @@ Domains are weighted like the exam, and the tick at 80% marks the exam-ready zon
 
 <br />
 
-**30 lessons**, one per CCA-F task statement, plus a quick reference (one decision rule per task statement) and a glossary of 60 terms.
+**139 lessons across all 5 certifications** (ordered easiest → toughest: `CCAO-F`: 21, `CCDV-F`: 24, `CCAR-F`: 30, `CCDV-P`: 25, `CCAR-P`: 39) — one per official task statement — plus a quick reference (one decision rule per task statement), a searchable glossary and official exam policies/scope.
 
 **Each lesson has five steps:**
-1. **📖 Learn:** plain words with an analogy, a diagram, a deep dive, *Myth vs fact* cards and a real-world story.
-2. **💻 Example:** an annotated example in Python, C# or TypeScript.
-3. **🧪 Playground:** 3 exam-style scenario labs per lesson, with mock runs of each option.
+1. **📖 Learn:** plain words with an analogy, official guide outline, a diagram, a deep dive, *Myth vs fact* cards and a real-world story.
+2. **💻 Example:** an annotated example in Python, C# or TypeScript (or workplace prompt/workflow examples for `CCAO-F`).
+3. **🧪 Playground:** 2–3 exam-style scenario labs per lesson, with animated mock runs of each option.
 4. **📝 Revise:** the decision rule, key points, common traps, an exam tip and quick-recall cards.
 5. **🎯 Quiz:** 4 questions. 3 of 4 right marks the lesson read.
 
 **More study tools:**
-- **Study path:** *Next on your path* follows the guide's recommended domain order.
+- **Study path:** *Next on your path* follows each exam's recommended domain order.
 - **Mastery meter:** Basics → Exam-level → Expert → Diabolical. Get 75% right to unlock the next level.
-- **⚡ Rule drill:** spaced-repetition flashcards built from all 120 lesson traps.
-- **📅 Exam date and daily plan:** a countdown and today's tasks.
-- **🖨️ Cheat sheet:** one printable page with all 30 decision rules.
-- **🛠️ Hands-on exercises:** the guide's 4 build exercises as checklists.
+- **⚡ Rule drill & 🃏 Active-recall flashcards:** spaced-repetition rule-drill traps plus self-test flashcards across decision rules, quick recall, and glossary terms.
+- **🎯 Exam cram sheet:** a 48-hour final review grouping your flagged lessons, personal notes, weak traps, exam-day policies, and every decision rule.
+- **📅 Exam date and daily plan:** a per-exam countdown and today's tasks.
+- **🖨️ Printable study pack:** choose a compact 1-page rules sheet or the full cram pack including your personal notes and exam tips.
+- **🔎 Search everything (`Ctrl+K`) & Quick exam switcher:** jump instantly to any lesson, rule, glossary term, question, or study action from the top bar.
+- **🛠️ Hands-on exercises:** each guide's practical projects as checklists.
 
-The lesson content lives in `data/learn.json` and `data/study/d1–d5.json`. After editing study files, run `node scripts/check-study.js`.
+`CCAR-F` content lives in `data/learn.json`, `data/exam.json` and `data/study/d1–d5.json`; the other four curricula live in `data/curricula/<examId>/` (`meta.json` + `d*.json`). After editing study files, run `node scripts/check-study.js` to validate all 139 lessons.
 
 </details>
 
@@ -285,10 +289,10 @@ The lesson content lives in `data/learn.json` and `data/study/d1–d5.json`. Aft
 
 <br />
 
-- **Built-in bank:** `data/default-bank.json` holds 210 questions, 7 for each of the 30 task statements, with answer letters balanced across A–D. It ships with every install.
+- **Default bank:** `data/default-bank.json` starts empty (0 pre-banked questions). Out-of-the-box offline practice uses the **Curriculum pool** (quizzes & scenario labs across all 139 lessons), or you can generate your own bank with your API key or import one shared by a teammate.
 - **Generate more with your key:** use the Batch API, which is 50% cheaper and usually returns within an hour. Choose 10–100 questions, a focus and a difficulty mix. The app checks running batches every minute and imports the results automatically.
-- **Browse:** the **Bank** tab searches every question and filters by domain, difficulty and your last result.
-- **Share:** **Export** writes a bank file and teammates **Import** it. To fold generated questions into the built-in bank, run `node scripts/build-default-bank.js`.
+- **Browse:** the **Bank** tab searches curriculum and custom questions, filters by source/domain/difficulty/result, lets you ★ Save questions for targeted review, and launches focused sessions.
+- **Share & Backup:** **Export** writes a shareable bank file (`Import` supports single-exam and multi-exam exports). **Settings → Your data → Backup & restore** exports or restores a single portable JSON backup of all progress, notes, flashcards, saved questions, and banks across all 5 exams. To fold generated questions into the built-in bank, run `node scripts/build-default-bank.js`.
 - **Question style:** `src/bank-style.js` enforces the guide's item style:
   - a second-person stem with no invented company names
   - Select TWO stated in the stem when it applies

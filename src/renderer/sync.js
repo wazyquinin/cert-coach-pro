@@ -15,7 +15,7 @@ const SYNC = {
   msg: '',
 };
 // Curriculum progress kept in localStorage (learn.js). examState (an exam in progress) and totalSpend stay per device.
-const SYNC_STORE = /^(lessonsRead(:.+)?|lessonStep|quizScores|labScores|drillBoxes|handsOn|lessonFlags|lastLesson|lessonNotes|learnFocus|quickRead|examDate|dailyGoal|codeLang)$/;
+const SYNC_STORE = /^((lessonsRead|lessonStep|quizScores|labScores|drillBoxes|flashBoxes|handsOn|lessonFlags|lastLesson|lessonNotes|examDate|savedQs)(:.+)?|learnFocus|quickRead|dailyGoal|codeLang)$/;
 const SYNC_KEYS = {
   'history.json': (h) => `${h.exam || ''}|${h.date}|${h.kind}|${h.title}`,
   'questions.json': (q) => q.id,
@@ -287,6 +287,37 @@ document.getElementById('set-sync')?.addEventListener('click', async (e) => {
     renderSync();
   }
 });
+
+async function exportStudyBackup() {
+  const files = await ipc.syncFiles();
+  const store = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && SYNC_STORE.test(k)) {
+      try {
+        store[k] = JSON.parse(localStorage.getItem(k));
+      } catch {}
+    }
+  }
+  const r = await ipc.exportBackup({ files, store });
+  if (r) toast('✓ Full study progress backup exported.');
+  return r;
+}
+async function importStudyBackup() {
+  const r = await ipc.importBackup();
+  if (!r) return null;
+  if (r.store && typeof r.store === 'object') {
+    for (const [k, v] of Object.entries(r.store)) {
+      if (!SYNC_STORE.test(k)) continue;
+      try {
+        localStorage.setItem(k, JSON.stringify(v));
+      } catch {}
+    }
+  }
+  toast('✓ Study backup restored. Reloading…');
+  setTimeout(() => location.reload(), 500);
+  return r;
+}
 
 // ---------- Schedule ----------
 (async () => {

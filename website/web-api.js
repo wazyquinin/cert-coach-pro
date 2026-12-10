@@ -126,7 +126,7 @@
       const b = await loadBundle();
       const ex = await activeExam();
       return {
-        appVersion: b.appVersion || '2.3.1',
+        appVersion: b.appVersion || '2.3.2',
         builtInCount: 0,
         guide: ex.version ? `${ex.id} Exam Guide v${ex.version}${ex.effective ? ` (${ex.effective})` : ''}` : null,
       };

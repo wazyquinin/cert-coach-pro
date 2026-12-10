@@ -1,4 +1,6 @@
 node_modules/
 dist/
+release-assets/
+all-assets/
 _site/
 *.log

@@ -8,7 +8,7 @@
 
 > **Independent & Unofficial Study Companion:** *Cert Coach Pro* is not affiliated with, endorsed by, sponsored by, or certified by **Anthropic, PBC**. `"Claude"` and `"Anthropic"` are trademarks of Anthropic, PBC. All lessons, scenario labs, flashcards, and practice questions are independently authored educational content.
 
-[![Version](https://img.shields.io/badge/version-2.3.1-C15F3C?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.3.2-C15F3C?style=for-the-badge)](CHANGELOG.md)
 [![Live Web App](https://img.shields.io/badge/Website_%26_Web_App-Live-297A4B?style=for-the-badge)](https://wazyquinin.github.io/cert-coach-pro/)
 [![Certifications](https://img.shields.io/badge/certifications-5_tracks-D97757?style=for-the-badge)](data/exams.json)
 [![Curriculum](https://img.shields.io/badge/curriculum-139_lessons_%C2%B7_864_items-3C6E58?style=for-the-badge)](docs/STUDY_GUIDE.md)
@@ -105,16 +105,17 @@ Rebuilt from the ground up with **Kotlin 2.4**, **Jetpack Compose**, and **Mater
 
 ## 🚀 Downloads and Quick Start
 
-### Option A: Prebuilt Releases (`v2.3.1`) & Live Web App
+### Option A: Prebuilt Releases (`v2.3.2`) & Live Web App
 
-- 🌐 **Use in Browser (Zero Install):** **[wazyquinin.github.io/cert-coach-pro](https://wazyquinin.github.io/cert-coach-pro/)** (Landing site + **[Live Web App](https://wazyquinin.github.io/cert-coach-pro/app/)**)
+- 🌐 **Use in Browser (Zero Install):** **[wazyquinin.github.io/cert-coach-pro](https://wazyquinin.github.io/cert-coach-pro/)** (Landing site, full Windows/macOS/Linux install guide & **[Live Web App](https://wazyquinin.github.io/cert-coach-pro/app/)**)
 - 📦 **Download Desktop & Android Installers** from **[GitHub Releases](https://github.com/wazyquinin/cert-coach-pro/releases/latest)**:
 
 | Platform | Release Asset | Installation |
 |---|---|---|
-| ![Android](https://img.shields.io/badge/-Android-3DDC84?style=flat-square&logo=android&logoColor=white) **Android 8.0+** | `CertCoachPro-2.3.1.apk` | Open on phone and allow *Install unknown apps*. Upgrades cleanly in place over `v2.2.x` (`io.github.wazyquinin.claudecertcoach`). |
-| ![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black) **Linux x64** | `CertCoachPro-2.3.1-x86_64.AppImage` | `chmod +x CertCoachPro-2.3.1-x86_64.AppImage && ./CertCoachPro-2.3.1-x86_64.AppImage` |
-| ![Windows](https://img.shields.io/badge/-Windows-0078D4?style=flat-square&logo=windows&logoColor=white) / ![macOS](https://img.shields.io/badge/-macOS-000000?style=flat-square&logo=apple&logoColor=white) | Build from source | Use `npm run dist:win` or `npm run dist:mac` below. |
+| ![Windows](https://img.shields.io/badge/-Windows-0078D4?style=flat-square&logo=windows&logoColor=white) **Windows 10/11 (x64)** | `CertCoachPro-Setup-2.3.2-x64.exe` | Run the NSIS installer (if SmartScreen prompts, choose **More info → Run anyway**). |
+| ![macOS](https://img.shields.io/badge/-macOS-000000?style=flat-square&logo=apple&logoColor=white) **macOS (M1–M4 / Intel)** | `CertCoachPro-2.3.2-mac-arm64.dmg`<br/>`CertCoachPro-2.3.2-mac-x64.dmg` | Drag **Cert Coach Pro.app** to **Applications**; run `xattr -cr "/Applications/Cert Coach Pro.app"` or confirm via **Privacy & Security → Open Anyway**. |
+| ![Linux](https://img.shields.io/badge/-Linux-FCC624?style=flat-square&logo=linux&logoColor=black) **Linux x64** | `CertCoachPro-2.3.2-x86_64.AppImage` | `chmod +x CertCoachPro-2.3.2-x86_64.AppImage && ./CertCoachPro-2.3.2-x86_64.AppImage` |
+| ![Android](https://img.shields.io/badge/-Android-3DDC84?style=flat-square&logo=android&logoColor=white) **Android 8.0+** | `CertCoachPro-2.3.2.apk` | Open on phone and allow *Install unknown apps*. Upgrades cleanly in place over `v2.2.x` (`io.github.wazyquinin.claudecertcoach`). |
 
 ### Option B: Run Desktop From Source
 
@@ -143,9 +144,9 @@ Desktop installers are packaged with [electron-builder](https://www.electron.bui
 
 | Platform | Command | Output Artifact |
 |---|---|---|
-| Windows (NSIS) | `npm run dist:win` | `dist/Cert Coach Pro Setup 2.3.1.exe` |
-| macOS (DMG) | `npm run dist:mac` | `dist/Cert Coach Pro-2.3.1.dmg` |
-| Linux (AppImage) | `npm run dist -- --linux AppImage` | `dist/Cert Coach Pro-2.3.1.AppImage` |
+| Windows (NSIS) | `npm run dist:win` | `dist/Cert Coach Pro Setup 2.3.2.exe` |
+| macOS (DMG) | `npm run dist:mac` | `dist/Cert Coach Pro-2.3.2.dmg` |
+| Linux (AppImage) | `npm run dist -- --linux AppImage` | `dist/Cert Coach Pro-2.3.2.AppImage` |
 
 ---
 
@@ -207,7 +208,7 @@ flowchart LR
 | **[Native Android Engineering](docs/ANDROID.md)** | Android Developers | Kotlin/Compose stack, `bundle-data.cjs` build integration, unit test suite, `adb` sideloading & SAF file schemas |
 | **[Sync & Data Reference](docs/SYNC_AND_DATA.md)** | Power Users & Integrators | Storage paths, `SYNC_STORE` key specs, 3-way merge rules, and portable JSON schemas for banks & backups |
 | **[Contributing & Content Guide](docs/CONTRIBUTING.md)** | Contributors | Adding curriculum lessons/diagrams, enforcing `src/bank-style.js` rules, running audits & release checklists |
-| **[Changelog](CHANGELOG.md)** | Everyone | Release history across `v2.3.1`, `v2.3.0`, `v2.2.x`, `v2.1.0`, and `v2.0.0` |
+| **[Changelog](CHANGELOG.md)** | Everyone | Release history across `v2.3.2`, `v2.3.1`, `v2.3.0`, `v2.2.x`, `v2.1.0`, and `v2.0.0` |
 
 ---
 

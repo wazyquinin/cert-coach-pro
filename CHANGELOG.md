@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [2.3.2] - 2026-12-10
+
+### Added
+- **Expanded Website & Cross-Platform GitHub Installation Portal (`website/`)**: Added interactive OS installation tabs (`Windows 10/11`, `macOS Apple Silicon & Intel`, `Linux x86_64`, `Android 8.0+`, and `Clone/Build + SHA-256 Checksums`) with one-click copyable CLI blocks, OS-specific SmartScreen/Gatekeeper/FUSE guidance, full 5-certification domain weight comparison matrix, 5-stage study roadmap, platform capability matrix, keyboard shortcut reference, Listen Mode showcase, gallery (including `phone-listen.png`), and 6-item FAQ.
+- **Automated Win / macOS / Linux GitHub Release Builds (`.github/workflows/release.yml`, `scripts/build-release-assets.cjs`)**: Multi-OS GitHub Actions matrix compiling and publishing Windows NSIS (`CertCoachPro-Setup-2.3.2-x64.exe`), macOS Apple Silicon & Intel DMGs (`CertCoachPro-2.3.2-mac-arm64.dmg` / `mac-x64.dmg`), and Linux AppImage (`CertCoachPro-2.3.2-x86_64.AppImage`) automatically on tagged releases.
+
+---
+
 ## [2.3.1] - 2026-12-10
 
 ### Fixed

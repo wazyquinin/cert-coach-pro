@@ -35,6 +35,13 @@
     } catch {}
   }
 
+  (() => {
+    const initTheme = (readJson('settings.json', {}) || {}).theme || 'light';
+    const sysDark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const dark = initTheme === 'dark' || (initTheme === 'system' && sysDark);
+    document.documentElement.dataset.themeEffect = dark ? 'dark' : 'light';
+  })();
+
   const URL_EXAM = (() => {
     try {
       return new URLSearchParams(window.location.search).get('exam') || '';
@@ -119,7 +126,7 @@
       const b = await loadBundle();
       const ex = await activeExam();
       return {
-        appVersion: b.appVersion || '2.3.0',
+        appVersion: b.appVersion || '2.3.1',
         builtInCount: 0,
         guide: ex.version ? `${ex.id} Exam Guide v${ex.version}${ex.effective ? ` (${ex.effective})` : ''}` : null,
       };

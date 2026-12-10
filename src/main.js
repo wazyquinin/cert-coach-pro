@@ -357,7 +357,7 @@ const TITLEBAR_HEIGHT = 48; // matches .topbar in styles.css
 // The app's top bar doubles as the title bar; on Windows/Linux the OS draws
 // minimize / maximize / close over its right edge in the top bar's colours.
 const titleBarOverlay = () =>
-  nativeTheme.shouldUseDarkColors
+  isEffectiveDark()
     ? { color: '#141413', symbolColor: '#faf9f5', height: TITLEBAR_HEIGHT }
     : { color: '#f0eee6', symbolColor: '#141413', height: TITLEBAR_HEIGHT };
 
@@ -366,6 +366,10 @@ const clampScale = (v) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(1.4, Math.max(0.85, Math.round(n * 20) / 20)) : 1;
 };
+function isEffectiveDark(theme = loadSettings().theme) {
+  const mode = ['light', 'dark', 'system'].includes(theme) ? theme : 'light';
+  return mode === 'dark' || (mode === 'system' && nativeTheme.shouldUseDarkColors);
+}
 function applyZoom(scale) {
   const z = clampScale(scale);
   if (win && !win.isDestroyed()) {
@@ -378,7 +382,16 @@ function applyZoom(scale) {
   }
 }
 function applyTheme(theme) {
-  nativeTheme.themeSource = ['light', 'dark', 'system'].includes(theme) ? theme : 'light';
+  const mode = ['light', 'dark', 'system'].includes(theme) ? theme : 'light';
+  nativeTheme.themeSource = mode;
+  if (win && !win.isDestroyed()) {
+    try {
+      win.setBackgroundColor(isEffectiveDark(mode) ? '#141413' : '#f0eee6');
+      if (process.platform !== 'darwin') {
+        win.setTitleBarOverlay({ ...titleBarOverlay(), height: Math.round(TITLEBAR_HEIGHT * clampScale(loadSettings().uiScale)) });
+      }
+    } catch {}
+  }
 }
 function createWindow() {
   win = new BrowserWindow({
@@ -388,7 +401,7 @@ function createWindow() {
     minHeight: 560,
     title: 'Cert Coach Pro',
     icon: path.join(__dirname, 'assets', 'icon.png'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#141413' : '#f0eee6',
+    backgroundColor: isEffectiveDark() ? '#141413' : '#f0eee6',
     titleBarStyle: 'hidden',
     ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 16, y: 16 } } : { titleBarOverlay: titleBarOverlay() }),
     webPreferences: {

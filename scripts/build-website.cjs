@@ -20,7 +20,7 @@ fs.mkdirSync(path.join(APP, 'data'), { recursive: true });
 fs.mkdirSync(path.join(APP, 'vendor'), { recursive: true });
 
 // 2. Landing page assets
-for (const f of ['index.html', 'site.css']) {
+for (const f of ['index.html', 'site.css', 'theme.js']) {
   fs.copyFileSync(path.join(ROOT, 'website', f), path.join(SITE, f));
 }
 fs.copyFileSync(path.join(ROOT, 'src', 'assets', 'icon.svg'), path.join(SITE, 'icon.svg'));

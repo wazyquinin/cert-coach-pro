@@ -616,10 +616,14 @@ $('#nav').addEventListener('click', (e) => {
 });
 
 const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
-const isDarkActive = () =>
-  document.documentElement.classList.contains('dark') ||
-  (settings && settings.theme === 'dark') ||
-  ((!settings || !settings.theme || settings.theme === 'system') && darkMedia.matches);
+const isDarkActive = () => {
+  const mode = (settings && settings.theme) || 'light';
+  return (
+    document.documentElement.classList.contains('dark') ||
+    mode === 'dark' ||
+    (mode === 'system' && darkMedia.matches)
+  );
+};
 
 function syncQuickThemeBtn() {
   const dark = isDarkActive();

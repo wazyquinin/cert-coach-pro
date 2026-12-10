@@ -7,6 +7,7 @@
 
 :root {
   /* Core surfaces */
+  color-scheme: light;
   --chrome: #f2efe8;
   --chrome-elev: #ebe7de;
   --bg: #faf9f5;
@@ -103,9 +104,10 @@
 .ico-moon { display: block; }
 .ico-sun { display: none; }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --chrome: #111110;
+:root[data-theme-effect="dark"],
+:root.dark {
+  color-scheme: dark;
+  --chrome: #111110;
     --chrome-elev: #1b1b19;
     --bg: #181816;
     --bg-glow: rgba(226, 130, 98, 0.07);
@@ -166,9 +168,10 @@
     --scroll-thumb: rgba(255, 255, 255, 0.18);
     --scroll-thumb-hover: rgba(255, 255, 255, 0.34);
   }
-  .ico-moon { display: none; }
-  .ico-sun { display: block; }
-}
+  :root[data-theme-effect="dark"] .ico-moon,
+  :root.dark .ico-moon { display: none; }
+  :root[data-theme-effect="dark"] .ico-sun,
+  :root.dark .ico-sun { display: block; }
 
 /* ---------- Base Reset & Typography ---------- */
 * { box-sizing: border-box; }

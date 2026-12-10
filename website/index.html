@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,6 +7,7 @@
   <meta name="description" content="Independent, offline-first study companion for all 5 Claude certification tracks: 139 5-step guided lessons, 864 scenario &amp; quiz items, offline Listen Mode audio tutor, timed exam simulator, and live web app." />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="stylesheet" href="./site.css" />
+  <script src="./theme.js"></script>
 </head>
 <body>
   <div class="disclaimer-bar" role="note">
@@ -21,7 +22,7 @@
       <a class="brand" href="./">
         <img src="./icon.svg" width="32" height="32" alt="Cert Coach Pro" />
         <span>Cert Coach <b>Pro</b></span>
-        <span class="ver-chip">v2.3.0</span>
+        <span class="ver-chip">v2.3.1</span>
       </a>
       <nav class="nav-links">
         <a href="#tracks">Certifications</a>
@@ -29,6 +30,10 @@
         <a href="#listen">Listen Mode</a>
         <a href="#screenshots">Screenshots</a>
         <a href="https://github.com/wazyquinin/cert-coach-pro" target="_blank" rel="noopener">GitHub</a>
+        <button id="siteThemeBtn" class="site-theme-btn" type="button" title="Switch to Dark theme" aria-label="Switch to Dark theme">
+          <svg class="site-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          <svg class="site-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+        </button>
         <a class="btn-primary small" href="./app/">Open Web App →</a>
       </nav>
     </div>
@@ -47,8 +52,8 @@
           </p>
           <div class="cta-row">
             <a class="btn-primary" href="./app/">Launch Live Web App →</a>
-            <a class="btn-secondary" href="https://github.com/wazyquinin/cert-coach-pro/releases/latest/download/CertCoachPro-2.3.0.apk">Android APK (v2.3.0)</a>
-            <a class="btn-ghost" href="https://github.com/wazyquinin/cert-coach-pro/releases/latest/download/CertCoachPro-2.3.0-x86_64.AppImage">Linux AppImage</a>
+            <a class="btn-secondary" href="https://github.com/wazyquinin/cert-coach-pro/releases/latest/download/CertCoachPro-2.3.1.apk">Android APK (v2.3.1)</a>
+            <a class="btn-ghost" href="https://github.com/wazyquinin/cert-coach-pro/releases/latest/download/CertCoachPro-2.3.1-x86_64.AppImage">Linux AppImage</a>
           </div>
           <div class="hero-meta">
             <span>✓ 5 Certifications (Tier 1 → Tier 5)</span>

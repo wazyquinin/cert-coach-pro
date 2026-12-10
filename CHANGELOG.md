@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [2.3.1] - 2026-12-10
+
+### Fixed
+- **Default Light Mode Enforced Across All Surfaces**: Replaced passive `@media (prefers-color-scheme: dark)` CSS overrides with explicit `[data-theme="dark"]` (`website/`) and `[data-theme-effect="dark"]` (`src/renderer/` & `/app/`) selectors so OS/browser dark mode no longer forces dark mode by default on the GitHub Pages website, live Web App, or Desktop app.
+- **Website Header Theme Toggle & Instant Web App Theme Init**: Added `website/theme.js` + header Moon/Sun switcher on the GitHub Pages landing site and synchronous Light-first initialization in `website/web-api.js` and `src/main.js`.
+- **Android Light Splash & System Bars**: Switched `styles.xml` (`Theme.Material.Light.NoActionBar`, `#FAF9F5` launch/status colors) and `AtelierTheme.kt` (`WindowCompat.getInsetsController`) so Android always boots and renders system bar icons in Light Mode by default until Dark or Match System is selected.
+
+---
+
 ## [2.3.0] - 2026-12-10
 
 ### Added

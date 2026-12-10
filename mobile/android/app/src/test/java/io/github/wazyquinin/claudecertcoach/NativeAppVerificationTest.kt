@@ -403,4 +403,84 @@ class NativeAppVerificationTest {
             tmpDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun pearsonVueScenarioGroupingPilotScoringAndIncompleteStatusWork() {
+        val (repo, tmpDir) = openRepo()
+        try {
+            // 1. CCAR-F: 60 items grouped contiguously by scenario block, 0 unscored pilots
+            val ccarf = repo.getExam("CCAR-F")
+            val ccarfCur = repo.getCurriculum("CCAR-F")
+            val ccarfPool = ExamEngine.synthesizeCurriculumQuestions(ccarf, ccarfCur)
+            val ccarfMap = ccarfPool.associateBy { it.id }
+            val ccarfIds = ExamEngine.buildExamSimulation(
+                exam = ccarf,
+                pool = ccarfPool,
+                answered = emptyList(),
+                random = Random(11),
+                curriculumScenarios = ccarfCur.scenarios,
+            )
+            assertEquals(60, ccarfIds.size)
+            assertTrue(ExamEngine.pickUnscoredPilotIndices(ccarf, ccarfIds, ccarfMap).isEmpty())
+
+            var transitions = 0
+            var prevScen: String? = null
+            for (id in ccarfIds) {
+                val sc = ccarfMap.getValue(id).scenario
+                if (prevScen != null && sc != prevScen) transitions++
+                prevScen = sc
+            }
+            assertTrue("Expected contiguous scenario blocks (<= 5 transitions), got $transitions", transitions <= 5)
+
+            // 2. CCDV-F: 70 items -> 60 scored + 10 unscored pilots; scoreExam scores out of 60
+            val ccdvf = repo.getExam("CCDV-F")
+            val ccdvfCur = repo.getCurriculum("CCDV-F")
+            val ccdvfPool = ExamEngine.synthesizeCurriculumQuestions(ccdvf, ccdvfCur)
+            val ccdvfMap = ccdvfPool.associateBy { it.id }
+            val ccdvfIds = ExamEngine.buildExamSimulation(
+                exam = ccdvf,
+                pool = ccdvfPool,
+                answered = emptyList(),
+                random = Random(22),
+                curriculumScenarios = ccdvfCur.scenarios,
+            )
+            assertEquals(70, ccdvfIds.size)
+            val pilots = ExamEngine.pickUnscoredPilotIndices(ccdvf, ccdvfIds, ccdvfMap, Random(22))
+            assertEquals(10, pilots.size)
+
+            // Answer ALL 60 scored items right and ALL 10 pilot items wrong -> should score 1000 / 1000 PASS
+            val answers = ccdvfIds.mapIndexed { idx, id ->
+                val q = ccdvfMap.getValue(id)
+                idx to if (idx !in pilots) q.correct else listOf(ExamEngine.LETTERS.first { it !in q.correct })
+            }.toMap()
+            val report = ExamEngine.scoreExam(
+                exam = ccdvf,
+                state = ExamSimState(
+                    id = "pv-test",
+                    examId = ccdvf.id,
+                    startedAt = 1000L,
+                    deadline = 7_201_000L,
+                    ids = ccdvfIds,
+                    answers = answers,
+                    unscoredIndices = pilots,
+                    submitted = true,
+                ),
+                poolById = ccdvfMap,
+            )
+            assertEquals(60, report.scoredCorrect)
+            assertEquals(60, report.scoredTotal)
+            assertEquals(0, report.pilotCorrect)
+            assertEquals(10, report.pilotTotal)
+            assertEquals(1000, report.scaledScore)
+            assertTrue(report.passed)
+
+            // 3. Incomplete status check on select_two items
+            val twoItem = ccarfPool.first().copy(format = "select_two", correct = listOf("A", "B"))
+            assertFalse(ExamEngine.isQuestionIncomplete(twoItem, emptyList()))
+            assertTrue(ExamEngine.isQuestionIncomplete(twoItem, listOf("A")))
+            assertFalse(ExamEngine.isQuestionIncomplete(twoItem, listOf("A", "B")))
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
 }

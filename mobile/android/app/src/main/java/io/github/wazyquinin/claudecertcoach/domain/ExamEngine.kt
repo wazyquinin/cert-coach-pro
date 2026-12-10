@@ -20,6 +20,7 @@ import io.github.wazyquinin.claudecertcoach.model.PracticeSource
 import io.github.wazyquinin.claudecertcoach.model.ReadinessPillar
 import io.github.wazyquinin.claudecertcoach.model.ReadinessSummary
 import io.github.wazyquinin.claudecertcoach.model.RuleDrillCard
+import io.github.wazyquinin.claudecertcoach.model.ScenarioBrief
 import io.github.wazyquinin.claudecertcoach.model.SearchHit
 import io.github.wazyquinin.claudecertcoach.model.SearchHitKind
 import io.github.wazyquinin.claudecertcoach.model.WeakTaskInfo
@@ -343,6 +344,7 @@ object ExamEngine {
         pool: List<PracticeQuestion>,
         answered: List<AnsweredRecord>,
         random: Random = Random.Default,
+        curriculumScenarios: List<ScenarioBrief> = emptyList(),
     ): List<String> {
         val targetCount = exam.items.coerceAtMost(pool.size)
         if (targetCount <= 0) return emptyList()
@@ -355,39 +357,93 @@ object ExamEngine {
             return curBias + diffBias + seenBias + random.nextDouble()
         }
 
-        val chosenScenarios = if (exam.scenarios.isNotEmpty()) {
-            exam.scenarios.shuffled(random).take(4).map { it.name }.toSet()
+        val allScenarioNames = curriculumScenarios.map { it.name }.filter { it.isNotBlank() }.toSet()
+            .ifEmpty { exam.scenarios.map { it.name }.toSet() }
+        val drawnScenarios = if (exam.scenarios.size > 4) {
+            exam.scenarios.shuffled(random).take(4).map { it.name }
         } else {
-            emptySet()
+            emptyList()
         }
+        val drawnSet = drawnScenarios.toSet()
 
         val targets = apportionDomains(targetCount, exam.domains)
-        val picked = LinkedHashSet<String>(targetCount)
+        val picked = LinkedHashSet<PracticeQuestion>(targetCount)
 
         for ((domId, need) in targets) {
-            val inDomain = pool.filter { it.taskStatement.startsWith("$domId.") }
-            val ordered = if (chosenScenarios.isEmpty()) {
+            val inDomain = pool.filter { it.taskStatement.startsWith("$domId.") && it !in picked }
+            val ordered = if (drawnSet.isEmpty()) {
                 inDomain.sortedBy { rank(it) }
             } else {
-                val own = inDomain.filter { it.scenario in chosenScenarios }.sortedBy { rank(it) }
-                val other = inDomain.filter { it.scenario !in chosenScenarios }.sortedBy { rank(it) }
+                val own = inDomain.filter { it.scenario in drawnSet }.sortedBy { rank(it) }
+                val other = inDomain.filter { it.scenario !in drawnSet }.sortedBy { rank(it) }
                 own + other
             }
+            var domCount = 0
             for (q in ordered) {
-                if (picked.size >= targetCount) break
-                if (inDomain.count { it.id in picked } >= need) break
-                picked.add(q.id)
+                if (picked.size >= targetCount || domCount >= need) break
+                if (picked.add(q)) domCount++
             }
         }
 
         if (picked.size < targetCount) {
-            for (q in pool.sortedBy { rank(it) }) {
+            for (q in pool.filter { it !in picked }.sortedBy { rank(it) }) {
                 if (picked.size >= targetCount) break
-                picked.add(q.id)
+                picked.add(q)
             }
         }
 
-        return picked.toList().shuffled(random)
+        // Order contiguously by matching Scenario Block so case-study items stay grouped together.
+        val groups = linkedMapOf<String, MutableList<PracticeQuestion>>()
+        val standalone = mutableListOf<PracticeQuestion>()
+        for (q in picked) {
+            if (q.scenario.isNotBlank() && q.scenario in allScenarioNames) {
+                groups.getOrPut(q.scenario) { mutableListOf() }.add(q)
+            } else {
+                standalone.add(q)
+            }
+        }
+        val groupKeys = if (drawnScenarios.isNotEmpty()) {
+            drawnScenarios.filter { it in groups } + groups.keys.filter { it !in drawnSet }.shuffled(random)
+        } else {
+            groups.keys.shuffled(random)
+        }
+        val finalOrder = ArrayList<String>(targetCount)
+        for (k in groupKeys) {
+            finalOrder.addAll(groups.getValue(k).shuffled(random).map { it.id })
+        }
+        finalOrder.addAll(standalone.shuffled(random).map { it.id })
+        return finalOrder
+    }
+
+    fun pickUnscoredPilotIndices(
+        exam: ExamSpec,
+        ids: List<String>,
+        poolById: Map<String, PracticeQuestion>,
+        random: Random = Random.Default,
+    ): Set<Int> {
+        val scoredTarget = exam.scoredItems?.takeIf { it in 1 until ids.size } ?: return emptySet()
+        val pilotNeed = ids.size - scoredTarget
+        val pilotTargets = apportionDomains(pilotNeed, exam.domains)
+        val chosen = LinkedHashSet<Int>(pilotNeed)
+        for ((domId, need) in pilotTargets) {
+            val domIndices = ids.indices.filter { idx ->
+                (poolById[ids[idx]]?.taskStatement?.substringBefore('.')?.toIntOrNull() ?: 1) == domId
+            }.shuffled(random)
+            for (idx in domIndices.take(need)) {
+                chosen.add(idx)
+            }
+        }
+        if (chosen.size < pilotNeed) {
+            for (idx in ids.indices.shuffled(random)) {
+                if (chosen.size >= pilotNeed) break
+                chosen.add(idx)
+            }
+        }
+        return chosen
+    }
+
+    fun isQuestionIncomplete(q: PracticeQuestion?, picked: List<String>?): Boolean {
+        return q?.format == "select_two" && (picked?.size ?: 0) == 1
     }
 
     fun scoreExam(
@@ -395,28 +451,44 @@ object ExamEngine {
         state: ExamSimState,
         poolById: Map<String, PracticeQuestion>,
     ): ExamScoreReport {
-        var correctCount = 0
+        var rawCorrectCount = 0
+        var scoredCorrectCount = 0
+        var scoredTotalCount = 0
+        var pilotCorrectCount = 0
+        var pilotTotalCount = 0
         val domCorrect = mutableMapOf<Int, Int>()
         val domTotal = mutableMapOf<Int, Int>()
         val missed = mutableListOf<String>()
+        val hasPilots = state.unscoredIndices.isNotEmpty()
 
         state.ids.forEachIndexed { idx, qId ->
             val q = poolById[qId] ?: return@forEachIndexed
             val dom = q.taskStatement.substringBefore('.').toIntOrNull() ?: 1
-            domTotal[dom] = (domTotal[dom] ?: 0) + 1
+            val isPilot = hasPilots && idx in state.unscoredIndices
             val picked = state.answers[idx].orEmpty().sorted()
             val right = q.correct.sorted()
-            if (picked.isNotEmpty() && picked == right) {
-                correctCount++
-                domCorrect[dom] = (domCorrect[dom] ?: 0) + 1
+            val ok = picked.isNotEmpty() && picked == right
+
+            if (ok) rawCorrectCount++ else missed.add(q.id)
+
+            if (isPilot) {
+                pilotTotalCount++
+                if (ok) pilotCorrectCount++
             } else {
-                missed.add(q.id)
+                scoredTotalCount++
+                domTotal[dom] = (domTotal[dom] ?: 0) + 1
+                if (ok) {
+                    scoredCorrectCount++
+                    domCorrect[dom] = (domCorrect[dom] ?: 0) + 1
+                }
             }
         }
 
         val total = state.ids.size.coerceAtLeast(1)
-        val pct = ((correctCount * 100.0) / total).roundToInt()
-        val scaledScore = (100 + ((correctCount.toDouble() / total) * 900.0)).roundToInt().coerceIn(100, 1000)
+        val effTotal = scoredTotalCount.coerceAtLeast(1)
+        val effCorrect = if (hasPilots) scoredCorrectCount else rawCorrectCount
+        val pct = ((effCorrect * 100.0) / effTotal).roundToInt()
+        val scaledScore = (100 + ((effCorrect.toDouble() / effTotal) * 900.0)).roundToInt().coerceIn(100, 1000)
         val totalTime = state.spentMs.values.sum()
         val avgTime = totalTime / total
         val domainResults = exam.domains.mapIndexed { idx, d ->
@@ -434,7 +506,7 @@ object ExamEngine {
         }
 
         return ExamScoreReport(
-            correct = correctCount,
+            correct = rawCorrectCount,
             total = state.ids.size,
             pct = pct,
             scaledScore = scaledScore,
@@ -443,6 +515,10 @@ object ExamEngine {
             avgTimePerQMs = avgTime,
             domains = domainResults,
             missedIds = missed,
+            scoredCorrect = effCorrect,
+            scoredTotal = if (hasPilots) scoredTotalCount else state.ids.size,
+            pilotCorrect = pilotCorrectCount,
+            pilotTotal = pilotTotalCount,
         )
     }
 

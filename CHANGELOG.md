@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [2.4.0] - 2026-12-10
+
+### Added
+- **Pearson VUE / OnVUE Mock Exam Mode (Desktop, Live Web App & Native Android)**:
+  - **Chrome-Less Exam Shell & Check-In Gate**: Starting an exam hides app sidebars/audio controls and opens a **Candidate Check-In & Instructions** gate (`60` or `70` items, `120 min`, `720 / 1,000` scaled passing mark) before starting the countdown (`Begin Timed Exam`).
+  - **Split-Pane Scenario Briefs Grouped by Case Study**: Related questions sharing a case study are grouped contiguously and paired with a scrollable left-hand **Case-Study / Scenario Brief** pane (collapsible card on Android).
+  - **Authentic Controls & Psychometric Scoring**: Radio (`○`) vs. multi-select (`☐`) checkboxes with `Incomplete (1 of 2 selected)` tracking in Navigator and Review, **OnVUE Digital Whiteboard** scratchpad, **Stem Highlighter**, **Hide Timer**, **3 Contrast Schemes** (`Standard Light`, `White on Black`, `Yellow on Black`), **`60 scored + 10 unscored pretest`** scoring on 70-question exams, and a **Candidate Score Report** with passing-cut gauge.
+
+---
+
 ## [2.3.2] - 2026-12-10
 
 ### Added

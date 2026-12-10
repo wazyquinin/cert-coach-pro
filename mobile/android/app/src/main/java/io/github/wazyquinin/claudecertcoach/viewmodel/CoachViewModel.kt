@@ -617,7 +617,17 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
             showToast("Exam needs ${st.activeExam.items} questions (${pool.size} available).")
             return
         }
-        val ids = ExamEngine.buildExamSimulation(st.activeExam, pool, st.answered)
+        audioStop()
+        val poolById = pool.associateBy { it.id }
+        val ids = ExamEngine.buildExamSimulation(
+            exam = st.activeExam,
+            pool = pool,
+            answered = st.answered,
+            curriculumScenarios = st.curriculum.scenarios,
+        )
+        val unscored = ExamEngine.pickUnscoredPilotIndices(st.activeExam, ids, poolById)
+        val scenSet = (st.curriculum.scenarios.map { it.name } + st.activeExam.scenarios.map { it.name }).toSet()
+        val activeScenarios = ids.mapNotNull { poolById[it]?.scenario?.takeIf { s -> s in scenSet } }.distinct()
         val now = System.currentTimeMillis()
         val deadline = now + st.activeExam.minutes * 60_000L
         val sim = ExamSimState(
@@ -627,17 +637,36 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
             deadline = deadline,
             ids = ids,
             visitAt = now,
+            scenarios = activeScenarios,
+            unscoredIndices = unscored,
+            startedClock = false,
         )
         repo.saveExamSim(sim)
         activateExamSim(sim)
     }
 
+    fun beginExamClock() {
+        val st = _ui.value
+        val sim = st.activeExamSim ?: return
+        if (sim.startedClock) return
+        val now = System.currentTimeMillis()
+        val started = sim.copy(
+            startedClock = true,
+            startedAt = now,
+            deadline = now + st.activeExam.minutes * 60_000L,
+            visitAt = now,
+        )
+        repo.saveExamSim(started)
+        activateExamSim(started)
+    }
+
     fun resumeExamSimulation() {
         val saved = _ui.value.savedExamSim ?: return
+        audioStop()
         val now = System.currentTimeMillis()
         val resumed = saved.copy(visitAt = now)
         activateExamSim(resumed)
-        if (resumed.pausedAt == null && now >= resumed.deadline) {
+        if (resumed.startedClock && resumed.pausedAt == null && now >= resumed.deadline) {
             submitExamSimulation()
         }
     }
@@ -657,12 +686,17 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun activateExamSim(sim: ExamSimState) {
+        val rem = if (!sim.startedClock) {
+            _ui.value.activeExam.minutes * 60_000L
+        } else {
+            (sim.deadline - (sim.pausedAt ?: System.currentTimeMillis())).coerceAtLeast(0L)
+        }
         _ui.update {
             it.copy(
                 activeExamSim = sim,
                 activeExamReport = null,
                 examSimInReview = false,
-                examSimRemainingMs = (sim.deadline - (sim.pausedAt ?: System.currentTimeMillis())).coerceAtLeast(0L),
+                examSimRemainingMs = rem,
             )
         }
         startExamClockLoop()
@@ -674,10 +708,14 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
             while (true) {
                 val sim = _ui.value.activeExamSim ?: break
                 if (sim.submitted) break
-                val now = sim.pausedAt ?: System.currentTimeMillis()
-                val rem = (sim.deadline - now).coerceAtLeast(0L)
+                val rem = if (!sim.startedClock) {
+                    _ui.value.activeExam.minutes * 60_000L
+                } else {
+                    val now = sim.pausedAt ?: System.currentTimeMillis()
+                    (sim.deadline - now).coerceAtLeast(0L)
+                }
                 _ui.update { it.copy(examSimRemainingMs = rem) }
-                if (sim.pausedAt == null && rem <= 0L) {
+                if (sim.startedClock && sim.pausedAt == null && rem <= 0L) {
                     submitExamSimulation()
                     break
                 }
@@ -687,7 +725,7 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun commitCurrentQuestionTime(sim: ExamSimState): ExamSimState {
-        if (sim.pausedAt != null || sim.submitted) return sim
+        if (!sim.startedClock || sim.pausedAt != null || sim.submitted) return sim
         val now = System.currentTimeMillis()
         val elapsed = (now - sim.visitAt).coerceAtLeast(0L)
         val cur = sim.spentMs[sim.current] ?: 0L
@@ -758,6 +796,32 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
         val next = commitCurrentQuestionTime(sim)
         repo.saveExamSim(next)
         _ui.update { it.copy(activeExamSim = next, examSimInReview = inReview) }
+    }
+
+    fun examToggleHideTimer() {
+        val sim = _ui.value.activeExamSim ?: return
+        val next = sim.copy(hideTimer = !sim.hideTimer)
+        repo.saveExamSim(next)
+        _ui.update { it.copy(activeExamSim = next) }
+    }
+
+    fun examUpdateWhiteboard(text: String) {
+        val sim = _ui.value.activeExamSim ?: return
+        val next = sim.copy(whiteboard = text)
+        repo.saveExamSim(next)
+        _ui.update { it.copy(activeExamSim = next) }
+    }
+
+    fun examCycleColorScheme() {
+        val sim = _ui.value.activeExamSim ?: return
+        val nextMode = when (sim.colorScheme) {
+            "light" -> "dark"
+            "dark" -> "yellow"
+            else -> "light"
+        }
+        val next = sim.copy(colorScheme = nextMode)
+        repo.saveExamSim(next)
+        _ui.update { it.copy(activeExamSim = next) }
     }
 
     fun submitExamSimulation() {

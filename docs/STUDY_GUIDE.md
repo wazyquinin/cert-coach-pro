@@ -51,9 +51,9 @@ For each task statement (e.g., `1.1`, `1.2`, …):
 - Star (`★`) tough edge-case items so you can drill **Bookmarked** questions later.
 
 ### Stage 5: Timed Exam Simulations & Final 48-Hour Cram Sheet
-1. Switch to **Exam Simulation** (`60` or `70` questions, `120` minutes).
-2. Watch the live pacing indicator (`~1:43`–`2:00` per question depending on track) and flag uncertain items instead of stalling.
-3. Aim for **78%+ raw / >= 720 scaled** across at least two full simulations before exam day.
+1. Switch to **Exam Simulation** (`60` or `70` questions, `120` minutes) to practice inside the **Pearson VUE / OnVUE Mock Shell**: start at the pre-exam check-in gate, read case-study questions alongside the split-pane **Scenario Brief**, use the **Digital Whiteboard**, **Stem Highlighter**, **Hide Timer**, or **Contrast Schemes**, and check **Incomplete (`1/2`)** warnings in Navigator before submitting (`70`-item tracks mirror Pearson VUE's `60` scored + `10` unscored pretest split).
+2. Watch your pacing (`~1:43`–`2:00` per question depending on track) and flag uncertain items instead of stalling.
+3. Aim for **`>= 720` scaled (`100–1,000`)** on your **Candidate Score Report** across at least two full simulations before exam day.
 4. Spend the final 48 hours on **Learn → Exam Cram Sheet** (which automatically gathers your flagged lessons, personal notes, and lowest-accuracy rules — printable on desktop or shareable as plain text on Android).
 
 ---

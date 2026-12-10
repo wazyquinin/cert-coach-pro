@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class StudyBundle(
-    val appVersion: String = "2.3.2",
+    val appVersion: String = "2.4.0",
     val exams: List<ExamSpec> = emptyList(),
     val curricula: Map<String, CurriculumData> = emptyMap(),
 )
@@ -362,6 +362,12 @@ data class ExamSimState(
     val current: Int = 0,
     val visitAt: Long = 0L,
     val submitted: Boolean = false,
+    val scenarios: List<String> = emptyList(),
+    val unscoredIndices: Set<Int> = emptySet(),
+    val startedClock: Boolean = true,
+    val hideTimer: Boolean = false,
+    val whiteboard: String = "",
+    val colorScheme: String = "light",
 )
 
 @Serializable
@@ -487,6 +493,10 @@ data class ExamScoreReport(
     val avgTimePerQMs: Long,
     val domains: List<DomainExamResult>,
     val missedIds: List<String>,
+    val scoredCorrect: Int = correct,
+    val scoredTotal: Int = total,
+    val pilotCorrect: Int = 0,
+    val pilotTotal: Int = 0,
 )
 
 enum class PracticeSource {

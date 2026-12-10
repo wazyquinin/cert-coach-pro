@@ -578,6 +578,7 @@ function show(screen, opts = {}) {
   const prevScreen = activeScreen;
   const changed = prevScreen !== screen;
   activeScreen = screen;
+  if (typeof syncExamShellLock === 'function') syncExamShellLock();
   // Exam clock per question: pause while the learner is on another screen.
   if (examActive()) {
     if (screen !== 'exam' && !exam.away) {
@@ -2452,8 +2453,9 @@ function renderHistorySync(rawList = histCache, qs = qCache, usage = usageCache)
         .join('');
       const d = new Date(h.date);
       const meta = [h.model && esc(h.model), h.skipped && `${h.skipped} skipped`, h.cost != null && `≈ ${money(h.cost)}`].filter(Boolean).join(' · ');
+      const scoreTag = h.scaledScore != null ? ` · ${h.scaledScore}/1000 ${h.passed ? 'PASS' : 'FAIL'}` : '';
       const head = `<span class="sess-date"><b>${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</b><span>${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span></span>
-          <span class="sess-txt"><b>${esc(h.title || h.kind)}</b><span class="muted small">${h.correct}/${h.answered} correct${meta ? ` · ${meta}` : ''}</span></span>
+          <span class="sess-txt"><b>${esc(h.title || h.kind)}</b><span class="muted small">${h.correct}/${h.answered} correct${scoreTag}${meta ? ` · ${meta}` : ''}</span></span>
           <span class="recent-pct ${pctTone(pct)}">${pct}%</span>`;
       return doms || extra
         ? `<details class="sess"><summary>${head}<svg class="sess-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
